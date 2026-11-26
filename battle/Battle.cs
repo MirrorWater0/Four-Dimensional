@@ -11,7 +11,7 @@ public partial class Battle : Node2D
         "res://Map/DebugConsole.tscn"
     );
 
-    public static bool Istest = true;
+    public static bool Istest = false;
 
     [Export]
     public bool WarmupMode { get; set; }
