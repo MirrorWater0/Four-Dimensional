@@ -551,28 +551,26 @@ public partial class CharacterControl
 
     private void ShowCurrentPlayerPile(BattlePileKind kind)
     {
-        if (
-            _activePlayer == null
-            || !GodotObject.IsInstanceValid(_activePlayer)
-            || _activePlayer.State == Character.CharacterState.Dying
-            || BattleNode == null
-            || !GodotObject.IsInstanceValid(BattleNode)
-            || (IsPileLockedByCardResolution() && !CanReadPileWhileCardSelectionIsHidden())
-            || IsManualTargetSelectionPending()
-        )
+        var player = _activePlayer;
+        if (OwnsReplayPile) {
+            player = GetHandDisplayPlayer() ?? BattleNode.ResolveTeamCardContextPlayer() ?? BattleNode.PlayersList.FirstOrDefault();
+        }
+        if (player == null || !GodotObject.IsInstanceValid(player) || BattleNode == null || !GodotObject.IsInstanceValid(BattleNode)
+            || (!OwnsReplayPile && (player.State == Character.CharacterState.Dying
+                || (IsPileLockedByCardResolution() && !CanReadPileWhileCardSelectionIsHidden()) || IsManualTargetSelectionPending())))
         {
             return;
         }
 
         Battle.BattleCardPileEntry[] pile = kind switch
         {
-            BattlePileKind.Draw => BattleNode.GetDrawBattleCardPileEntries(_activePlayer),
-            BattlePileKind.Discard => BattleNode.GetDiscardBattleCardPileEntries(_activePlayer),
-            BattlePileKind.Exhausted => BattleNode.GetExhaustedBattleCardPileEntries(_activePlayer),
+            BattlePileKind.Draw => BattleNode.GetDrawBattleCardPileEntries(player),
+            BattlePileKind.Discard => BattleNode.GetDiscardBattleCardPileEntries(player),
+            BattlePileKind.Exhausted => BattleNode.GetExhaustedBattleCardPileEntries(player),
             _ => Array.Empty<Battle.BattleCardPileEntry>(),
         };
         ShowPileOverlay(
-            _activePlayer,
+            player,
             new[]
             {
                 new BattlePileOverlaySection(

@@ -19,6 +19,7 @@
 [ext_resource type="Texture2D" uid="uid://ceme6vn8y036y" path="res://asset/svg/SkillIcon/attack.svg" id="ActionDamageIcon"]
 [ext_resource type="SystemFont" path="res://battle/UIScene/BattleUiFont.tres" id="BattleNameFont"]
 [ext_resource type="Script" uid="uid://de2mfjfnsmb2t" path="res://battle/BattleUnitName.cs" id="BattleNameScript"]
+[ext_resource type="Script" uid="uid://c82jia1cneg3r" path="res://battle/UIScene/EnemyIntentQueue.cs" id="IntentQueueScript"]
 [ext_resource type="PackedScene" path="res://battle/buff/StateIcon/Stun.tscn" id="StunIcon"]
 
 [sub_resource type="Shader" id="Shader_n42br"]
@@ -218,6 +219,8 @@ colors = PackedColorArray(10.811, 10.811, 10.811, 0.729, 1, 1, 1, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_gvqk1"]
 shader = ExtResource("5_yic7g")
+shader_parameter/arrival_phase = 1.0
+shader_parameter/arrival_ink = Color(0.52, 0.78, 1, 1)
 shader_parameter/progress = 0.0
 shader_parameter/line_density = 50.0
 shader_parameter/line_speed = 10.0
@@ -226,6 +229,8 @@ shader_parameter/beam_color = Color(0, 0.8, 1, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_n13y5"]
 shader = ExtResource("15_3q742")
+shader_parameter/arrival_phase = 1.0
+shader_parameter/arrival_ink = Color(0.52, 0.78, 1, 1)
 shader_parameter/character_height = 2500.0
 shader_parameter/progress = 0.0
 shader_parameter/line_density = 80.0
@@ -301,14 +306,14 @@ length = 0.001
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("Intention:position")
+tracks/0/path = NodePath("Intention/Float:position")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 0,
-"values": [Vector2(0, -290)]
+"values": [Vector2(0, 0)]
 }
 
 [sub_resource type="Animation" id="Animation_yic7g"]
@@ -318,14 +323,14 @@ loop_mode = 1
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("Intention:position")
+tracks/0/path = NodePath("Intention/Float:position")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 1.5, 3),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 0,
-"values": [Vector2(0, -290), Vector2(0, -318.75), Vector2(0, -290)]
+"values": [Vector2(0, 0), Vector2(0, -28), Vector2(0, 0)]
 }
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_faub5"]
@@ -345,7 +350,7 @@ shader_parameter/ring_radius = Vector2(0.325, 0.05714286)
 shader_parameter/projection_size = Vector2(400, 364)
 shader_parameter/ring_thickness = 2.0
 shader_parameter/ring_glow_width = 4.0
-shader_parameter/ring_phase = 5.8590255
+shader_parameter/ring_phase = 5.018631
 shader_parameter/ring_arc_length = 2.25
 shader_parameter/depth_layer = -1.0
 shader_parameter/near_ring_alpha = 1.0
@@ -375,7 +380,7 @@ shader_parameter/ring_radius = Vector2(0.325, 0.05714286)
 shader_parameter/projection_size = Vector2(400, 364)
 shader_parameter/ring_thickness = 2.0
 shader_parameter/ring_glow_width = 4.0
-shader_parameter/ring_phase = 5.8590255
+shader_parameter/ring_phase = 5.018631
 shader_parameter/ring_arc_length = 2.25
 shader_parameter/depth_layer = 1.0
 shader_parameter/near_ring_alpha = 1.0
@@ -735,13 +740,13 @@ scale = Vector2(0.99999976, 0.99999976)
 libraries/ = SubResource("AnimationLibrary_oexsw")
 
 [node name="Intention" type="Control" parent="." unique_id=1751708892]
-visible = false
 layout_mode = 3
 anchors_preset = 0
-offset_top = -290.0
-offset_bottom = -290.0
+offset_top = -351.66666
+offset_bottom = -351.66666
 
 [node name="Attack" type="ColorRect" parent="Intention" unique_id=1679048802]
+visible = false
 material = SubResource("ShaderMaterial_faub5")
 layout_mode = 0
 offset_left = -30.0
@@ -750,6 +755,7 @@ offset_right = 30.0
 offset_bottom = 30.000004
 
 [node name="Special" type="ColorRect" parent="Intention" unique_id=1589759617]
+visible = false
 material = SubResource("ShaderMaterial_ek3d4")
 layout_mode = 0
 offset_left = -30.0
@@ -758,6 +764,7 @@ offset_right = 30.0
 offset_bottom = 30.000004
 
 [node name="Survive" type="ColorRect" parent="Intention" unique_id=1755311360]
+visible = false
 material = SubResource("ShaderMaterial_lyi1f")
 layout_mode = 0
 offset_left = -30.0
@@ -765,22 +772,11 @@ offset_top = -29.999996
 offset_right = 30.0
 offset_bottom = 30.000004
 
-[node name="DamageSummary" type="Label" parent="Intention" unique_id=821396048]
-visible = false
-z_index = 2
-layout_mode = 0
-offset_left = 38.0
-offset_top = -18.0
-offset_right = 188.0
-offset_bottom = 40.0
-theme_override_colors/font_color = Color(1, 0.84, 0.63, 1)
-theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.06, 0.95)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 22
-text = "14 × 2"
-vertical_alignment = 1
+[node name="Float" type="Control" parent="Intention" unique_id=1738058473]
+anchors_preset = 0
+mouse_filter = 2
 
-[node name="Stun" parent="Intention" unique_id=1058813280 instance=ExtResource("StunIcon")]
+[node name="Stun" parent="Intention/Float" unique_id=1058813280 instance=ExtResource("StunIcon")]
 visible = false
 custom_minimum_size = Vector2(0, 0)
 layout_mode = 0
@@ -789,6 +785,30 @@ offset_top = -30.0
 offset_right = 30.0
 offset_bottom = 30.0
 mouse_filter = 2
+
+[node name="EffectQueue" type="HBoxContainer" parent="Intention/Float" unique_id=145126316]
+visible = false
+layout_mode = 0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 4
+alignment = 1
+script = ExtResource("IntentQueueScript")
+
+[node name="TargetSummary" type="Label" parent="Intention/Float" unique_id=1797937844]
+visible = false
+texture_filter = 2
+layout_mode = 0
+offset_left = -120.0
+offset_top = 30.0
+offset_right = 120.0
+offset_bottom = 60.0
+theme_override_colors/font_color = Color(0.84, 0.88, 0.94, 1)
+theme_override_colors/font_outline_color = Color(0.04, 0.06, 0.09, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("BattleNameFont")
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 1
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=605015123]
 libraries/ = SubResource("AnimationLibrary_faub5")

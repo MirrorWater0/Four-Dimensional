@@ -567,6 +567,15 @@ public partial class GameStatistics : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         panel.AddChild(innerDot);
+        if (record.BattleReplayIds?.Count > 0) {
+            panel.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+            panel.GuiInput += input => {
+                if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
+                panel.AcceptEvent();
+                HideTooltip();
+                BattleReplayViewer.Open(this, _currentRecord, record, GetNodeTypeLabel);
+            };
+        }
 
         panel.MouseEntered += () =>
         {
@@ -1388,6 +1397,8 @@ public partial class GameStatistics : CanvasLayer
                 ("y", record.Coordinate.Y)
             )
         );
+
+        if (record.BattleReplayIds?.Count > 0) sb.Append("\n[color=#a1dada]点击观看战斗回放[/color]");
 
         string summary = RemoveEquipmentLines(record.Summary);
         if (string.IsNullOrWhiteSpace(summary))

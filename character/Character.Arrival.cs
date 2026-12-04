@@ -12,14 +12,14 @@ public partial class Character {
         Vector2 foot = shadow != null ? shadow.Position + shadow.Size * shadow.RingCenter
             : frame.Position + frame.Size * new Vector2(0.5f, 1f);
         float height = Mathf.Max(100f, foot.Y - frame.Position.Y);
-        float width = Mathf.Clamp(frame.Size.X * 2.28f, height * 0.70f, height * 1.30f);
+        float width = Mathf.Clamp(frame.Size.X * 2.8f, height * 1.15f, height * 1.85f);
         Color ink = IsPlayer ? (shadow?.FillColor ?? new Color(0.30f, 0.68f, 1f)) : new Color(1f, 0.33f, 0.15f);
         ink = ink.Lerp(IsPlayer ? new Color(0.36f, 0.72f, 1f) : new Color(1f, 0.69f, 0.24f), 0.20f);
 
         var effect = new Node2D { Name = "ArrivalImpact", Position = foot };
-        // The rift is behind the body. The impact layer only covers the area around the feet.
-        var rift = CreateArrivalLayer(effect, "Rift", width, height, 1.18f, 0.22f, ink, false);
-        var impact = CreateArrivalLayer(effect, "Impact", width, height, 0.44f, 0.22f, ink, true);
+        // Keep the tall beam narrow; only the short ground quad needs the full blast radius.
+        var beam = CreateArrivalLayer(effect, "DeliveryBeam", width * 0.46f, height, 5.0f, 0.06f, ink, false);
+        var impact = CreateArrivalLayer(effect, "GroundBurst", width, height, 0.66f, 0.23f, ink, true);
         AddChild(effect);
 
         // Some scenes export the Spine node even when only their illustration is visible.
@@ -28,7 +28,7 @@ public partial class Character {
         float delay = IsSummon ? 0f : Mathf.Clamp(PositionIndex - 1, 0, 4) * 0.047f + (IsPlayer ? 0f : 0.085f);
         var tween = effect.CreateTween();
         tween.TweenMethod(Callable.From<float>(phase => {
-            rift.SetShaderParameter(FxPhase, phase);
+            beam.SetShaderParameter(FxPhase, phase);
             impact.SetShaderParameter(FxPhase, phase);
             illustration?.SetShaderParameter(ArrivalPhase, phase);
             spine?.SetShaderParameter(ArrivalPhase, phase);

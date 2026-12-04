@@ -28,10 +28,9 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
     public Character SourceCharacter => this;
     public Control IntentionControl => IntentionContorl;
     public Control IntentionContorl => field ??= GetNode<Control>("Intention");
-    public ColorRect AttackIntention => field ??= GetNode<ColorRect>("Intention/Attack");
-    public ColorRect SurviveIntention => field ??= GetNode<ColorRect>("Intention/Survive");
-    public ColorRect SpecialIntention => field ??= GetNode<ColorRect>("Intention/Special");
-    public ColorRect StunIntention => field ??= GetNode<ColorRect>("Intention/Stun");
+    private EnemyIntentQueue EffectQueue => field ??= IntentionContorl.GetNode<EnemyIntentQueue>("Float/EffectQueue");
+    private Label TargetSummary => field ??= IntentionContorl.GetNode<Label>("Float/TargetSummary");
+    public ColorRect StunIntention => field ??= GetNode<ColorRect>("Intention/Float/Stun");
     private ProgressBar _lifebar;
     public Battle Battle => field ??= GetNode("/root/Battle") as Battle;
     Label label => field ??= GetNode<Label>("Label");
@@ -45,7 +44,6 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
     private Character[] _intentionPreviewFriendlyTargets = Array.Empty<Character>();
     private int _intentionPreviewHoverDepth;
     private readonly List<VBoxContainer> _intentionDamagePanels = new();
-    private Label _intentionDamageSummaryLabel;
     private EnemyIntentionStep[] _intentionCycle = Array.Empty<EnemyIntentionStep>();
     private int _intentionCycleStep;
     private (SkillID SkillId, int Turn)[] _intentionCycleInsertions =
@@ -68,8 +66,33 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         IsPlayer = false;
         Hoverframe.MouseEntered += OnIntentionPreviewHoverEntered;
         Hoverframe.MouseExited += OnIntentionPreviewHoverExited;
-        IntentionContorl.MouseEntered += OnIntentionPreviewHoverEntered;
-        IntentionContorl.MouseExited += OnIntentionPreviewHoverExited;
+        EffectQueue.MouseEntered += OnIntentionPreviewHoverEntered;
+        EffectQueue.MouseExited += OnIntentionPreviewHoverExited;
+        StaggerIntentionFloat();
+    }
+
+    private void StaggerIntentionFloat()
+    {
+        var player = GetNodeOrNull<AnimationPlayer>("AnimationPlayer");
+        if (PositionIndex < 1 || player == null || !player.HasAnimation("intention"))
+            return;
+
+        double period = player.GetAnimation("intention").Length;
+        double slotDelay = period / global::Battle.MaxEnemyFormationSlots;
+        double phase = -(PositionIndex - 1) * slotDelay;
+        // A later summon joins the ongoing wave, rather than starting a new clock.
+        foreach (var ally in GetParent().GetChildren().OfType<EnemyCharacter>())
+        {
+            if (ally == this || !ally.IsNodeReady() || ally.PositionIndex < 1)
+                continue;
+            var clock = ally.GetNodeOrNull<AnimationPlayer>("AnimationPlayer");
+            if (clock == null || clock.CurrentAnimation != "intention")
+                continue;
+            phase = clock.CurrentAnimationPosition - (PositionIndex - ally.PositionIndex) * slotDelay;
+            break;
+        }
+        player.Play("intention");
+        player.Seek((phase % period + period) % period, update: true);
     }
 
     public override void _ExitTree()
@@ -82,16 +105,16 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
     public override async Task Dying(Character source = null)
     {
         bool wasIntentionVisible = IntentionCardsVisible;
+        IntentionContorl.Hide();
         _intentionPreviewHoverDepth = 0;
-        HideIntentionDamageSummary();
+        TargetSummary.Hide();
         HideIntentionTargetPreview();
         IntentionCardsVisible = false;
         BattleNode?.ActionCardsUi?.RefreshIntention(this);
         await base.Dying(source);
         if (State == CharacterState.Normal && wasIntentionVisible)
         {
-            IntentionCardsVisible = true;
-            BattleNode?.ActionCardsUi?.RefreshIntention(this, refreshText: true);
+            RefreshIntentionDisplayForCurrentState();
         }
     }
 
@@ -443,7 +466,7 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
     public async Task DisappearIntention()
     {
         HideIntentionTargetPreview();
-        HideIntentionDamageSummary();
+        TargetSummary.Hide();
         BattleNode?.ActionCardsUi?.PulseIntention(this);
         Buff.GhostExplode(
             IntentionContorl,
@@ -461,10 +484,8 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         IntentionCardsVisible = false;
         BattleNode?.ActionCardsUi?.RefreshIntention(this);
         HideIntentionTargetPreview();
-        HideIntentionDamageSummary();
-        AttackIntention.Visible = false;
-        SurviveIntention.Visible = false;
-        SpecialIntention.Visible = false;
+        TargetSummary.Hide();
+        EffectQueue.Hide();
         StunIntention.Visible = false;
     }
 
@@ -478,16 +499,10 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         }
 
         IntentionContorl.Modulate = new Color(1, 1, 1, 0);
-        IntentionContorl.Scale = new Vector2(1.8f, 1.8f);
         _intentionDisplayTween?.Kill();
         _intentionDisplayTween = CreateTween();
-        _intentionDisplayTween.SetParallel(true);
         _intentionDisplayTween
             .TweenProperty(IntentionContorl, "modulate", new Color(1, 1, 1, 1), 0.2f)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        _intentionDisplayTween
-            .TweenProperty(IntentionContorl, "scale", new Vector2(1f, 1f), 0.2f)
             .SetTrans(Tween.TransitionType.Cubic)
             .SetEase(Tween.EaseType.Out);
 
@@ -519,17 +534,13 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         bool relockTargets = true
     )
     {
-        AttackIntention.Visible = false;
-        SurviveIntention.Visible = false;
-        SpecialIntention.Visible = false;
-        StunIntention.Visible = false;
-
         bool hasActiveStun = HasActiveStun();
+        StunIntention.Visible = hasActiveStun;
         IntentionCardsVisible = skill != null || hasActiveStun;
         if (skill == null && !hasActiveStun)
         {
             BattleNode?.ActionCardsUi?.RefreshIntention(this);
-            HideIntentionDamageSummary();
+            TargetSummary.Hide();
             IntentionContorl.Visible = false;
             return false;
         }
@@ -537,75 +548,28 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         IntentionContorl.Visible = true;
         if (hasActiveStun)
         {
-            StunIntention.Visible = true;
+            EffectQueue.Hide();
             if (UsesIntentionCards)
                 BattleNode.ActionCardsUi.RefreshIntention(this);
-            HideIntentionDamageSummary();
+            TargetSummary.Hide();
             HideIntentionTargetPreview();
             return true;
         }
 
         if (relockTargets)
             LockCurrentIntentionTargets(skill);
-        switch (skill.SkillType)
-        {
-            case Skill.SkillTypes.Attack:
-                AttackIntention.Visible = true;
-                break;
-            case Skill.SkillTypes.Survive:
-                SurviveIntention.Visible = true;
-                break;
-            case Skill.SkillTypes.Special:
-                SpecialIntention.Visible = true;
-                break;
-        }
-
-        RefreshIntentionDamageSummary();
-        return true;
-    }
-
-    public void RefreshIntentionDamageSummary()
-    {
         if (UsesIntentionCards)
-        {
             BattleNode.ActionCardsUi.RefreshIntention(this, refreshText: true);
-        }
-        if (State == CharacterState.Dying || HasActiveStun() || _intentionCardHiddenUntilNextDisplay)
-        {
-            HideIntentionDamageSummary();
-            return;
-        }
-
         InvalidateSkillTooltipCache();
-
-        var skill = CurrentIntentionSkill;
-        if (skill == null)
-        {
-            HideIntentionDamageSummary();
-            return;
-        }
-
-        string text = BuildIntentionDamageSummaryText(skill);
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            HideIntentionDamageSummary();
-            return;
-        }
-
-        Label label = GetOrCreateIntentionDamageSummaryLabel();
-        label.Text = text;
-        label.Visible = true;
-
-        label.Size = label.GetCombinedMinimumSize();
-
+        var effects = skill.GetOrderedIntentionEffects();
+        EffectQueue.Present(this, effects);
+        var damage = effects.Where(e => e.Kind == Skill.PreviewEffectKind.Damage
+                && e.Target.IsPlayer != IsPlayer).ToArray();
+        TargetSummary.Text = BuildIntentionDamageTargetSummary(damage);
+        TargetSummary.Visible = TargetSummary.Text.Length > 0;
         if (_intentionPreviewHoverDepth > 0)
             ShowIntentionTargetPreview();
-    }
-
-    private void HideIntentionDamageSummary()
-    {
-        if (GodotObject.IsInstanceValid(_intentionDamageSummaryLabel))
-            _intentionDamageSummaryLabel.Visible = false;
+        return true;
     }
 
     private void LockCurrentIntentionTargets(Skill skill)
@@ -837,63 +801,9 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         return pooledPanel;
     }
 
-    private Label GetOrCreateIntentionDamageSummaryLabel()
+    private string BuildIntentionDamageTargetSummary(Skill.PreviewEffectEntry[] damage)
     {
-        return _intentionDamageSummaryLabel ??= IntentionContorl.GetNode<Label>("DamageSummary");
-    }
-
-    private string BuildIntentionDamageSummaryText(Skill skill)
-    {
-        if (skill == null)
-            return string.Empty;
-
-        Skill.PreviewDamageEntry[] entries = skill
-            .GetPreviewHostileDamageEntries(includeTargetVulnerable: true)
-            .Where(entry =>
-                entry.Target != null
-                && GodotObject.IsInstanceValid(entry.Target)
-                && entry.Target.State == CharacterState.Normal
-                && entry.Damage > 0
-            )
-            .ToArray();
-        if (entries.Length == 0)
-            return string.Empty;
-
-        var uniqueTargets = entries
-            .Select(entry => entry.Target)
-            .Where(target => target != null && GodotObject.IsInstanceValid(target))
-            .Distinct()
-            .ToArray();
-        if (uniqueTargets.Length == 0)
-            return string.Empty;
-
-        string[] damageTexts = entries
-            .Select(FormatIntentionDamageEntry)
-            .Where(text => !string.IsNullOrWhiteSpace(text))
-            .Distinct()
-            .ToArray();
-        if (damageTexts.Length == 0)
-            return string.Empty;
-
-        string text = string.Join("/", damageTexts);
-        string targetSummary = BuildIntentionDamageTargetSummary(skill, uniqueTargets);
-        return string.IsNullOrWhiteSpace(targetSummary) ? text : $"{text}\n{targetSummary}";
-    }
-
-    private string BuildIntentionDamageTargetSummary(Skill skill, Character[] uniqueTargets)
-    {
-        if (skill == null)
-            return string.Empty;
-
-        uniqueTargets =
-            uniqueTargets
-                ?.Where(target =>
-                    target != null
-                    && GodotObject.IsInstanceValid(target)
-                    && target.State == CharacterState.Normal
-                )
-                .Distinct()
-                .ToArray() ?? Array.Empty<Character>();
+        var uniqueTargets = damage.Select(e => e.Target).Distinct().ToArray();
         int targetCount = uniqueTargets.Length;
         if (targetCount == 0)
             return string.Empty;
@@ -922,16 +832,8 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
                 return string.Join("/", targetNames);
         }
 
-        string[] effectSummaries = skill
-            .GetPreviewEffectEntries(includeTargetVulnerable: true)
-            .Where(entry =>
-                entry.Kind == Skill.PreviewEffectKind.Damage
-                && entry.Target != null
-                && GodotObject.IsInstanceValid(entry.Target)
-                && entry.Target.State == CharacterState.Normal
-                && entry.Value > 0
-                && !string.IsNullOrWhiteSpace(entry.TargetSummary)
-            )
+        string[] effectSummaries = damage
+            .Where(entry => !string.IsNullOrWhiteSpace(entry.TargetSummary))
             .Select(entry => entry.TargetSummary.Trim())
             .Distinct()
             .ToArray();
@@ -942,7 +844,7 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         if (targetCount <= 1)
             return string.Empty;
 
-        return $"{targetCount}个";
+        return I18n.Tr("ui.intent.multiple_targets", "多个目标");
     }
 
     private static string GetIntentionTargetDisplayName(Character target)
@@ -953,28 +855,9 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         return string.IsNullOrWhiteSpace(target.CharacterName) ? target.Name : target.CharacterName;
     }
 
-    private static string FormatIntentionDamageEntry(Skill.PreviewDamageEntry entry)
-    {
-        int hitCount = Math.Max(entry.HitCount, 1);
-        int damage = Math.Max(entry.Damage, 0);
-        string powerMultiplierText = FormatPowerMultiplierText(entry.PowerMultiplier);
-        if (hitCount <= 1)
-            return $"{damage}{powerMultiplierText}";
-
-        if (damage % hitCount == 0)
-            return $"{damage / hitCount}x{hitCount}{powerMultiplierText}";
-
-        return $"{damage}({hitCount}段){powerMultiplierText}";
-    }
-
-    private static string FormatPowerMultiplierText(int powerMultiplier)
-    {
-        return powerMultiplier >= 2 ? $"（{powerMultiplier}倍）" : string.Empty;
-    }
-
     private CanvasLayer EnsureTipLayer()
     {
-        var root = GetTree()?.Root;
+        var root = GetViewport();
         if (root == null)
             return null;
 

@@ -151,12 +151,24 @@ public partial class ConsumeItem
         if (config.TargetMode == ItemTargetMode.Manual && target == null)
             return;
 
+        battle?.RecordDecision("item", target: target, detail: item.ToString());
+        await ApplyConfirmedItemAsync(battle, config);
+    }
+
+    internal Task UseRecordedItem(Battle battle, Character selected) {
+        target = selected;
+        if (!TryGetItemConfig(item, out var config)) throw new InvalidOperationException("未知道具");
+        return battle.ExecuteBattleEffectAsync(() => ApplyConfirmedItemAsync(battle, config), "战斗道具");
+    }
+
+    private async Task ApplyConfirmedItemAsync(Battle battle, ItemConfig config) {
         if (config.TargetMode == ItemTargetMode.Manual)
             await PlayItemTargetConfirmAsync(target, item);
         await ApplyItemEffectAsync(target, battle, item);
         RefreshBattleUiAfterItemEffect(battle);
 
-        RemoveFromInventory();
+        if (battle?.IsHistoryPlayback == true) battle.RunItems.Remove(item);
+        else RemoveFromInventory();
         await RefreshBattleUiAfterItemEffectDeferred(battle);
     }
 

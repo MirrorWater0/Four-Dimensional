@@ -74,6 +74,7 @@ public partial class CharacterControl : Control
 
     public override void _Input(InputEvent @event)
     {
+        if (BattleNode?.IsHistoryPlayback == true) return;
         if (IsBattleInputSuspended())
         {
             if (@event is InputEventMouseButton blockedMouseButton)
@@ -238,6 +239,7 @@ public partial class CharacterControl : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (BattleNode?.IsHistoryPlayback == true) return;
         if (IsBattleInputSuspended())
             return;
 

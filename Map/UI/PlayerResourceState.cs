@@ -36,6 +36,16 @@ public partial class PlayerResourceState : CanvasLayer
     private int _formationDropIndex = -1;
     private Vector2 _formationDragStart;
     private bool _formationSettling;
+    private CanvasLayer _partyPanel;
+    private int _partyPanelOwner = -1;
+    private bool _partyPanelLeaving;
+    private int _navigationRequest;
+    private int _paperHandoff;
+    private bool _paperWanted;
+    private Tween _paperFade;
+
+    internal float PartyPanelLeftInset => TransitionEnergyControl?.IsVisibleInTree() == true
+        ? TransitionEnergyControl.GetGlobalRect().End.X + 24f : 24f;
     private Tween _formationSettleTween;
 
     [Export(PropertyHint.Range, "0,1080,1")]
@@ -46,12 +56,17 @@ public partial class PlayerResourceState : CanvasLayer
         public Control Root;
         public TextureRect Portrait;
         public Control StatusPanel;
-        public int CharacterIndex = -1;
+        public Control MovingRow;
+        // The character and its button instances stay together; formation order only moves Root.
+        public int CharacterIndex { get; init; }
+        public Label FormationNumber;
         public Tween MoveTween;
         public ProgressBar LifeBar;
         public int DisplayLife;
         public float RevealFraction = 1f;
         public StyleBoxFlat LifeFill;
+        public PartyActionButton TalentButton;
+        public PartyActionButton DeckButton;
         public Label NameLabel;
         public Label ValueLabel;
     }
@@ -127,18 +142,7 @@ public partial class PlayerResourceState : CanvasLayer
     public VFlowContainer RelicContainer => field is not null
         && GodotObject.IsInstanceValid(field)
         ? field
-        : field = GetNodeOrNull<VFlowContainer>("RelicDock/Scroll/RelicContainer");
-    private ScrollContainer RelicScroll => field is not null
-        && GodotObject.IsInstanceValid(field)
-        ? field
-        : field = GetNodeOrNull<ScrollContainer>("RelicDock/Scroll");
-
-    public bool IsPointerOverRelicScroll()
-    {
-        var scroll = RelicScroll;
-        return scroll != null && scroll.IsVisibleInTree()
-            && scroll.GetGlobalRect().HasPoint(scroll.GetGlobalMousePosition());
-    }
+        : field = GetNodeOrNull<VFlowContainer>("RelicDock/RelicContainer");
 
     public List<ConsumeItem> Items = new();
     public HBoxContainer ItemContainer => field is not null
@@ -340,7 +344,7 @@ public partial class PlayerResourceState : CanvasLayer
         var burst = new RelicAssemblyBurst();
         _relicBursts[id] = burst;
         AddChild(burst);
-        return burst.Start(target, art, sourcePosition, RelicScroll, () => _relicBursts.Remove(id));
+        return burst.Start(target, art, sourcePosition, () => _relicBursts.Remove(id));
     }
 
     public Task PlayItemAcquireAnimationAsync(ItemID itemId, Vector2 sourcePosition)
@@ -525,20 +529,24 @@ public partial class PlayerResourceState : CanvasLayer
         GameInfo.TransitionEnergyMax = totalMaxLife;
 
         var players = GameInfo.PlayerCharacters ?? Array.Empty<PlayerInfoStructure>();
+        if (_formationDragIndex < 0) ArrangePartyRows(players);
         for (int i = 0; i < _partyLifeSlots.Count; i++)
         {
             var slot = _partyLifeSlots[i];
             if (slot?.Root == null || !GodotObject.IsInstanceValid(slot.Root))
                 continue;
 
-            int characterIndex = Array.FindIndex(players, info => info.PositionIndex == i + 1);
-            slot.CharacterIndex = characterIndex;
-            bool hasPlayer = characterIndex >= 0;
+            int characterIndex = slot.CharacterIndex;
+            SyncPartyActionPose(slot);
+            bool hasPlayer = (uint)characterIndex < (uint)players.Length;
             slot.Root.Visible = hasPlayer;
             if (!hasPlayer)
                 continue;
 
             var info = players[characterIndex];
+            slot.FormationNumber.Text = info.PositionIndex.ToString();
+            slot.TalentButton.GetNode<ColorRect>("Available").Visible = info.TalentPoints > 0;
+            slot.TalentButton.TooltipText = I18n.Format("ui.core.hud_hint", "天赋 · 可用点数 {value}", ("value", info.TalentPoints));
             int lifeMax = Math.Max(1, info.LifeMax);
             int life = Math.Clamp(info.Life, 0, lifeMax);
             slot.NameLabel.Text = BuildPartyLifeSlotName(info, characterIndex);
@@ -547,7 +555,7 @@ public partial class PlayerResourceState : CanvasLayer
             slot.DisplayLife = life;
             slot.LifeBar.Value = life * slot.RevealFraction;
             RefreshPartyLifeAppearance(slot, life, lifeMax);
-            slot.Portrait.Texture = LoadPortraitTexture(GetMapPortraitPath(info));
+            slot.Portrait.Texture = ResolveHudPortrait(info);
             slot.StatusPanel.TooltipText = $"{slot.NameLabel.Text}  {life}/{lifeMax}\n拖动状态栏交换战斗站位";
         }
     }
@@ -555,7 +563,7 @@ public partial class PlayerResourceState : CanvasLayer
     internal void RevealPartyLifeBars(Tween sequence, float delay) {
         for (int i = 0; i < _partyLifeSlots.Count; i++) {
             var slot = _partyLifeSlots[i];
-            if (slot.CharacterIndex < 0 || !GodotObject.IsInstanceValid(slot.LifeBar) || !slot.LifeBar.IsVisibleInTree())
+            if (!GodotObject.IsInstanceValid(slot.LifeBar) || !slot.LifeBar.IsVisibleInTree())
                 continue;
             SetPartyLifeReveal(slot, 0f);
             sequence.TweenMethod(Callable.From<float>(fraction => SetPartyLifeReveal(slot, fraction)),
@@ -638,9 +646,29 @@ public partial class PlayerResourceState : CanvasLayer
             var slot = _partyLifeSlots[i];
             if (slot?.Root == null || !GodotObject.IsInstanceValid(slot.Root))
                 continue;
-            slot.Root.Visible = i < requiredCount;
+            slot.Root.Visible = slot.CharacterIndex < requiredCount;
         }
     }
+
+    private void ArrangePartyRows(PlayerInfoStructure[] players) {
+        if (_partyLifeSlots.Count == 0) return;
+        // Leave the other VBox children (resource labels, etc.) in place. MoveChild changes
+        // layout order without removing nodes from the tree or resetting shader/tween state.
+        int first = int.MaxValue;
+        foreach (var row in _partyLifeSlots) first = Math.Min(first, row.Root.GetIndex());
+        int next = first;
+        for (int position = 1; position <= GameInfo.DefaultPlayerPartySize; position++) {
+            foreach (var row in _partyLifeSlots) {
+                if ((uint)row.CharacterIndex >= (uint)players.Length || players[row.CharacterIndex].PositionIndex != position) continue;
+                if (row.Root.GetIndex() != next) TransitionEnergyControl.MoveChild(row.Root, next);
+                next++;
+                break;
+            }
+        }
+    }
+
+    internal Control GetDeckEntryForCharacter(int playerIndex) =>
+        _partyLifeSlots.Find(row => row.CharacterIndex == playerIndex)?.DeckButton;
 
     private void BindPartyLifeSlots()
     {
@@ -651,27 +679,125 @@ public partial class PlayerResourceState : CanvasLayer
             if (root == null)
                 continue;
 
+            var row = root.GetNode<Control>("MovingRow");
             _partyLifeSlots.Add(
                 new PartyLifeSlot
                 {
+                    CharacterIndex = i - 1,
+                    FormationNumber = root.GetNode<Label>("FormationNumber"),
                     Root = root,
-                    Portrait = root.GetNodeOrNull<TextureRect>(
+                    MovingRow = row,
+                    TalentButton = row.GetNode<PartyActionButton>("Actions/Talents"),
+                    DeckButton = row.GetNode<PartyActionButton>("Actions/Deck"),
+                    Portrait = row.GetNodeOrNull<TextureRect>(
                         "Panel/Margin/Content/PortraitSlot/Portrait"
                     ),
-                    StatusPanel = root.GetNode<Control>("Panel"),
-                    LifeBar = root.GetNodeOrNull<ProgressBar>(
+                    StatusPanel = row.GetNode<Control>("Panel"),
+                    LifeBar = row.GetNodeOrNull<ProgressBar>(
                         "Panel/Margin/Content/Body/LifeBar"
                     ),
-                    NameLabel = root.GetNodeOrNull<Label>(
+                    NameLabel = row.GetNodeOrNull<Label>(
                         "Panel/Margin/Content/Body/BottomRow/Name"
                     ),
-                    ValueLabel = root.GetNodeOrNull<Label>(
+                    ValueLabel = row.GetNodeOrNull<Label>(
                         "Panel/Margin/Content/Body/BottomRow/Value"
                     ),
                 }
             );
-            BindPartyStatusDrag(_partyLifeSlots[^1], i - 1);
+            var slot = _partyLifeSlots[^1];
+            var deck = slot.DeckButton;
+            deck.TooltipText = I18n.Tr("ui.party.deck", "牌堆");
+            void Activate(PartyActionButton button, bool talents) {
+                int owner = slot.CharacterIndex;
+                button.PlayActivation(() => { if (slot.CharacterIndex == owner) OpenPartyPanel(slot, talents); });
+            }
+            deck.Pressed += () => Activate(deck, false);
+            slot.TalentButton.Pressed += () => Activate(slot.TalentButton, true);
+            BindPartyStatusDrag(slot, i - 1);
         }
+    }
+
+    private bool CanNavigatePartyPanel(int owner, CanvasLayer current) =>
+        !_formationSettling && _formationDragIndex < 0 && _activeBattleCount == 0 && MapNode != null
+        && GameInfo.PlayerCharacters != null && (uint)owner < (uint)GameInfo.PlayerCharacters.Length
+        && MapNode.CanNavigatePartyPanel(current);
+
+    private async void OpenPartyPanel(PartyLifeSlot slot, bool talents) {
+        int owner = slot.CharacterIndex;
+        var current = IsInstanceValid(_partyPanel) && !_partyPanel.IsQueuedForDeletion() ? _partyPanel : null;
+        if (!CanNavigatePartyPanel(owner, current)) return;
+        bool closeOnly = current != null && owner == _partyPanelOwner && (current is Reward) == talents;
+        int request = ++_navigationRequest;
+        // Keep the backdrop alive across the await, even if the old panel exits before
+        // the replacement is attached. Only the latest request releases the handoff.
+        _paperHandoff = closeOnly ? 0 : request;
+        UpdatePartyPaper();
+        try {
+            if (current is PartyDeckView oldDeck) await oldDeck.CloseAsync();
+            else if (current is Reward oldTalents) await oldTalents.CloseTalentRewardTreeAsync();
+            if (closeOnly || !IsInstanceValid(this) || !IsInsideTree() || request != _navigationRequest
+                || slot.CharacterIndex != owner || !CanNavigatePartyPanel(owner, null)) return;
+
+            CanvasLayer next;
+            if (talents) {
+                next = Reward.ShowStandaloneTalentTree(this, GameInfo.PlayerCharacters[owner].CharacterName, RefreshPartyLifeResource);
+            } else {
+                if (FrontUiLayer == null) return;
+                var deck = GD.Load<PackedScene>("res://Map/UI/PartyDeckView.tscn").Instantiate<PartyDeckView>();
+                deck.Layer = FrontUiLayer.Layer;
+                FrontUiLayer.AddChild(deck);
+                deck.ShowCharacter(owner);
+                next = deck;
+            }
+            if (next == null) return;
+            _partyPanel = next;
+            _partyPanelOwner = owner;
+            _partyPanelLeaving = false;
+            SyncPartyActionPoses();
+            void StartClosing() {
+                if (_partyPanel != next) return;
+                _partyPanelLeaving = true;
+                SyncPartyActionPoses();
+            }
+            if (next is Reward reward) reward.TalentPanelClosing += StartClosing;
+            else if (next is PartyDeckView deckView) deckView.PanelClosing += StartClosing;
+            next.TreeExiting += () => {
+                if (_partyPanel != next) return;
+                _partyPanel = null;
+                _partyPanelOwner = -1;
+                SyncPartyActionPoses();
+                UpdatePartyPaper();
+            };
+        } finally {
+            if (IsInstanceValid(this) && IsInsideTree() && request == _navigationRequest) {
+                _paperHandoff = 0;
+                UpdatePartyPaper();
+            }
+        }
+    }
+
+    private void SyncPartyActionPoses() {
+        foreach (var slot in _partyLifeSlots) SyncPartyActionPose(slot);
+    }
+
+    private void SyncPartyActionPose(PartyLifeSlot slot) {
+        bool owner = !_partyPanelLeaving && slot.CharacterIndex >= 0 && slot.CharacterIndex == _partyPanelOwner;
+        slot.DeckButton.SetPanelOpen(owner && _partyPanel is PartyDeckView);
+        slot.TalentButton.SetPanelOpen(owner && _partyPanel is Reward);
+    }
+
+    private void UpdatePartyPaper() {
+        if (!IsInsideTree()) return;
+        bool wanted = _paperHandoff != 0 || (IsInstanceValid(_partyPanel) && !_partyPanel.IsQueuedForDeletion());
+        if (wanted == _paperWanted) return;
+        _paperWanted = wanted;
+        var paper = GetNodeOrNull<TextureRect>("../PartyBackdropLayer/Paper");
+        if (paper == null || !paper.IsInsideTree()) return;
+        _paperFade?.Kill();
+        paper.Show();
+        _paperFade = paper.CreateTween().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        _paperFade.TweenProperty(paper, "modulate:a", wanted ? 1f : 0f, wanted ? 0.20f : 0.16f);
+        if (!wanted) _paperFade.TweenCallback(Callable.From(paper.Hide));
     }
 
     private void BindPartyStatusDrag(PartyLifeSlot slot, int slotIndex)
@@ -689,8 +815,8 @@ public partial class PlayerResourceState : CanvasLayer
             _formationDragIndex = slotIndex;
             _formationDropIndex = -1;
             _formationDragStart = slot.StatusPanel.GetGlobalMousePosition();
-            slot.StatusPanel.ZIndex = 30;
-            slot.StatusPanel.Modulate = new Color(0.8f, 0.95f, 1f, 0.9f);
+            slot.MovingRow.ZIndex = 30;
+            slot.MovingRow.Modulate = new Color(0.8f, 0.95f, 1f, 0.9f);
             SetProcessInput(true);
             slot.StatusPanel.AcceptEvent();
         };
@@ -705,7 +831,7 @@ public partial class PlayerResourceState : CanvasLayer
     {
         slot.MoveTween?.Kill();
         slot.MoveTween = CreateTween();
-        slot.MoveTween.TweenProperty(slot.StatusPanel, "position", position, duration)
+        slot.MoveTween.TweenProperty(slot.MovingRow, "position", position, duration)
             .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
     }
 
@@ -785,9 +911,13 @@ public partial class PlayerResourceState : CanvasLayer
             return;
 
         _formationSettling = true;
-        if (targetIndex >= 0
-            && !SetPartyFormationPosition(_partyLifeSlots[sourceIndex].CharacterIndex, targetIndex + 1))
-            targetIndex = -1;
+        if (targetIndex >= 0) {
+            var players = GameInfo.PlayerCharacters;
+            int targetOwner = _partyLifeSlots[targetIndex].CharacterIndex;
+            if (players == null || (uint)targetOwner >= (uint)players.Length ||
+                !SetPartyFormationPosition(_partyLifeSlots[sourceIndex].CharacterIndex, players[targetOwner].PositionIndex))
+                targetIndex = -1;
+        }
         _formationSettleTween?.Kill();
         _formationSettleTween = CreateTween().SetParallel(true);
         _formationSettleTween.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
@@ -798,16 +928,24 @@ public partial class PlayerResourceState : CanvasLayer
             int destinationIndex = targetIndex < 0 ? i
                 : i == sourceIndex ? targetIndex : i == targetIndex ? sourceIndex : i;
             Vector2 destination = _partyLifeSlots[destinationIndex].Root.GlobalPosition - slot.Root.GlobalPosition;
-            _formationSettleTween.TweenProperty(slot.StatusPanel, "position", destination, 0.2f);
-            _formationSettleTween.TweenProperty(slot.StatusPanel, "modulate", Colors.White, 0.2f);
+            _formationSettleTween.TweenProperty(slot.MovingRow, "position", destination, 0.2f);
+            _formationSettleTween.TweenProperty(slot.MovingRow, "modulate", Colors.White, 0.2f);
         }
         _formationSettleTween.Chain().TweenCallback(Callable.From(() =>
         {
-            // Rebind characters to their fixed numbered slots only after both panels arrive.
+            // Commit the two root positions in this frame, before clearing the child offsets.
+            // The VBox will lay out these same instances in formation order on its next sort.
+            if (targetIndex >= 0) {
+                var source = _partyLifeSlots[sourceIndex].Root;
+                var target = _partyLifeSlots[targetIndex].Root;
+                var oldPosition = source.Position;
+                source.Position = target.Position;
+                target.Position = oldPosition;
+            }
             foreach (var slot in _partyLifeSlots)
             {
-                slot.StatusPanel.Position = Vector2.Zero;
-                slot.StatusPanel.ZIndex = 0;
+                slot.MovingRow.Position = Vector2.Zero;
+                slot.MovingRow.ZIndex = 0;
             }
             _formationSettling = false;
             _formationSettleTween = null;
@@ -858,6 +996,8 @@ public partial class PlayerResourceState : CanvasLayer
         PortraitCache[path] = texture;
         return texture;
     }
+
+    internal static Texture2D ResolveHudPortrait(PlayerInfoStructure info) => LoadPortraitTexture(GetMapPortraitPath(info));
 
     private static string GetMapPortraitPath(PlayerInfoStructure info)
     {

@@ -200,8 +200,8 @@ public partial class Character : Node2D
     public List<EndActionBuff> EndActionBuffs = new List<EndActionBuff>();
     public List<SpecialBuff> SpecialBuffs = new List<SpecialBuff>();
     public List<SkillBuff> SkillBuffs = new List<SkillBuff>();
-    private Tip SkillTooltip => field ??= GetTree().Root.GetNodeOrNull<Tip>("TipLayer/Tip");
-    private Tip BuffTooltip => field ??= GetTree().Root.GetNodeOrNull<Tip>("TipLayer/BuffTip");
+    private Tip SkillTooltip => field ??= GetViewport()?.GetNodeOrNull<Tip>("TipLayer/Tip");
+    private Tip BuffTooltip => field ??= GetViewport()?.GetNodeOrNull<Tip>("TipLayer/BuffTip");
     private Tip _localSkillTooltip;
     public Vector2 OriginalPosition;
     private Tween _hurtMoveTween;
@@ -658,7 +658,7 @@ public partial class Character : Node2D
 
         SkillID[] drawPileIds =
             GetSkillIdsFromPileEntries(player.BattleNode?.GetOwnedDrawBattleCardPileEntries(player))
-            ?? GetOwnedPlayerSkillIds(player.CharacterIndex);
+            ?? GetOwnedPlayerSkillIds(player);
         SkillID[] discardPileIds =
             GetSkillIdsFromPileEntries(
                 player.BattleNode?.GetOwnedDiscardBattleCardPileEntries(player)
@@ -700,19 +700,20 @@ public partial class Character : Node2D
         );
     }
 
-    private static SkillID[] GetOwnedPlayerSkillIds(int characterIndex)
+    private static SkillID[] GetOwnedPlayerSkillIds(PlayerCharacter player)
     {
+        int characterIndex = player.CharacterIndex;
         if (
-            GameInfo.PlayerCharacters == null
+            player.PersistentRoster == null
             || characterIndex < 0
-            || characterIndex >= GameInfo.PlayerCharacters.Length
+            || characterIndex >= player.PersistentRoster.Length
         )
         {
             return Array.Empty<SkillID>();
         }
 
         return (
-            GameInfo.PlayerCharacters[characterIndex].GainedSkills ?? new List<SkillID>()
+            player.PersistentRoster[characterIndex].GainedSkills ?? new List<SkillID>()
         ).ToArray();
     }
 
@@ -1026,7 +1027,7 @@ public partial class Character : Node2D
         if (_localSkillTooltip != null || TooltipScene == null)
             return;
 
-        var root = GetTree()?.Root;
+        var root = GetViewport();
         var layer = root?.GetNodeOrNull<CanvasLayer>("TipLayer");
         if (layer == null)
             return;
@@ -1675,7 +1676,7 @@ public partial class Character : Node2D
     {
         if (heal > 0)
             heal = Math.Clamp(BattleNode == null || BattleNode.HasBattleEnded()
-                ? GameInfo.ApplyTalentMapHealingBonus(heal)
+                ? GameInfo.ApplyTalentMapHealingBonus(heal, BattleNode?.RunPlayers ?? GameInfo.PlayerCharacters)
                 : heal + BattleNode.GetTalentHealingBonus(), 0, 999);
         if (State == CharacterState.Dying)
         {
@@ -1711,7 +1712,7 @@ public partial class Character : Node2D
             BattleNode?.NotifyHandPreviewContextChanged();
         }
 
-        BattleNode?.RecordHeal(this, actualHeal, source);
+        BattleNode?.RecordHeal(this, heal, actualHeal, source);
         return effect;
     }
 

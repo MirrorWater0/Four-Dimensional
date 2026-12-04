@@ -76,7 +76,7 @@ public static partial class GameInfo
     public static void ApplyDifficultyBattleStartPenalty(Battle battle)
     {
         if (
-            !IsDifficultyPenaltyActive(GameDifficultyPenalty.BattleStartDaze)
+            !GetActiveDifficultyPenalties(battle?.RunDifficulty ?? Difficulty).Contains(GameDifficultyPenalty.BattleStartDaze)
             || battle == null
             || BattleStartDazeCount <= 0
         )
@@ -217,7 +217,7 @@ public static partial class GameInfo
         {
             GameDifficultyBonus.RandomRelics => "开局1随机遗物",
             GameDifficultyBonus.RandomTalentPoints =>
-                "开局随机2名角色各获得一次天赋二选一",
+                "开局随机2名角色各获得 1 个天赋点",
             GameDifficultyBonus.ElectricityCoin => "开局+100电力币",
             GameDifficultyBonus.PlayerStats =>
                 "全员力量/生存+1，血量+3",

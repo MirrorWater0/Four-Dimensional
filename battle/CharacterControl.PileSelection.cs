@@ -157,6 +157,7 @@ public partial class CharacterControl
             return;
         }
 
+        BattleNode?.RecordDecision("confirm-pile", indexes: _pileCardSelectionIndexes.ToArray(), detail: $"{_pileCardSelectionKind}:{_pileCardSelectionAction}");
         TaskCompletionSource<int> completion = _pileCardSelectionCompletion;
         bool exhaustSelected = _pileCardSelectionAction == PileCardSelectionAction.Exhaust;
         bool applyKeywordSelected = _pileCardSelectionAction == PileCardSelectionAction.ApplyKeyword;

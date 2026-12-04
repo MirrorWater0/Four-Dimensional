@@ -1,0 +1,296 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://battle/Replay/icons/replay.svg" id="replay"]
+[ext_resource type="Texture2D" path="res://battle/Replay/icons/exit.svg" id="exit"]
+[ext_resource type="Texture2D" path="res://battle/Replay/icons/next.svg" id="next"]
+[ext_resource type="Texture2D" path="res://battle/Replay/icons/pause.svg" id="pause"]
+[ext_resource type="Texture2D" path="res://battle/Replay/icons/resume.svg" id="resume"]
+
+[ext_resource type="FontFile" path="res://asset/font/CormorantSC-Bold.ttf" id="Display"]
+
+[sub_resource type="SystemFont" id="Interface"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Arial")
+
+[sub_resource type="FontVariation" id="MastFont"]
+base_font = ExtResource("Display")
+spacing_glyph = 2
+
+[sub_resource type="FontVariation" id="TitleFont"]
+base_font = SubResource("Interface")
+spacing_glyph = 3
+
+[sub_resource type="StyleBoxEmpty" id="Bare"]
+
+[sub_resource type="StyleBoxFlat" id="Underline"]
+draw_center = false
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.87)
+expand_margin_left = -10.0
+expand_margin_right = -10.0
+content_margin_left = 0.0
+content_margin_right = 0.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxFlat" id="ListSurface"]
+bg_color = Color(0.075, 0.08, 0.085, 0.97)
+content_margin_left = 14.0
+content_margin_right = 14.0
+content_margin_top = 8.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="ListHover"]
+bg_color = Color(1, 1, 1, 0.09)
+
+[sub_resource type="Gradient" id="ScrimFade"]
+offsets = PackedFloat32Array(0, 0.48, 1)
+colors = PackedColorArray(0.018,0.02,0.024,0.78, 0.018,0.02,0.024,0.55, 0.018,0.02,0.024,0.13)
+
+[sub_resource type="GradientTexture2D" id="Scrim"]
+gradient = SubResource("ScrimFade")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.88)
+
+[sub_resource type="Theme" id="Controls"]
+default_font = SubResource("Interface")
+default_font_size = 16
+Label/colors/font_color = Color(0.96, 0.96, 0.96, 1)
+PopupMenu/styles/panel = SubResource("ListSurface")
+PopupMenu/styles/hover = SubResource("ListHover")
+PopupMenu/constants/v_separation = 12
+Button/styles/normal = SubResource("Bare")
+Button/styles/pressed = SubResource("Underline")
+Button/styles/disabled = SubResource("Bare")
+Button/styles/hover = SubResource("Underline")
+Button/styles/focus = SubResource("Underline")
+Button/styles/hover_pressed = SubResource("Underline")
+Button/colors/font_color = Color(0.88, 0.88, 0.88, 1)
+Button/colors/font_hover_color = Color(1, 1, 1, 1)
+Button/colors/font_pressed_color = Color(0.7, 0.7, 0.7, 1)
+Button/colors/font_focus_color = Color(1, 1, 1, 1)
+Button/colors/font_disabled_color = Color(0.36, 0.36, 0.36, 1)
+Button/colors/icon_normal_color = Color(0.88, 0.88, 0.88, 1)
+Button/colors/icon_hover_color = Color(1, 1, 1, 1)
+Button/colors/icon_pressed_color = Color(0.7, 0.7, 0.7, 1)
+Button/colors/icon_focus_color = Color(1, 1, 1, 1)
+Button/colors/icon_disabled_color = Color(0.36, 0.36, 0.36, 1)
+OptionButton/styles/normal = SubResource("Bare")
+OptionButton/styles/pressed = SubResource("Underline")
+OptionButton/styles/disabled = SubResource("Bare")
+OptionButton/styles/hover = SubResource("Underline")
+OptionButton/styles/focus = SubResource("Underline")
+OptionButton/styles/hover_pressed = SubResource("Underline")
+OptionButton/colors/font_color = Color(0.88, 0.88, 0.88, 1)
+OptionButton/colors/font_hover_color = Color(1, 1, 1, 1)
+OptionButton/colors/font_pressed_color = Color(0.7, 0.7, 0.7, 1)
+OptionButton/colors/font_focus_color = Color(1, 1, 1, 1)
+OptionButton/colors/font_disabled_color = Color(0.36, 0.36, 0.36, 1)
+OptionButton/colors/icon_normal_color = Color(0.88, 0.88, 0.88, 1)
+OptionButton/colors/icon_hover_color = Color(1, 1, 1, 1)
+OptionButton/colors/icon_pressed_color = Color(0.7, 0.7, 0.7, 1)
+OptionButton/colors/icon_focus_color = Color(1, 1, 1, 1)
+OptionButton/colors/icon_disabled_color = Color(0.36, 0.36, 0.36, 1)
+
+[node name="Transport" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = SubResource("Controls")
+
+[node name="Bar" type="PanelContainer" parent="."]
+offset_left = 34.0
+offset_top = 22.0
+theme_override_styles/panel = SubResource("Bare")
+[node name="Header" type="VBoxContainer" parent="Bar"]
+theme_override_constants/separation = 3
+[node name="Mast" type="Label" parent="Bar/Header"]
+theme_override_fonts/font = SubResource("MastFont")
+theme_override_colors/font_color = Color(1, 1, 1, 0.72)
+theme_override_font_sizes/font_size = 14
+text = "BATTLE REPLAY"
+[node name="Row" type="HBoxContainer" parent="Bar/Header"]
+alignment = 0
+theme_override_constants/separation = 15
+[node name="Location" type="Label" parent="Bar/Header/Row"]
+unique_name_in_owner = true
+text = "区域 1 · #5 普通战斗"
+[node name="Picker" type="OptionButton" parent="Bar/Header/Row"]
+unique_name_in_owner = true
+visible = false
+mouse_default_cursor_shape = 2
+[node name="Status" type="Label" parent="Bar/Header/Row"]
+unique_name_in_owner = true
+theme_override_colors/font_color = Color(1, 1, 1, 0.64)
+theme_override_font_sizes/font_size = 14
+text = "战斗回放"
+
+[node name="Pause" type="Button" parent="Bar/Header/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 36)
+icon = ExtResource("pause")
+icon_alignment = 1
+theme_override_constants/icon_max_width = 20
+tooltip_text = "暂停指令"
+mouse_default_cursor_shape = 2
+
+[node name="AutoPlay" type="Button" parent="Bar/Header/Row"]
+unique_name_in_owner = true
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(88, 32)
+toggle_mode = true
+text = "自动连播：关"
+tooltip_text = "本场正常结束后，自动播放本局的下一场战斗"
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="TimingToggle" type="Button" parent="Bar/Header/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 32)
+toggle_mode = true
+text = "播放节奏"
+tooltip_text = "调整首条指令延时与指令间隔"
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="Back" type="Button" parent="Bar/Header/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 36)
+icon = ExtResource("exit")
+icon_alignment = 1
+theme_override_constants/icon_max_width = 20
+tooltip_text = "返回历史"
+mouse_default_cursor_shape = 2
+
+[node name="TimingRow" type="HBoxContainer" parent="Bar/Header"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 12
+
+[node name="FirstCaption" type="Label" parent="Bar/Header/TimingRow"]
+text = "首条指令延时"
+theme_override_font_sizes/font_size = 14
+
+[node name="FirstDelay" type="SpinBox" parent="Bar/Header/TimingRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 32)
+step = 0.1
+suffix = "秒"
+tooltip_text = "每场战斗首次可以执行指令后，等待多久再执行"
+
+[node name="IntervalCaption" type="Label" parent="Bar/Header/TimingRow"]
+text = "指令间隔"
+theme_override_font_sizes/font_size = 14
+
+[node name="CommandInterval" type="SpinBox" parent="Bar/Header/TimingRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 32)
+step = 0.1
+suffix = "秒"
+tooltip_text = "两次发送指令的最短间隔；0 表示不额外等待"
+
+[node name="End" type="ColorRect" parent="."]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0)
+[node name="Shade" type="TextureRect" parent="End"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("Scrim")
+expand_mode = 1
+[node name="Center" type="CenterContainer" parent="End"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+[node name="Stack" type="VBoxContainer" parent="End/Center"]
+theme_override_constants/separation = 0
+mouse_filter = 2
+[node name="Mast" type="Label" parent="End/Center/Stack"]
+horizontal_alignment = 1
+theme_override_fonts/font = SubResource("MastFont")
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 1, 1, 0.75)
+text = "BATTLE REPLAY"
+[node name="Heading" type="Label" parent="End/Center/Stack"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 68)
+theme_override_fonts/font = SubResource("TitleFont")
+theme_override_font_sizes/font_size = 42
+horizontal_alignment = 1
+text = "回放结束"
+[node name="Detail" type="Label" parent="End/Center/Stack"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(372, 25)
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_colors/font_color = Color(1, 1, 1, 0.74)
+text = "区域 1 · #5 普通战斗 · 结算一致"
+[node name="Breath" type="Control" parent="End/Center/Stack"]
+custom_minimum_size = Vector2(0, 24)
+mouse_filter = 2
+[node name="Rule" type="ColorRect" parent="End/Center/Stack"]
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(276, 1)
+mouse_filter = 2
+color = Color(1, 1, 1, 0.26)
+[node name="Gap" type="Control" parent="End/Center/Stack"]
+custom_minimum_size = Vector2(0, 12)
+mouse_filter = 2
+[node name="Actions" type="HBoxContainer" parent="End/Center/Stack"]
+alignment = 1
+theme_override_constants/separation = 27
+
+[node name="Restart" type="Button" parent="End/Center/Stack/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 77)
+mouse_default_cursor_shape = 2
+text = "重播本场"
+icon = ExtResource("replay")
+icon_alignment = 1
+vertical_icon_alignment = 0
+theme_override_constants/icon_max_width = 33
+theme_override_constants/v_separation = 8
+theme_override_font_sizes/font_size = 15
+
+[node name="Leave" type="Button" parent="End/Center/Stack/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 77)
+mouse_default_cursor_shape = 2
+text = "返回历史"
+icon = ExtResource("exit")
+icon_alignment = 1
+vertical_icon_alignment = 0
+theme_override_constants/icon_max_width = 33
+theme_override_constants/v_separation = 8
+theme_override_font_sizes/font_size = 15
+
+[node name="Next" type="Button" parent="End/Center/Stack/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 77)
+mouse_default_cursor_shape = 2
+text = "下一场战斗"
+icon = ExtResource("next")
+icon_alignment = 1
+vertical_icon_alignment = 0
+theme_override_constants/icon_max_width = 33
+theme_override_constants/v_separation = 8
+theme_override_font_sizes/font_size = 15
+
+[node name="EndAutoPlay" type="Button" parent="End/Center/Stack"]
+unique_name_in_owner = true
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(88, 32)
+toggle_mode = true
+text = "自动连播：关"
+tooltip_text = "本场正常结束后，自动播放本局的下一场战斗"
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="AdvanceDelay" type="Timer" parent="."]
+unique_name_in_owner = true
+wait_time = 1.5
+one_shot = true

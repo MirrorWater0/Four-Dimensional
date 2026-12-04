@@ -148,7 +148,7 @@ public partial class CharacterControl
         _queuedHoverRefreshVersion = 0;
     }
 
-    private void QueueCardPlay(int index, Skill skill, bool keepManualTarget = false)
+    private bool QueueCardPlay(int index, Skill skill, bool keepManualTarget = false)
     {
         if (
             skill == null
@@ -162,7 +162,7 @@ public partial class CharacterControl
             || IsCardDrawEntryInputBlocked(index)
         )
         {
-            return;
+            return false;
         }
 
         Skill currentHandSkill = GetHandSkill(index);
@@ -178,7 +178,7 @@ public partial class CharacterControl
         )
         {
             RequestTurnUiRefresh(refreshHover: true);
-            return;
+            return false;
         }
 
         if (!keepManualTarget)
@@ -189,6 +189,7 @@ public partial class CharacterControl
         // Team status cards have no persistent owner; bind their actor only when they are played.
         if (skill.IsStatusCard)
             skill.OwnerCharater = actor;
+        string beforePlay = BattleNode?.BeforePlay();
         bool hadStun = HasActiveStun(actor);
         if (!hadStun && !skill.TrySpendDisplayedEnergy())
         {
@@ -196,7 +197,7 @@ public partial class CharacterControl
                 skill.OwnerCharater = previousOwner;
             ResetCardMotion(index, instant: false);
             RequestTurnUiRefresh(refreshHover: true);
-            return;
+            return false;
         }
 
         SkillCard sourceCard = _cards[index];
@@ -210,7 +211,7 @@ public partial class CharacterControl
                 skill.OwnerCharater = previousOwner;
             ResetCardMotion(index, instant: false);
             RequestTurnUiRefresh(refreshHover: true);
-            return;
+            return false;
         }
 
         card.Button.Disabled = true;
@@ -235,6 +236,7 @@ public partial class CharacterControl
 
         _queuedCardPlays.Enqueue(play);
         _queuedCardSkills.Add(skill);
+        BattleNode?.RecordDecision("play", index, skill, skill.SelectedReplayTarget, before: beforePlay);
         if (BattleNode?.IsAutomationBattleLogActive == true)
         {
             BattleNode.RecordAutomationEvent(
@@ -256,6 +258,7 @@ public partial class CharacterControl
         RefreshQueuedPlayCardLayers();
         RequestTurnUiRefresh();
         _ = ProcessCardQueueAsync();
+        return true;
     }
 
     private void PrepareHandVisualsBeforeQueuedPlay(int playedIndex, SkillCard playedCard)

@@ -7,19 +7,12 @@
 resource_local_to_scene = true
 shader = ExtResource("1_br0dh")
 shader_parameter/ring_color = Color(1, 1, 1, 1)
-shader_parameter/ring_radius = 0.37
-shader_parameter/ring_thickness = 0.035
-shader_parameter/dot_radius = 0.095
-shader_parameter/smoothness_offset = 1.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_pq4kd"]
 resource_local_to_scene = true
 shader = ExtResource("1_br0dh")
 shader_parameter/ring_color = Color(1, 1, 1, 1)
-shader_parameter/ring_radius = 0.37
-shader_parameter/ring_thickness = 0.035
-shader_parameter/dot_radius = 0.095
-shader_parameter/smoothness_offset = 1.0
+shader_parameter/echo_only = true
 
 [sub_resource type="Animation" id="Animation_40022"]
 resource_name = "Explode"

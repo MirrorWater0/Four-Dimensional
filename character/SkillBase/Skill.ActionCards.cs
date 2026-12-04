@@ -28,7 +28,9 @@ public partial class Skill {
 
         public override IEnumerable<PreviewEffectEntry> PreviewEffects(Skill skill, PreviewDamageContext context) {
             foreach (var target in PreviewTargets(skill))
-                yield return PreviewEffectEntry.Message(target,
+                yield return context.ForIntention
+                    ? PreviewEffectEntry.IntentMarker(PreviewEffectKind.Disrupt, target, skill.OwnerCharater)
+                    : PreviewEffectEntry.Message(target,
                     I18n.Tr("skill.step.uninstall_target_action_cards", "卸下目标的所有行动牌（放入弃牌堆）。"),
                     skill.OwnerCharater);
         }

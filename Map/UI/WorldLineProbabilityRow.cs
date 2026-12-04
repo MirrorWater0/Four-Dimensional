@@ -20,6 +20,7 @@ public partial class WorldLineProbabilityRow : HBoxContainer {
         _delta = GetNode<Label>("Delta");
         _name = GetNode<Label>("Name");
         _icon = (ShaderMaterial)GetNode<ColorRect>("Icon").Material;
+        _icon.SetShaderParameter("symbol", (int)EncounterType);
         _fill = (StyleBoxFlat)_bar.GetThemeStylebox("fill").Duplicate();
         _bar.AddThemeStyleboxOverride("fill", _fill);
         _name.Text = EncounterType switch {

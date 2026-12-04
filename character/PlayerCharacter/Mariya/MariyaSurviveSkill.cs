@@ -30,7 +30,7 @@ public partial class FinalGuard : Skill
 
 public partial class RebirthPrayer : Skill
 {
-    private int BaseRebirthHeal => V(nameof(BaseRebirthHeal));
+    private int Baseblock => V(nameof(Baseblock));
     private int BaseHeal => V(nameof(BaseHeal));
 
     public override SkillTypes SkillType => SkillTypes.Permanent;
@@ -41,10 +41,9 @@ public partial class RebirthPrayer : Skill
     {
         return new SkillPlan(
             this,
-            HealStep(
-                baseHeal: BaseRebirthHeal,
-                target: TargetReference.ManualFriendly,
-                preferNonFull: true
+            BlockStep(
+                baseBlock: Baseblock,
+                target: TargetReference.Self
             ),
             HealStep(baseHeal: BaseHeal, target: TargetReference.LowestLife)
         );

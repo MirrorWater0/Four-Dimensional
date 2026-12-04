@@ -117,6 +117,17 @@ public partial class Battle {
         return true;
     }
 
+    private bool RemoveInstalledActionCardsOnDying(PlayerCharacter owner) {
+        if (!_installedActionCards.Remove(owner, out var cards) || cards.Count == 0)
+            return false;
+
+        // Reuse the rack's vanish animation only: dying removal enters no pile and triggers no exhaust effects.
+        foreach (var entry in cards)
+            ActionCardExhausted?.Invoke(owner, entry.Skill);
+        ActionCardsChanged?.Invoke(owner);
+        return true;
+    }
+
     internal void UninstallAllActionCards(PlayerCharacter owner) {
         if (owner == null || !GodotObject.IsInstanceValid(owner)
             || !_installedActionCards.TryGetValue(owner, out var cards) || cards.Count == 0)

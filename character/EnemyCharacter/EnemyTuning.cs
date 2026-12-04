@@ -157,6 +157,13 @@ public static class EnemyTuning {
         }
     }
 
+    internal static IEnumerable<string> ReplayValues() {
+        EnsureLoaded();
+        foreach (var entry in _active.OrderBy(p => p.Key, StringComparer.Ordinal))
+            foreach (var value in entry.Value.Values.OrderBy(p => p.Key, StringComparer.Ordinal))
+                yield return $"enemy:{entry.Key}:{value.Key}:{value.Value}";
+    }
+
     public static ulong GetTuningFilesFingerprint() {
         EnsureLoaded();
         ulong hash = 1469598103934665603UL;

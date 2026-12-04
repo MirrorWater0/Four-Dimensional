@@ -12,10 +12,12 @@ public partial class Skill {
     public bool RequiresManualTargetSelection() => RequiresManualHostileTarget() || RequiresManualFriendlyTarget();
     public Character[] GetManualHostileTargetCandidates() => OwnerCharater?.BattleNode == null
         ? Array.Empty<Character>()
-        : OwnerCharater.BattleNode.GetTeamCharacters(!OwnerCharater.IsPlayer, includeSummons: true)
-            .Where(target => target != null && GodotObject.IsInstanceValid(target)
-                && target.Life > 0 && IsSelectableHostileTarget(OwnerCharater, target))
-            .ToArray();
+        : FilterHostileTargetSequence(
+            OwnerCharater.BattleNode.GetTeamCharacters(!OwnerCharater.IsPlayer, includeSummons: true)
+                .Where(target => target != null && GodotObject.IsInstanceValid(target)
+                    && target.Life > 0 && IsSelectableHostileTarget(OwnerCharater, target)),
+            respectInvisible: SkillType == SkillTypes.Attack
+        );
     public Character GetManualHostileTarget() => _manualHostileTarget != null
         && GodotObject.IsInstanceValid(_manualHostileTarget)
         && GetManualHostileTargetCandidates().Contains(_manualHostileTarget) ? _manualHostileTarget : null;

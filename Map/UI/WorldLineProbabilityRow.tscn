@@ -7,10 +7,9 @@
 [sub_resource type="ShaderMaterial" id="Icon"]
 resource_local_to_scene = true
 shader = ExtResource("1")
+shader_parameter/legend = true
+shader_parameter/symbol = 0
 shader_parameter/ring_color = Color(0.67, 0.81, 0.92, 1)
-shader_parameter/ring_radius = 0.37
-shader_parameter/ring_thickness = 0.055
-shader_parameter/dot_radius = 0.12
 
 [node name="ProbabilityRow" type="HBoxContainer"]
 custom_minimum_size = Vector2(0, 24)
@@ -22,7 +21,7 @@ script = ExtResource("2")
 
 [node name="Icon" type="ColorRect" parent="."]
 material = SubResource("Icon")
-custom_minimum_size = Vector2(14, 14)
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2

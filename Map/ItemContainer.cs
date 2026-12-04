@@ -126,6 +126,7 @@ public partial class ItemContainer : Panel
             return;
 
         HideItemTip();
+        FindBattle()?.RecordDecision("discard-item", detail: item.ItemId.ToString());
         item.Discard();
         ClearSelection(this);
     }

@@ -44,7 +44,7 @@ public partial class Skill {
         }
 
         private static void SetRandomManualTarget(Skill card, Character actor, Battle battle) {
-            Random random = battle.GetTargetRandom(actor) ?? new Random();
+            Random random = battle.GetTargetRandom(actor);
             if (card.RequiresManualHostileTarget()) {
                 Character[] targets = card.GetManualHostileTargetCandidates();
                 if (targets.Length > 0)
@@ -86,6 +86,16 @@ public partial class Skill {
 
         public override IEnumerable<PreviewEffectEntry> PreviewEffects(Skill skill, PreviewDamageContext context) {
             Battle battle = skill?.OwnerCharater?.BattleNode;
+            // A deterministic enemy follow-up is already known. Inspect it, never draw/play it
+            // or advance RNG from the HUD. Keep the same outgoing-damage preview state.
+            if (context.ForIntention && !_random && skill.OwnerCharater is EnemyCharacter owner) {
+                var next = owner.Skills?.FirstOrDefault(card => card != null && !card.IsStatusCard
+                    && card.SkillType != SkillTypes.none && (_skillType == SkillTypes.none || card.SkillType == _skillType));
+                if (next != null && next._previewQueryDepth == 0)
+                    foreach (var entry in next.ReadIntentionEffects(context))
+                        yield return entry;
+                yield break;
+            }
             bool hasCard = false;
             if (battle != null) {
                 hasCard = skill.OwnerCharater is PlayerCharacter

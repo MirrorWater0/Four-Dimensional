@@ -56,7 +56,7 @@ public partial class DeathRegedit : EnemyRegedit
         SkillIDs = [SkillID.DeathAttack, SkillID.DeathSurvive, SkillID.DeathSpecial, SkillID.DeathDisarm];
         // 第三轮死寂施加全阵脆弱，跨过断魂衔接下一轮双魂裁决。
         IntentionCycle = [SkillID.DeathAttack, SkillID.DeathSpecial, SkillID.DeathSurvive, SkillID.DeathDisarm];
-        IntentionCycleInsertions = [(SkillID.DeathFortify, 10)];
+        IntentionCycleInsertions = [(SkillID.DeathFortify, 9)];
 
         PassiveName = global::Death.PassiveNameText;
         PassiveDescription = global::Death.PassiveDescriptionText;

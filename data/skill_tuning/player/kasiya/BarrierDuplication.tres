@@ -9,7 +9,7 @@ DisplayName = "固守"
 Values = Dictionary[String, int]({
 "BaseBlock": 0,
 "EnemyEnergyCost": 0,
-"EnergyCost": 1,
+"EnergyCost": 0,
 "ExhaustAfterExecutions": 0,
-"Multiplier": 1
+"Multiplier": 0
 })

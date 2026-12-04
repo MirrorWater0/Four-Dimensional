@@ -293,7 +293,7 @@ public partial class Relic
     )
     {
         if (
-            battle?.MapNode?.PlayerResourceState?.RelicList == null
+            battle?.BattleRelics == null
             || actingCharacter == null
             || !actingCharacter.IsPlayer
             || playerActionNumber <= 0
@@ -302,7 +302,7 @@ public partial class Relic
             return;
         }
 
-        foreach (var relic in battle.MapNode.PlayerResourceState.RelicList)
+        foreach (var relic in battle.BattleRelics)
         {
             if (relic == null)
                 continue;
@@ -333,7 +333,7 @@ public partial class Relic
     )
     {
         if (
-            battle?.MapNode?.PlayerResourceState?.RelicList == null
+            battle?.BattleRelics == null
             || teamContext == null
             || !teamContext.IsPlayer
             || teamContext.State == Character.CharacterState.Dying
@@ -342,7 +342,7 @@ public partial class Relic
             return;
         }
 
-        foreach (var relic in battle.MapNode.PlayerResourceState.RelicList)
+        foreach (var relic in battle.BattleRelics)
         {
             if (relic == null || relic.ID != RelicID.SpiralAccelerator)
                 continue;
@@ -362,7 +362,7 @@ public partial class Relic
         if (
             cardOwner is not PlayerCharacter
             || cardOwner.State == Character.CharacterState.Dying
-            || !HasRelic(RelicID.MechanicalEnergyConverter)
+            || !HasRelic(cardOwner.BattleNode, RelicID.MechanicalEnergyConverter)
         )
         {
             return;
@@ -384,19 +384,19 @@ public partial class Relic
         if (character is not PlayerCharacter)
             return 0;
 
-        return HasRelic(RelicID.PhilosophersStone) ? PhilosophersStoneEnergyBonus : 0;
+        return HasRelic(character.BattleNode, RelicID.PhilosophersStone) ? PhilosophersStoneEnergyBonus : 0;
     }
 
     public static int GetTurnStartDrawBonus(Battle battle, Character visualTarget = null)
     {
         int bonus = 0;
-        if (HasRelic(RelicID.EternalGlass))
+        if (HasRelic(battle, RelicID.EternalGlass))
         {
             ShowRelicTriggerPopup(visualTarget, RelicID.EternalGlass);
             bonus += EternalGlassDrawBonus;
         }
 
-        if (HasRelic(RelicID.Backpack) && battle?.ElapsedTurnCount == 1)
+        if (HasRelic(battle, RelicID.Backpack) && battle?.ElapsedTurnCount == 1)
         {
             ShowRelicTriggerPopup(visualTarget, RelicID.Backpack, 34f);
             bonus += BackpackFirstTurnDrawBonus;
@@ -422,10 +422,10 @@ public partial class Relic
 
     public static void ApplyBattleEndRelicEffects(Battle battle)
     {
-        if (battle?.MapNode?.PlayerResourceState?.RelicList == null)
+        if (battle?.BattleRelics == null)
             return;
 
-        foreach (var relic in battle.MapNode.PlayerResourceState.RelicList)
+        foreach (var relic in battle.BattleRelics)
         {
             if (relic?.ID == RelicID.HealingBeacon)
                 ApplyHealingBeaconBattleEndHeal(battle);
@@ -434,7 +434,7 @@ public partial class Relic
 
     private static void ApplyKnightHelmetSkillUsed(Skill skill)
     {
-        if (skill.CardEnergyCost < KnightHelmetMinimumCost || !HasRelic(RelicID.KnightHelmet))
+        if (skill.CardEnergyCost < KnightHelmetMinimumCost || !HasRelic(skill.OwnerCharater?.BattleNode, RelicID.KnightHelmet))
             return;
 
         using var _ = skill.OwnerCharater.BeginEffectSource(GetRelicName(RelicID.KnightHelmet));
@@ -444,12 +444,12 @@ public partial class Relic
 
     private static void ApplyIonizedVoiceSkillUsed(Skill skill)
     {
-        if (skill.SkillType != Skill.SkillTypes.Special || !HasRelic(RelicID.IonizedVoice))
+        if (skill.SkillType != Skill.SkillTypes.Special || !HasRelic(skill.OwnerCharater?.BattleNode, RelicID.IonizedVoice))
             return;
 
         Battle battle = skill.OwnerCharater?.BattleNode;
         Relic relic = battle
-            ?.MapNode?.PlayerResourceState?.RelicList?.FirstOrDefault(r =>
+            ?.BattleRelics?.FirstOrDefault(r =>
                 r != null && r.ID == RelicID.IonizedVoice
             );
         if (relic == null)
@@ -467,7 +467,7 @@ public partial class Relic
         relic.UpdateIconLabel();
     }
 
-    private static bool HasRelic(RelicID relicId) => GameInfo.HasRelic(relicId);
+    private static bool HasRelic(Battle battle, RelicID relicId) => battle?.HasRunRelic(relicId) ?? GameInfo.HasRelic(relicId);
 
     public void IconAdd(PlayerResourceState playerResourceState)
     {
@@ -543,7 +543,7 @@ public partial class Relic
                 break;
         }
 
-        GameInfo.SetRelicCount(ID, Num);
+        battle.SetRunRelicCount(ID, Num);
         UpdateIconLabel();
         UpdateRelicTipText();
     }
@@ -894,10 +894,10 @@ public partial class Relic
             battle.CurrentLevelNode != null
                 ? GameInfo.CreateRunRngSeed(
                     GameInfo.GetStreamForNodeType(battle.CurrentLevelNode.Type),
-                    GameInfo.GetNodeContentQueueIndex(battle.CurrentLevelNode),
-                    unchecked((int)0x51A7C011)
+                    battle.RunContentIndex,
+                    unchecked((int)0x51A7C011), battle.RunSeed, battle.RunLevel
                 )
-                : GameInfo.Seed ^ unchecked((int)0x51A7C011);
+                : battle.RunSeed ^ unchecked((int)0x51A7C011);
         var rng = new Random(seed);
         Character target = candidates[rng.Next(candidates.Length)];
         ShowRelicTriggerPopup(target, RelicID.PulseController);

@@ -132,6 +132,7 @@ public partial class CharacterControl
             return;
 
         _endTurnQueued = true;
+        BattleNode?.RecordDecision("end");
         ClearLiftedCard(instant: false);
         RefreshTurnUi();
         BattleNode?.RecordAutomationSnapshot("end_turn_queued");

@@ -105,13 +105,20 @@ public partial class ChargedBlade : Skill
 
     protected override SkillPlan BuildPlan()
     {
+        int damagePerEnergy = V("DamagePerEnergy");
         return new SkillPlan(
             this,
-            TextStep("X为回合结束时剩余能量。"),
-            WhileStep(
-                times: () => Math.Max(0, OwnerEnergy),
-                loopSteps: [AttackStep(baseDamage: BaseDamage, multiplier: V("Multiplier"), times: V("HitCount"))]
-            )
+            AttackStep(
+                baseDamage: _ => BaseDamage
+                    + damagePerEnergy * (OwnerCharater?.BattleNode?.PlayerBattleEnergyGained ?? 0),
+                multiplier: V("Multiplier"),
+                times: V("HitCount")
+            ),
+            TextStep(I18n.Format(
+                "skill.charged_blade.text.damage_per_energy",
+                "本场战斗中，己方每获得1点能量，此牌伤害+{damage}。",
+                ("damage", damagePerEnergy)
+            ))
         );
     }
 }
@@ -173,7 +180,7 @@ public partial class RenewalFlurry : Skill
     {
         return new SkillPlan(
             this,
-            TextStep("x为本场战斗己方角色恢复血量的总次数。"),
+            TextStep("X为本场战斗己方角色受到治疗的总次数（满血时也计入）。"),
             WhileStep(
                 times: GetAlliedHealCount,
                 loopSteps: [AttackStep(baseDamage: BaseDamage, multiplier: V("Multiplier"), times: V("HitCount"))]

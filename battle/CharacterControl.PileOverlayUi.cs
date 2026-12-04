@@ -452,12 +452,12 @@ public partial class CharacterControl
         {
             if (_isPileCardSelectionActive)
             {
-                GetViewport().SetInputAsHandled();
+                _pileOverlayRoot.GetViewport().SetInputAsHandled();
                 return;
             }
 
             HidePileOverlay();
-            GetViewport().SetInputAsHandled();
+            _pileOverlayRoot.GetViewport().SetInputAsHandled();
         }
     }
 

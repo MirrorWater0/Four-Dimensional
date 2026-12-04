@@ -108,7 +108,7 @@ public static partial class GameInfo
             .ToList();
     }
 
-    private static bool HasReachedTalentPointRewardLimit(PlayerInfoStructure info) => !TalentTree.CanGainChoice(info);
+    private static bool HasReachedTalentPointRewardLimit(PlayerInfoStructure info) => !TalentTree.CanGainTalentPoint(info);
 
     internal static Random CreateTalentPointRewardRng(LevelNode node)
     {

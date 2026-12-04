@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 
-public static class SaveSystem
+public static partial class SaveSystem
 {
     private const string SavePath = "user://autosave.cfg";
     private static readonly object SaveWriteLock = new();
@@ -373,6 +373,7 @@ public static class SaveSystem
 
     private static object MapVariantToObject(Variant v, Type targetType)
     {
+        if (v.VariantType == Variant.Type.Nil && !targetType.IsValueType) return null;
         // 1. 处理基础类型、枚举、Godot类型
         if (
             targetType.IsPrimitive

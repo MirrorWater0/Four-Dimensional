@@ -43,6 +43,10 @@ public static class UserSettings
     public const int BattleShakeLevelStandard = 2;
     public const int BattleShakeLevelLarge = 3;
 
+    public const double MaxReplayCommandDelay = 10.0;
+    public static double ReplayFirstCommandDelay { get; private set; }
+    public static double ReplayCommandInterval { get; private set; }
+
     private static bool _loaded;
 
     public static bool UseFormulaCardDescriptions { get; private set; }
@@ -75,6 +79,8 @@ public static class UserSettings
         var config = new ConfigFile();
         if (config.Load(SettingsPath) == Error.Ok)
         {
+            ReplayFirstCommandDelay = NormalizeReplayDelay(config.GetValue(SectionName, nameof(ReplayFirstCommandDelay), 0.0).AsDouble());
+            ReplayCommandInterval = NormalizeReplayDelay(config.GetValue(SectionName, nameof(ReplayCommandInterval), 0.0).AsDouble());
             if (config.HasSectionKey(SectionName, FormulaCardDescriptionsKey))
             {
                 UseFormulaCardDescriptions = config
@@ -217,6 +223,19 @@ public static class UserSettings
     {
         EnsureLoaded();
         TextSizeLevel = NormalizeTextSizeLevel(value);
+        Save();
+    }
+
+    private static double NormalizeReplayDelay(double value) => double.IsFinite(value)
+        ? Math.Round(Math.Clamp(value, 0, MaxReplayCommandDelay), 1, MidpointRounding.AwayFromZero) : 0;
+
+    public static void SetReplayTiming(double firstDelay, double interval) {
+        EnsureLoaded();
+        firstDelay = NormalizeReplayDelay(firstDelay);
+        interval = NormalizeReplayDelay(interval);
+        if (firstDelay == ReplayFirstCommandDelay && interval == ReplayCommandInterval) return;
+        ReplayFirstCommandDelay = firstDelay;
+        ReplayCommandInterval = interval;
         Save();
     }
 
@@ -416,6 +435,8 @@ public static class UserSettings
         config.SetValue(SectionName, ShowHandCardIndicesKey, ShowHandCardIndices);
         config.SetValue(SectionName, TextSizeLevelKey, TextSizeLevel);
         config.SetValue(SectionName, BattleShakeLevelKey, BattleShakeLevel);
+        config.SetValue(SectionName, nameof(ReplayFirstCommandDelay), ReplayFirstCommandDelay);
+        config.SetValue(SectionName, nameof(ReplayCommandInterval), ReplayCommandInterval);
         config.SetValue(SectionName, LastSelectedDifficultyKey, LastSelectedDifficulty);
         config.SetValue(SectionName, MasterVolumePercentKey, MasterVolumePercent);
         config.SetValue(SectionName, SfxVolumePercentKey, SfxVolumePercent);

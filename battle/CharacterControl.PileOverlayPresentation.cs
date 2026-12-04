@@ -333,7 +333,7 @@ public partial class CharacterControl
                     wheelFactor
                 )
             )
-                GetViewport().SetInputAsHandled();
+                _pileOverlayRoot.GetViewport().SetInputAsHandled();
             return;
         }
 
@@ -350,7 +350,7 @@ public partial class CharacterControl
                 1.4f
             );
             if (QueuePileOverlaySmoothScrollByDelta(scrollDelta, visualDirection, bounceStrength))
-                GetViewport().SetInputAsHandled();
+                _pileOverlayRoot.GetViewport().SetInputAsHandled();
             return;
         }
 
@@ -363,7 +363,7 @@ public partial class CharacterControl
                 1.1f
             );
             if (QueuePileOverlaySmoothScrollByDelta(touchDelta, visualDirection, bounceStrength))
-                GetViewport().SetInputAsHandled();
+                _pileOverlayRoot.GetViewport().SetInputAsHandled();
         }
     }
 
@@ -692,7 +692,8 @@ public partial class CharacterControl
                 ResetPileOverlayScroll();
                 ResetPileOverlayPresentation();
                 ClearPileOverlayCards();
-                RequestTurnUiRefresh(refreshHover: true);
+                if (OwnsReplayPile) ReturnReplayPile();
+                else RequestTurnUiRefresh(refreshHover: true);
             }
         );
     }

@@ -164,6 +164,7 @@ public partial class CharacterControl
 
         if (_discardSelectionSkills.Contains(skill))
         {
+            BattleNode?.RecordDecision("unpick-hand", index, skill);
             _ = MoveDiscardSelectionCardBackAsync(skill, animateBack: true);
             ArrangeDiscardSelectionSelectedCards();
             RequestTurnUiRefresh(refreshHover: true);
@@ -207,6 +208,7 @@ public partial class CharacterControl
         if (!_isDiscardSelectionActive || _isDiscardSelectionCompleting)
             return;
 
+        BattleNode?.RecordDecision("confirm-hand");
         _isDiscardSelectionCompleting = true;
         DisableDiscardSelectionCardInputForResolution();
         HideDiscardSelectionScreenMask();
@@ -298,6 +300,7 @@ public partial class CharacterControl
         if (skill == null || !IsCardIndexValid(index))
             return;
 
+        BattleNode?.RecordDecision("pick-hand", index, skill);
         _discardSelectionOriginalHandIndexes[skill] = index;
         if (!_discardSelectionSkills.Contains(skill))
             _discardSelectionSkills.Add(skill);

@@ -536,7 +536,7 @@ public static partial class GameInfo
         if (skill.OwnerCharater is not PlayerCharacter player)
             return false;
 
-        return GetToolboxRetainCount(player.CharacterIndex, skillId) > 0;
+        return (player.BattleNode?.ToolboxCount(player.CharacterIndex, skillId) ?? GetToolboxRetainCount(player.CharacterIndex, skillId)) > 0;
     }
 
     public static List<EventCardSelectionEntry> BuildSelectableDeckCardEntries(
@@ -590,15 +590,15 @@ public static partial class GameInfo
     {
         if (
             player == null
-            || PlayerCharacters == null
+            || player.PersistentRoster == null
             || player.CharacterIndex < 0
-            || player.CharacterIndex >= PlayerCharacters.Length
+            || player.CharacterIndex >= player.PersistentRoster.Length
         )
         {
             return Array.Empty<SkillID>();
         }
 
-        var info = PlayerCharacters[player.CharacterIndex];
+        var info = player.PersistentRoster[player.CharacterIndex];
         // The catalog already contains registered player cards only. Instantiating
         // every candidate here repeats constructors/description work on every draw.
         return Skill.GetPlayerSkillPool(info.CharacterName, info.CharacterScenePath)
@@ -625,15 +625,15 @@ public static partial class GameInfo
     {
         if (
             player == null
-            || PlayerCharacters == null
+            || player.PersistentRoster == null
             || player.CharacterIndex < 0
-            || player.CharacterIndex >= PlayerCharacters.Length
+            || player.CharacterIndex >= player.PersistentRoster.Length
         )
         {
             return null;
         }
 
-        SkillID[] allSkills = PlayerCharacters[player.CharacterIndex].AllSkills ?? Array.Empty<SkillID>();
+        SkillID[] allSkills = player.PersistentRoster[player.CharacterIndex].AllSkills ?? Array.Empty<SkillID>();
         SkillID[] pool = allSkills
             .Where(skillId => skillId != sourceSkillId && IsSelectableDeckCard(skillId))
             .Distinct()
@@ -765,9 +765,9 @@ public struct PlayerInfoStructure
     public bool LifeInitialized;
     public int Power;
     public int Survivability;
+    // Unassigned points and active talent IDs are saved per character.
     public int TalentPoints;
     public List<string> UnlockedTalents = new();
-    public List<string> TalentOffer = new();
     public int AppliedTalentMaxLifeBonus;
     public List<SkillID> GainedSkills = new();
     public SkillID[] TakenSkills = new SkillID[3];

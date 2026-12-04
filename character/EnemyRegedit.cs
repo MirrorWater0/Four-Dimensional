@@ -57,6 +57,9 @@ public abstract partial class EnemyRegedit
     public int CurrentLife = -1;
     public bool HasAttackVulnerableIntention;
 
+    internal float[] ReplayStatMultipliers => _statMultipliers;
+    internal float[] ReplayLifeMultipliers => _lifeMultipliers;
+
     public EnemyRegedit() { }
 
     public string PassiveName;

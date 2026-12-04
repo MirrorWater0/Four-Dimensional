@@ -260,6 +260,9 @@ public partial class Skill
         return await battle.ResolveBattleOverAfterSkillAsync();
     }
 
+    // Recording must not run targeting previews or resolve a new random target.
+    internal Character SelectedReplayTarget => _manualHostileTarget ?? _manualFriendlyTarget;
+
     private void RecordSkillUse()
     {
         if (OwnerCharater?.TriggersSkillUseEvents != true)
@@ -573,7 +576,7 @@ public partial class Skill
         int refund = _prepaidDisplayedEnergy;
         _prepaidDisplayedEnergy = 0;
         _paidEnergyForCurrentEffect = 0;
-        OwnerCharater.BattleNode?.UpdataEnergy(OwnerCharater, refund, OwnerCharater);
+        OwnerCharater.BattleNode?.UpdataEnergy(OwnerCharater, refund, OwnerCharater, isRefund: true);
     }
 
     private bool TryPayEnergyCostForEffect()

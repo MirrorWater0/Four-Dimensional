@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Map/UI/PartyDeckView.cs" id="script"]
+[ext_resource type="Theme" path="res://Map/UI/WorldLineTheme.tres" id="hud"]
+
+[node name="PartyDeckView" type="CanvasLayer"]
+script = ExtResource("script")
+
+[node name="Shade" type="Control" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+
+[node name="Panel" type="MarginContainer" parent="Shade"]
+anchor_right = 0.97
+offset_left = 454.0
+anchor_top = 0.11
+anchor_bottom = 0.9
+theme = ExtResource("hud")
+
+[node name="Body" type="VBoxContainer" parent="Shade/Panel"]
+theme_override_constants/separation = 24
+
+[node name="Header" type="HBoxContainer" parent="Shade/Panel/Body"]
+
+[node name="Title" type="Label" parent="Shade/Panel/Body/Header"]
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 30
+text = "角色 · 牌堆"
+
+[node name="Close" type="Button" parent="Shade/Panel/Body/Header"]
+custom_minimum_size = Vector2(96, 44)
+text = "关闭"
+
+[node name="Scroll" type="ScrollContainer" parent="Shade/Panel/Body"]
+size_flags_vertical = 3
+
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 3
+
+[node name="Margin" type="MarginContainer" parent="Shade/Panel/Body/Scroll"]
+size_flags_horizontal = 3
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_bottom = 48
+
+[node name="Grid" type="GridContainer" parent="Shade/Panel/Body/Scroll/Margin"]
+size_flags_horizontal = 0
+size_flags_vertical = 0
+mouse_filter = 2
+columns = 5
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 24

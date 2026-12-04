@@ -39,16 +39,8 @@ public partial class Reward : CanvasLayer
     private Label HeaderHint => field ??= GetNodeOrNull<Label>("Panel/Decor/HeaderHint");
     private Control TalentOverlay =>
         field ??= GetNodeOrNull<Control>("TalentTreeOverlay");
-    private Panel TalentPanel =>
-        field ??= GetNodeOrNull<Panel>("TalentTreeOverlay/TalentPanel");
-    private Label TalentCharacterLabel =>
-        field ??= GetNodeOrNull<Label>("TalentTreeOverlay/TalentPanel/Header/Title");
-    private Label TalentPointLabel =>
-        field ??= GetNodeOrNull<Label>("TalentTreeOverlay/TalentPanel/Header/PointLabel");
-    private Control TalentTreeRoot =>
-        field ??= GetNodeOrNull<Control>("TalentTreeOverlay/TalentPanel/TalentTreeRoot");
-    private Button TalentCloseButton =>
-        field ??= GetNodeOrNull<Button>("TalentTreeOverlay/TalentPanel/Footer/CloseButton");
+    private TalentConsole TalentPanel => field ??= GetNode<TalentConsole>("TalentTreeOverlay/Mount/TalentPanel");
+    private Button TalentCloseButton => field ??= TalentPanel.GetNode<Button>("Close");
     public Map MapNode => field ??= GetNode<Map>("/root/Map");
 
     private readonly List<SkillCard> _skillRewardSlots = new();
@@ -66,6 +58,7 @@ public partial class Reward : CanvasLayer
     private Tween _outroTween;
     private Tween _maskTween;
     private Tween _talentTreeTween;
+    private Task _talentCloseTask;
     private Vector2 _panelBasePosition;
     private bool _panelBaseCached;
     private bool _battleTalentPointRewardGranted;
@@ -77,9 +70,7 @@ public partial class Reward : CanvasLayer
     private bool _isTalentTreeClosing;
     private int _activeTalentCharacterIndex = -1;
     private const float RewardReflowDuration = 0.18f;
-    private const float TalentPanelWidth = 840f;
-    private const float TalentPanelHeight = 530f;
-    private ReadyButton _talentTacticsButton;
+    internal bool AllowsPartyOverlay => !_standaloneTalentTreeMode && !_isTalentTreeOpen;
     public bool AllowRareSkillRewards { get; set; } = true;
 
     private enum RewardKind
@@ -122,8 +113,8 @@ public partial class Reward : CanvasLayer
             {
                 existing.GetParent()?.RemoveChild(existing);
                 siteUi.AddChild(existing);
-                existing.Layer = 1;
             }
+            if (siteUi != null) existing.Layer = siteUi.Layer;
 
             existing.CallDeferred(nameof(Open));
             return existing;
@@ -137,7 +128,7 @@ public partial class Reward : CanvasLayer
 
         var reward = RewardScene.Instantiate<Reward>();
         reward.Name = "Reward";
-        reward.Layer = 1;
+        reward.Layer = siteUi.Layer;
         siteUi.AddChild(reward);
         reward.CallDeferred(nameof(Open));
         return reward;
@@ -165,13 +156,17 @@ public partial class Reward : CanvasLayer
 
         var reward = RewardScene.Instantiate<Reward>();
         reward.Name = "RestTalentTree";
-        // A distinct layer is required above the event canvas; equal layers have no stable order.
-        // Opening the overlay also raises tactics and its button above this layer.
-        reward.Layer = siteUi.Layer + 1;
+        // Use the same layer as the deck: above the site event, below map controls and party status.
+        reward.Layer = root.GetNode<CanvasLayer>("Map/BattleReadyLayer").Layer;
         reward._standaloneTalentTreeMode = true;
         reward._standaloneTalentCloseCallback = onClosed;
         siteUi.AddChild(reward);
-        reward.CallDeferred(nameof(OpenStandaloneTalentTree), characterName);
+        if (caller is PlayerResourceState) {
+            // Map browsing keeps one persistent paper layer underneath either panel.
+            reward.TalentOverlay.GetNode<Control>("Scrim").Hide();
+            reward.OpenStandaloneTalentTree(characterName);
+        } else
+            reward.CallDeferred(nameof(OpenStandaloneTalentTree), characterName);
         return reward;
     }
 
@@ -180,11 +175,8 @@ public partial class Reward : CanvasLayer
         Visible = true;
         _battleTalentPointRewardGranted = true;
 
-        if (BG != null)
-        {
-            BG.Visible = true;
-            BG.Modulate = new Color(1f, 1f, 1f, 0.72f);
-        }
+        // Standalone talents use their own animated scrim, not a second opaque backdrop.
+        if (BG != null) BG.Visible = false;
 
         if (PanelNode != null)
             PanelNode.Visible = false;
@@ -222,13 +214,9 @@ public partial class Reward : CanvasLayer
             SkillRewardSkipButton.Pressed += SkipSkillRewardSelection;
         if (TalentOverlay != null)
             TalentOverlay.Visible = false;
+        TalentOverlay.Resized += FitTalentPanel;
         if (TalentCloseButton != null)
             TalentCloseButton.Pressed += CloseTalentRewardTree;
-    }
-
-    public override void _ExitTree()
-    {
-        RestoreTacticsCanvasOrder();
     }
 
     public void SetCompleteNodeOnClose(LevelNode node)
@@ -334,13 +322,13 @@ public partial class Reward : CanvasLayer
         return card;
     }
 
-    /// <summary>Add a talent choice reward entry to the inventory list.</summary>
+    /// <summary>Add a character-bound talent point reward entry to the inventory list.</summary>
     public CardSlot AddTalentPointRewardEntry(TalentPointRewardResult talentReward)
     {
         if (!talentReward.Granted)
             return null;
 
-        string title = I18n.Tr("ui.reward.talent_points", "天赋二选一");
+        string title = I18n.Tr("ui.reward.talent_points", "天赋点");
         string detail = talentReward.CharacterName;
         var entry = new RewardEntry
         {
@@ -1160,67 +1148,14 @@ public partial class Reward : CanvasLayer
         return true;
     }
 
-    private bool ShouldReserveTacticsButtonArea()
-    {
-        return _isTalentTreeOpen
-            && (
-                _standaloneTalentTreeMode
-                || (MapNode != null && GodotObject.IsInstanceValid(MapNode))
-            );
-    }
-
-    private ReadyButton ResolveTacticsButton()
-    {
-        if (MapNode != null && GodotObject.IsInstanceValid(MapNode))
-        {
-            var mapButton = MapNode.GetNodeOrNull<ReadyButton>("UI/ReadyButton");
-            if (mapButton != null)
-                return mapButton;
-        }
-
-        return GetTree()?.Root?.GetNodeOrNull<ReadyButton>("Map/UI/ReadyButton");
-    }
-
-    private void ApplyMapTalentOverlayLayout()
-    {
-        if (!ShouldReserveTacticsButtonArea())
-            return;
-
-        // The talent tree uses Reward's existing full-screen background instead of
-        // a separate backdrop, so its visual treatment is consistent with rewards.
-        ResetFullScreenOverlayRect(BG);
-
-        if (TalentPanel != null)
-        {
-            TalentPanel.SetAnchorsPreset(Control.LayoutPreset.Center);
-            TalentPanel.OffsetLeft = -TalentPanelWidth * 0.5f;
-            TalentPanel.OffsetTop = -TalentPanelHeight * 0.5f;
-            TalentPanel.OffsetRight = TalentPanelWidth * 0.5f;
-            TalentPanel.OffsetBottom = TalentPanelHeight * 0.5f;
-            TalentPanel.GrowHorizontal = Control.GrowDirection.Both;
-            TalentPanel.GrowVertical = Control.GrowDirection.Both;
-        }
-
-        RaiseTacticsButtonAboveTalentOverlay();
-    }
-
-    private void ResetTalentOverlayLayout()
-    {
-        ResetFullScreenOverlayRect(BG);
-        ResetFullScreenOverlayRect(SkillMask);
-
-        if (TalentPanel != null)
-        {
-            TalentPanel.SetAnchorsPreset(Control.LayoutPreset.Center);
-            TalentPanel.OffsetLeft = -420f;
-            TalentPanel.OffsetTop = -265f;
-            TalentPanel.OffsetRight = 420f;
-            TalentPanel.OffsetBottom = 265f;
-            TalentPanel.GrowHorizontal = Control.GrowDirection.Both;
-            TalentPanel.GrowVertical = Control.GrowDirection.Both;
-        }
-
-        RestoreTacticsCanvasOrder();
+    private void FitTalentPanel() {
+        var size = TalentOverlay.Size;
+        float left = GetNodeOrNull<PlayerResourceState>("/root/Map/PlayerResourceState")?.PartyPanelLeftInset ?? 24f;
+        float width = Mathf.Max(1f, size.X - left - 32f);
+        float fit = Mathf.Clamp(Mathf.Min(width / TalentPanel.Size.X, (size.Y - 32f) / TalentPanel.Size.Y), 0.01f, 1f);
+        var mount = TalentOverlay.GetNode<Control>("Mount");
+        mount.Position = new Vector2(left + width * 0.5f, size.Y * 0.5f);
+        mount.Scale = Vector2.One * fit;
     }
 
     private static void ResetFullScreenOverlayRect(Control control)
@@ -1235,27 +1170,6 @@ public partial class Reward : CanvasLayer
         control.OffsetBottom = 0f;
     }
 
-    private void RaiseTacticsButtonAboveTalentOverlay()
-    {
-        ReadyButton tacticsButton = ResolveTacticsButton();
-        if (tacticsButton == null || _talentTacticsButton != null)
-            return;
-
-        _talentTacticsButton = tacticsButton;
-        tacticsButton.SetTalentOverlayActive(this, true);
-    }
-
-    private void RestoreTacticsCanvasOrder()
-    {
-        if (_talentTacticsButton == null)
-            return;
-
-        if (GodotObject.IsInstanceValid(_talentTacticsButton))
-            _talentTacticsButton.SetTalentOverlayActive(this, false);
-
-        _talentTacticsButton = null;
-    }
-
     private void OpenTalentRewardTree(string characterName)
     {
         int characterIndex = FindPlayerIndexByCharacterName(characterName);
@@ -1263,34 +1177,23 @@ public partial class Reward : CanvasLayer
             return;
 
         _activeTalentCharacterIndex = characterIndex;
+        _talentCloseTask = null;
         _isTalentTreeOpen = true;
         InventoryGridNode?.SetInputBlocked(true);
-        ApplyMapTalentOverlayLayout();
+        ResetFullScreenOverlayRect(BG);
+        FitTalentPanel();
         if (_standaloneTalentTreeMode)
             ShowSkillMask(false);
         else
             ShowSkillMask(true);
 
-        if (TalentCharacterLabel != null)
-            TalentCharacterLabel.Text = I18n.Format(
-                "ui.common.talent_tree_title",
-                "{name} 天赋选择",
-                ("name", characterName)
-            );
-
         TalentOverlay.Visible = true;
         TalentOverlay.Modulate = new Color(1f, 1f, 1f, 0f);
-        var tween = CreateTween();
-        tween.SetParallel(true);
-        tween.TweenProperty(TalentOverlay, "modulate:a", 1.0f, 0.18f);
-        if (TalentPanel != null)
-        {
-            TalentPanel.Scale = new Vector2(0.96f, 0.96f);
-            tween
-                .TweenProperty(TalentPanel, "scale", Vector2.One, 0.2f)
-                .SetEase(Tween.EaseType.Out)
-                .SetTrans(Tween.TransitionType.Cubic);
-        }
+        _talentTreeTween?.Kill();
+        _talentTreeTween = CreateTween().SetParallel(true).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        TalentPanel.Position = -TalentPanel.Size * 0.5f + new Vector2(-20f, 0f);
+        _talentTreeTween.TweenProperty(TalentOverlay, "modulate:a", 1f, 0.22f);
+        _talentTreeTween.TweenProperty(TalentPanel, "position", -TalentPanel.Size * 0.5f, 0.30f);
 
         RefreshTalentRewardTree(characterIndex);
     }
@@ -1300,12 +1203,23 @@ public partial class Reward : CanvasLayer
         _ = CloseTalentRewardTreeAsync();
     }
 
-    private async Task CloseTalentRewardTreeAsync()
+    public override void _UnhandledInput(InputEvent inputEvent) {
+        if (!_isTalentTreeOpen || !MobilePlatform.IsCancelPress(inputEvent)) return;
+        GetViewport().SetInputAsHandled();
+        CloseTalentRewardTree();
+    }
+
+    internal event Action TalentPanelClosing;
+    internal bool IsTalentPanelClosing => _isTalentTreeClosing;
+    internal Task CloseTalentRewardTreeAsync() => _talentCloseTask ??= PlayTalentExitAsync();
+
+    private async Task PlayTalentExitAsync()
     {
         if (!_isTalentTreeOpen || _isTalentTreeClosing)
             return;
 
         _isTalentTreeClosing = true;
+        TalentPanelClosing?.Invoke();
         if (TalentCloseButton != null)
             TalentCloseButton.Disabled = true;
 
@@ -1319,16 +1233,11 @@ public partial class Reward : CanvasLayer
         {
             _talentTreeTween = CreateTween();
             _talentTreeTween.SetParallel(true);
-            _talentTreeTween.TweenProperty(TalentOverlay, "modulate:a", 0.0f, 0.16f)
-                .SetEase(Tween.EaseType.In)
-                .SetTrans(Tween.TransitionType.Sine);
-            if (TalentPanel != null)
-            {
-                _talentTreeTween
-                    .TweenProperty(TalentPanel, "scale", new Vector2(0.97f, 0.97f), 0.16f)
-                    .SetEase(Tween.EaseType.In)
-                    .SetTrans(Tween.TransitionType.Sine);
-            }
+            TalentPanel.AppendExit(_talentTreeTween);
+            _talentTreeTween.TweenProperty(TalentPanel, "position", -TalentPanel.Size * 0.5f + new Vector2(-12f, 0f), 0.19f)
+                .SetDelay(0.1f).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+            _talentTreeTween.TweenProperty(TalentOverlay, "modulate:a", 0f, 0.17f)
+                .SetDelay(0.13f).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Sine);
 
             await ToSignal(_talentTreeTween, Tween.SignalName.Finished);
         }
@@ -1341,12 +1250,12 @@ public partial class Reward : CanvasLayer
         if (TalentOverlay != null)
             TalentOverlay.Visible = false;
         if (TalentPanel != null)
-            TalentPanel.Scale = Vector2.One;
+            TalentPanel.Position = -TalentPanel.Size * 0.5f;
         if (TalentCloseButton != null)
             TalentCloseButton.Disabled = false;
 
-        ResetTalentOverlayLayout();
-        ClearTalentRewardTree();
+        ResetFullScreenOverlayRect(BG);
+        ResetFullScreenOverlayRect(SkillMask);
         if (_standaloneTalentTreeMode)
         {
             _standaloneTalentCloseCallback?.Invoke();
@@ -1373,16 +1282,13 @@ public partial class Reward : CanvasLayer
     }
 
     private void RefreshTalentRewardTree(int characterIndex) {
-        ClearTalentRewardTree();
         var players = GameInfo.PlayerCharacters;
         if (players == null || characterIndex < 0 || characterIndex >= players.Length)
             return;
         var info = players[characterIndex];
-        var choices = TalentTree.GetChoices(ref info);
+        TalentTree.Normalize(ref info);
         players[characterIndex] = info;
-        if (TalentPointLabel != null)
-            TalentPointLabel.Text = I18n.Format("ui.common.remaining_talent_points", "待选天赋 {value}", ("value", info.TalentPoints));
-        TalentChoiceView.Populate(TalentTreeRoot, info, choices, id => OnTalentRewardNodePressed(characterIndex, id));
+        TalentPanel.Bind(info, id => OnTalentRewardNodePressed(characterIndex, id));
     }
 
     public void RefreshOpenTalentChoices() {
@@ -1390,28 +1296,17 @@ public partial class Reward : CanvasLayer
             RefreshTalentRewardTree(_activeTalentCharacterIndex);
     }
 
-    private void ClearTalentRewardTree()
-    {
-        if (TalentTreeRoot == null)
-            return;
-
-        for (int i = TalentTreeRoot.GetChildCount() - 1; i >= 0; i--)
-        {
-            var child = TalentTreeRoot.GetChild(i);
-            TalentTreeRoot.RemoveChild(child);
-            child.QueueFree();
-        }
-    }
-
     private void HideTalentTooltip() => EnsureGlobalTooltip()?.HideTooltip();
 
     private void OnTalentRewardNodePressed(int characterIndex, string talentId) {
+        if (!_isTalentTreeOpen || _isTalentTreeClosing || characterIndex != _activeTalentCharacterIndex) return;
         var players = GameInfo.PlayerCharacters;
         if (players == null || characterIndex < 0 || characterIndex >= players.Length)
             return;
         var info = players[characterIndex];
-        if (TalentTree.TryUnlock(ref info, talentId, out string message)) {
+        if (TalentTree.TryPurchase(ref info, talentId, out string message)) {
             players[characterIndex] = info;
+            MapNode?.PlayerResourceState?.RefreshPartyLifeResource();
         }
         GD.Print(message);
         RefreshTalentRewardTree(characterIndex);
@@ -1801,7 +1696,7 @@ public partial class Reward : CanvasLayer
         GD.Print(
             I18n.Format(
                 "ui.reward.battle_talent_reward_log",
-                "战斗奖励：{name} 获得 {amount} 次天赋选择。",
+                "战斗奖励：{name} 获得 {amount} 个天赋点。",
                 ("name", talentReward.CharacterName),
                 ("amount", talentReward.Amount)
             )

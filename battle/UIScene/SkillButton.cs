@@ -123,8 +123,7 @@ public partial class SkillButton : Button
 
     private Tip EnsureGlobalTooltip()
     {
-        var tree = GetTree();
-        var root = tree?.Root;
+        var root = GetViewport();
         if (root == null)
             return null;
 

@@ -7,12 +7,12 @@ script = ExtResource("1_script")
 SkillKey = "WarSpecial"
 DisplayName = "死亡行军"
 Values = Dictionary[String, int]({
-"BaseDamage": 20,
+"BaseDamage": 30,
 "EnemyEnergyCost": 1,
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 0,
 "FrailStacks": 3,
 "HitCount": 1,
 "Multiplier": 1,
-"PowerGain": 2
+"PowerGain": 3
 })

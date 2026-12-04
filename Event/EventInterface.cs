@@ -914,12 +914,12 @@ public partial class EventInterface : Control
     {
         var talentReward = GameInfo.TryGrantRestTalentPointReward(WhichNode);
         if (!talentReward.Granted)
-            return "没有可获得天赋的角色";
+            return "没有可获得天赋点的角色";
 
         GameInfo.AppendActiveLevelNodeNote(
             I18n.Format(
                 "ui.rest.history_talent",
-                "选择：{name} 获得 {amount} 次天赋选择",
+                "选择：{name} 获得 {amount} 个天赋点",
                 ("name", talentReward.CharacterName),
                 ("amount", talentReward.Amount)
             )
@@ -927,13 +927,13 @@ public partial class EventInterface : Control
         GD.Print(
             I18n.Format(
                 "ui.rest.talent_reward_log",
-                "休息奖励：{name} 获得 {amount} 次天赋选择。",
+                "休息奖励：{name} 获得 {amount} 个天赋点。",
                 ("name", talentReward.CharacterName),
                 ("amount", talentReward.Amount)
             )
         );
         _pendingRestTalentCharacterName = talentReward.CharacterName;
-        return $"[b]{talentReward.CharacterName}[/b]\n天赋选择 +{talentReward.Amount}";
+        return $"[b]{talentReward.CharacterName}[/b]\n天赋点 +{talentReward.Amount}";
     }
 
     private async Task<string> ApplyCardOptionActionAsync(
@@ -1004,14 +1004,14 @@ public partial class EventInterface : Control
     private string BuildStarterBonusTalentOutcomeText(StarterBonusTalentPointResult result)
     {
         if (!result.Granted || result.CharacterNames.Length == 0)
-            return "没有可获得天赋的角色";
+            return "没有可获得天赋点的角色";
 
         _pendingStarterBonusTalentCharacterNames = result.CharacterNames.ToList();
         var lines = new List<string>(result.CharacterNames.Length);
         foreach (string name in result.CharacterNames)
         {
             lines.Add(
-                $"[b]{name}[/b]\n天赋选择 +{result.AmountPerCharacter}"
+                $"[b]{name}[/b]\n天赋点 +{result.AmountPerCharacter}"
             );
         }
 
@@ -1059,7 +1059,7 @@ public partial class EventInterface : Control
     {
         var candidates = GameInfo.GetTalentPointRewardCandidateIndices();
         if (candidates.Count == 0)
-            return "没有可获得天赋的角色";
+            return "没有可获得天赋点的角色";
 
         var rng = GameInfo.CreateTalentPointRewardRng(WhichNode);
         int characterIndex = candidates[rng.Next(candidates.Count)];
@@ -1071,7 +1071,7 @@ public partial class EventInterface : Control
         GameInfo.PlayerCharacters = players;
 
         string name = GetPlayerDisplayName(characterIndex);
-        return $"[b]{name}[/b]\n天赋选择 +{amount}";
+        return $"[b]{name}[/b]\n天赋点 +{amount}";
     }
 
     private static bool HasTalentPointCandidate() => GameInfo.GetTalentPointRewardCandidateIndices().Count > 0;
@@ -1684,7 +1684,7 @@ public partial class EventInterface : Control
                 break;
             case EventOptionActionType.GainTalentPoint:
                 int amount = Math.Max(1, option.TalentPointAmount);
-                sb.Append($"随机角色 天赋选择 +{amount}\n");
+                sb.Append($"随机角色 天赋点 +{amount}\n");
                 break;
             case EventOptionActionType.RestHeal:
                 int healPercent = (int)MathF.Round(LevelProgress.RestHealPercent * 100f);
@@ -1715,7 +1715,7 @@ public partial class EventInterface : Control
                     sb.Append(
                         I18n.Format(
                             "ui.rest.talent_description",
-                            "随机一名角色获得 [color=#ffd987]1[/color] 次天赋选择。\n预览：[color=#cfd6e6]{name}[/color]",
+                            "随机一名角色获得 [color=#ffd987]1[/color] 个天赋点。\n预览：[color=#cfd6e6]{name}[/color]",
                             ("name", talentPreview.CharacterName)
                         )
                     );
@@ -1723,7 +1723,7 @@ public partial class EventInterface : Control
                 }
                 else
                 {
-                    sb.Append("没有可获得天赋的角色\n");
+                    sb.Append("没有可获得天赋点的角色\n");
                 }
                 break;
             case EventOptionActionType.StarterBonus:
@@ -1780,7 +1780,7 @@ public partial class EventInterface : Control
                     sb.Append(
                         I18n.Format(
                             "starter_bonus.random_talent.description",
-                            "随机2名队员各获得1次天赋选择。\n预览：[color=#cfd6e6]{names}[/color]",
+                            "随机2名队员各获得 1 个天赋点。\n预览：[color=#cfd6e6]{names}[/color]",
                             ("names", names)
                         )
                     );
@@ -1788,7 +1788,7 @@ public partial class EventInterface : Control
                 }
                 else
                 {
-                    sb.Append("没有可获得天赋的角色\n");
+                    sb.Append("没有可获得天赋点的角色\n");
                 }
 
                 break;

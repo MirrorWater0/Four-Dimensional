@@ -426,7 +426,7 @@ offset_top = 9.0
 offset_right = 98.0
 offset_bottom = 43.0
 theme_override_font_sizes/font_size = 24
-text = "天赋选择"
+text = "天赋分配"
 
 [node name="TalentPointFrame" type="Panel" parent="TalentModeRoot" unique_id=719139115]
 visible = false
@@ -446,7 +446,7 @@ offset_right = 114.0
 offset_bottom = 39.0
 theme_override_colors/font_color = Color(0.9, 0.91, 0.95, 1)
 theme_override_font_sizes/font_size = 18
-text = "待选天赋 0"
+text = "可用点数 0"
 
 [node name="TalentTreeRoot" type="Control" parent="TalentModeRoot" unique_id=655128754]
 anchors_preset = 0

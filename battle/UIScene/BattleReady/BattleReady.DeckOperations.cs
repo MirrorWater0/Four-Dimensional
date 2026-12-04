@@ -78,7 +78,7 @@ public partial class BattleReady
         SkillCard flyCard = IsUsableAnimationCard(sourceCard)
             ? await PrepareDeckOperationSourceCardForFlyAsync(caller, sourceCard)
             : await CreateFloatingDeckOperationCardAsync(caller, playerIndex, skillId, sourceCard);
-        await FlyDeckOperationCardToTacticsAsync(caller, flyCard);
+        await FlyDeckOperationCardToDeckAsync(caller, flyCard, playerIndex);
 
         return new BattleReadyDeckOperationResult(
             true,
@@ -105,7 +105,7 @@ public partial class BattleReady
             skillId,
             sourceCard
         );
-        await FlyDeckOperationCardToTacticsAsync(caller, flyCard);
+        await FlyDeckOperationCardToDeckAsync(caller, flyCard, playerIndex);
 
         return new BattleReadyDeckOperationResult(
             true,
@@ -243,6 +243,7 @@ public partial class BattleReady
         var usedSourceCards = new HashSet<SkillCard>();
         var animationCards = new List<SkillCard>(pending.Count);
         var revealSkills = new List<Skill>(pending.Count);
+        var recipientIndices = new List<int>(pending.Count);
 
         foreach (TransformDeckCardJob job in pending)
         {
@@ -255,6 +256,7 @@ public partial class BattleReady
                 usedSourceCards
             );
             animationCards.Add(card);
+            recipientIndices.Add(job.Request.PlayerIndex);
             revealSkills.Add(job.ReplacementSkill);
         }
 
@@ -286,10 +288,10 @@ public partial class BattleReady
             await Task.WhenAll(transformTasks);
 
         var flyTasks = new List<Task>(animationCards.Count);
-        foreach (SkillCard card in animationCards)
+        for (int i = 0; i < animationCards.Count; i++)
         {
-            if (IsUsableAnimationCard(card))
-                flyTasks.Add(FlyDeckOperationCardToTacticsAsync(caller, card));
+            if (IsUsableAnimationCard(animationCards[i]))
+                flyTasks.Add(FlyDeckOperationCardToDeckAsync(caller, animationCards[i], recipientIndices[i]));
         }
 
         if (flyTasks.Count > 0)
@@ -533,7 +535,7 @@ public partial class BattleReady
 
         Vector2 position =
             snapshot?.GlobalPosition
-            ?? GetCardSpawnGlobalPosition(sourceCard, caller);
+            ?? GetCardSpawnGlobalPosition(sourceCard, caller, playerIndex);
         Vector2 scale =
             snapshot?.Scale
             ?? (IsUsableAnimationCard(sourceCard) ? sourceCard.Scale : Vector2.One);
@@ -548,12 +550,12 @@ public partial class BattleReady
         return card;
     }
 
-    private static async Task FlyDeckOperationCardToTacticsAsync(Node caller, SkillCard card)
+    private static async Task FlyDeckOperationCardToDeckAsync(Node caller, SkillCard card, int playerIndex)
     {
         if (!IsUsableAnimationCard(card))
             return;
 
-        Control target = ResolveDeckOperationFlyTarget(caller);
+        Control target = ResolveDeckOperationFlyTarget(caller, playerIndex);
         if (target != null)
         {
             bool playedFly = await card.FlyWithTrailToControlAsync(
@@ -592,20 +594,11 @@ public partial class BattleReady
             card.QueueFree();
     }
 
-    private static Control ResolveDeckOperationFlyTarget(Node caller)
-    {
-        var root = caller?.GetTree()?.Root;
-        if (root == null)
-            return null;
-
-        return root.GetNodeOrNull<Control>(
-                "Map/BattleReadyLayer/BattleReady/ModeSelectorRoot/ModeButtonsMargin/ModeButtons/TacticsModeButton"
-            )
-            ?? root.GetNodeOrNull<Control>(
-                "/root/Map/BattleReadyLayer/BattleReady/ModeSelectorRoot/ModeButtonsMargin/ModeButtons/TacticsModeButton"
-            )
-            ?? root.GetNodeOrNull<Control>("Map/UI/ReadyButton")
-            ?? root.GetNodeOrNull<Control>("/root/Map/UI/ReadyButton");
+    private static Control ResolveDeckOperationFlyTarget(Node caller, int playerIndex) {
+        var players = GameInfo.PlayerCharacters;
+        if (players == null || (uint)playerIndex >= (uint)players.Length) return null;
+        var hud = caller?.GetTree()?.Root.GetNodeOrNull<PlayerResourceState>("Map/PlayerResourceState");
+        return hud?.GetDeckEntryForCharacter(playerIndex);
     }
 
     private static Node ResolveDeckOperationAnimationParent(Node caller, SkillCard sourceCard)
@@ -621,12 +614,12 @@ public partial class BattleReady
             ?? root;
     }
 
-    private static Vector2 GetCardSpawnGlobalPosition(SkillCard sourceCard, Node caller)
+    private static Vector2 GetCardSpawnGlobalPosition(SkillCard sourceCard, Node caller, int playerIndex)
     {
         if (IsUsableAnimationCard(sourceCard))
             return sourceCard.GlobalPosition;
 
-        Control target = ResolveDeckOperationFlyTarget(caller);
+        Control target = ResolveDeckOperationFlyTarget(caller, playerIndex);
         if (target != null && GodotObject.IsInstanceValid(target))
             return target.GetGlobalRect().GetCenter() - new Vector2(80f, 120f);
 

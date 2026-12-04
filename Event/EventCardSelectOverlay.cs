@@ -100,10 +100,6 @@ public partial class EventCardSelectOverlay : Control
     private readonly Dictionary<SkillCard, Action> _cardPressHandlers = new();
     private readonly Dictionary<SkillCard, int> _cardEntryIndexes = new();
     private readonly Dictionary<int, SkillCard> _entryCards = new();
-    private ReadyButton _tacticsButton;
-    private bool _tacticsButtonWasVisible;
-    private bool _tacticsButtonWasDisabled;
-    private bool _tacticsButtonSuspended;
 
     public override void _Ready()
     {
@@ -140,7 +136,6 @@ public partial class EventCardSelectOverlay : Control
 
         CancelSmoothScroll();
         CancelScrollBounce(resetOffsetTop: false);
-        RestoreTacticsButton();
         base._ExitTree();
     }
 
@@ -234,7 +229,6 @@ public partial class EventCardSelectOverlay : Control
         UpdateFillParent();
         MoveToFront();
         ZIndex = 20;
-        SuspendTacticsButton();
 
         int buildVersion = ++_buildVersion;
         _fadeTween?.Kill();
@@ -532,38 +526,7 @@ public partial class EventCardSelectOverlay : Control
         ActionButtonFeedback.ApplyTo(button);
     }
 
-    private void SuspendTacticsButton()
-    {
-        if (_tacticsButtonSuspended)
-            return;
 
-        Node root = GetTree()?.Root;
-        _tacticsButton = root?.GetNodeOrNull<ReadyButton>("Map/UI/ReadyButton")
-            ?? root?.GetNodeOrNull<ReadyButton>("/root/Map/UI/ReadyButton");
-        if (_tacticsButton == null || !GodotObject.IsInstanceValid(_tacticsButton))
-            return;
-
-        _tacticsButtonWasVisible = _tacticsButton.Visible;
-        _tacticsButtonWasDisabled = _tacticsButton.Disabled;
-        _tacticsButton.Visible = false;
-        _tacticsButton.Disabled = true;
-        _tacticsButtonSuspended = true;
-    }
-
-    private void RestoreTacticsButton()
-    {
-        if (!_tacticsButtonSuspended)
-            return;
-
-        if (_tacticsButton != null && GodotObject.IsInstanceValid(_tacticsButton))
-        {
-            _tacticsButton.Visible = _tacticsButtonWasVisible;
-            _tacticsButton.Disabled = _tacticsButtonWasDisabled;
-        }
-
-        _tacticsButton = null;
-        _tacticsButtonSuspended = false;
-    }
 
     private void EnsureDrawOrder()
     {
@@ -1614,7 +1577,6 @@ public partial class EventCardSelectOverlay : Control
     {
         _fadeTween = null;
         _isAnimating = false;
-        RestoreTacticsButton();
         Visible = false;
         _pileOverlayRoot.Visible = false;
         _selectionTargetCount = 1;

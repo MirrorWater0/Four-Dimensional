@@ -2686,7 +2686,7 @@ public partial class SkillCard : Control
 
     private CanvasLayer EnsureTipLayer()
     {
-        var root = GetTree()?.Root;
+        var root = GetViewport();
         if (root == null)
             return null;
 

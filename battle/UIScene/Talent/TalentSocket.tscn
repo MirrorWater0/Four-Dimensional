@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://battle/UIScene/Talent/ImprintMarks.svg" id="marks"]
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[sub_resource type="AtlasTexture" id="default_mark"]
+atlas = ExtResource("marks")
+region = Rect2(0, 0, 40, 40)
+
+[node name="Socket" type="Button"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 64.0
+offset_bottom = 64.0
+mouse_default_cursor_shape = 2
+pivot_offset = Vector2(32, 32)
+theme_override_styles/normal = SubResource("empty")
+theme_override_styles/hover = SubResource("empty")
+theme_override_styles/pressed = SubResource("empty")
+theme_override_styles/hover_pressed = SubResource("empty")
+theme_override_styles/focus = SubResource("empty")
+theme_override_styles/disabled = SubResource("empty")
+
+[node name="Orbit" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 64.0
+offset_bottom = 64.0
+pivot_offset = Vector2(32, 32)
+mouse_filter = 2
+
+[node name="NW" type="Line2D" parent="Orbit"]
+points = PackedVector2Array(5, 24, 5, 18, 18, 5, 25, 5)
+width = 1.0
+antialiased = true
+default_color = Color(0.72, 0.74, 0.76, 0.3)
+
+[node name="SE" type="Line2D" parent="Orbit"]
+points = PackedVector2Array(59, 40, 59, 46, 46, 59, 39, 59)
+width = 1.0
+antialiased = true
+default_color = Color(0.72, 0.74, 0.76, 0.3)
+
+[node name="Mark" type="TextureRect" parent="."]
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 52.0
+offset_bottom = 52.0
+texture = SubResource("default_mark")
+expand_mode = 1
+mouse_filter = 2
+
+[node name="Rank1" type="Line2D" parent="."]
+points = PackedVector2Array(20, 64, 30, 64)
+width = 2.0
+antialiased = true
+default_color = Color(0.46, 0.47, 0.48, 1)
+
+[node name="Rank2" type="Line2D" parent="."]
+points = PackedVector2Array(34, 64, 44, 64)
+width = 2.0
+antialiased = true
+default_color = Color(0.46, 0.47, 0.48, 1)
+

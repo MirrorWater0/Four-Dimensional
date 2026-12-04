@@ -6,6 +6,7 @@ using Godot;
 
 public sealed class LevelNodeCompletionRecord
 {
+    public List<string> BattleReplayIds = new();
     public int CompletionOrder;
     public long CompletedAtUtcTicks;
     public int MapLevel;
@@ -119,6 +120,7 @@ public static partial class GameInfo
 
     private sealed class ActiveLevelNodeSnapshot
     {
+        public List<string> BattleReplayIds = new();
         public Vector2I Coordinate;
         public LevelNode.LevelType NodeType;
         public int RandomNum;
@@ -158,6 +160,7 @@ public static partial class GameInfo
         {
             var record = new LevelNodeCompletionRecord
             {
+                BattleReplayIds = CopyStringList(BattleReplayIds),
                 Coordinate = node?.SelfCoordinate ?? Coordinate,
                 NodeType = node?.Type ?? NodeType,
                 RandomNum = node?.RandomNum ?? RandomNum,
@@ -360,6 +363,7 @@ public static partial class GameInfo
 
         return new LevelNodeCompletionRecord
         {
+            BattleReplayIds = CopyStringList(source.BattleReplayIds),
             CompletionOrder = source.CompletionOrder,
             CompletedAtUtcTicks = source.CompletedAtUtcTicks,
             MapLevel = source.MapLevel,
@@ -805,6 +809,12 @@ public static partial class GameInfo
             return;
 
         _activeLevelNodeSnapshot = ActiveLevelNodeSnapshot.Capture(node);
+    }
+
+    internal static void AttachLevelNodeReplay(LevelNode node, string id) {
+        if (node == null) return;
+        EnsureActiveLevelNodeSnapshot(node);
+        _activeLevelNodeSnapshot.BattleReplayIds.Add(id);
     }
 
     public static void AppendActiveLevelNodeNote(string note)

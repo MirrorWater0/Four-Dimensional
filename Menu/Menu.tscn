@@ -58,22 +58,19 @@ bg_color = Color(0.42, 0.55, 0.60, 0.18)
 border_width_bottom = 1
 border_color = Color(0.68, 0.83, 0.86, 0.78)
 
-[sub_resource type="StyleBoxFlat" id="ResumeFace"]
-content_margin_left = 22.0
-content_margin_right = 22.0
-bg_color = Color(0.77, 0.85, 0.88, 0.96)
-
-[sub_resource type="StyleBoxFlat" id="ResumeHover"]
-content_margin_left = 22.0
-content_margin_right = 22.0
-bg_color = Color(0.90, 0.95, 0.96, 1)
-
-[sub_resource type="StyleBoxFlat" id="PauseUtility"]
-content_margin_left = 16.0
-content_margin_right = 16.0
-bg_color = Color(0.51, 0.62, 0.67, 0.08)
-border_width_bottom = 1
-border_color = Color(0.55, 0.66, 0.70, 0.38)
+[sub_resource type="Theme" id="PauseActionsTheme"]
+default_font = SubResource("Font_interface")
+Button/colors/font_color = Color(0.82, 0.88, 0.89, 1)
+Button/colors/font_hover_color = Color(0.95, 0.99, 1, 1)
+Button/colors/font_focus_color = Color(0.95, 0.99, 1, 1)
+Button/colors/font_pressed_color = Color(0.73, 0.85, 0.89, 1)
+Button/colors/font_hover_pressed_color = Color(0.73, 0.85, 0.89, 1)
+Button/styles/normal = SubResource("StyleBoxEmpty_panel")
+Button/styles/disabled = SubResource("StyleBoxEmpty_panel")
+Button/styles/hover = SubResource("StyleBoxEmpty_panel")
+Button/styles/pressed = SubResource("StyleBoxEmpty_panel")
+Button/styles/hover_pressed = SubResource("StyleBoxEmpty_panel")
+Button/styles/focus = SubResource("StyleBoxEmpty_panel")
 
 [node name="Menu" type="Control" unique_id=1182958742]
 layout_mode = 3
@@ -601,104 +598,64 @@ custom_minimum_size = Vector2(0, 8)
 mouse_filter = 2
 
 [node name="ReturnButton" type="Button" parent="CenterPanel/PausePage/Actions" unique_id=1415863781]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 80)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.09, 0.13, 0.15, 1)
-theme_override_colors/font_pressed_color = Color(0.09, 0.13, 0.15, 1)
-theme_override_colors/font_hover_color = Color(0.09, 0.13, 0.15, 1)
+mouse_default_cursor_shape = 2
+theme = SubResource("PauseActionsTheme")
+theme_override_colors/font_color = Color(0.93, 0.96, 0.97, 1)
 theme_override_font_sizes/font_size = 29
 text = "继续游戏"
-theme = ExtResource("90_action_theme")
-alignment = 1
-clip_text = false
-mouse_default_cursor_shape = 2
-unique_name_in_owner = true
-theme_override_styles/normal = SubResource("ResumeFace")
-theme_override_styles/hover = SubResource("ResumeHover")
-theme_override_styles/pressed = SubResource("ResumeFace")
-theme_override_colors/font_focus_color = Color(0.09, 0.13, 0.15, 1)
 
 [node name="ActionFeedback" parent="CenterPanel/PausePage/Actions/ReturnButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1
 
 [node name="SettingsButton" type="Button" parent="CenterPanel/PausePage/Actions" unique_id=173383107]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 72)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.82, 0.88, 0.89, 0.96)
-theme_override_colors/font_pressed_color = Color(0.63, 0.83, 0.84, 1)
-theme_override_colors/font_hover_color = Color(0.92, 0.98, 0.98, 1)
+mouse_default_cursor_shape = 2
+theme = SubResource("PauseActionsTheme")
 theme_override_font_sizes/font_size = 26
 text = "设置"
-theme = ExtResource("90_action_theme")
-alignment = 1
-clip_text = false
-mouse_default_cursor_shape = 2
-unique_name_in_owner = true
-theme_override_styles/normal = SubResource("PauseUtility")
-theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 
 [node name="ActionFeedback" parent="CenterPanel/PausePage/Actions/SettingsButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1
 
 [node name="EncyclopediaButton" type="Button" parent="CenterPanel/PausePage/Actions"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 72)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.82, 0.88, 0.89, 0.96)
-theme_override_colors/font_pressed_color = Color(0.63, 0.83, 0.84, 1)
-theme_override_colors/font_hover_color = Color(0.92, 0.98, 0.98, 1)
+mouse_default_cursor_shape = 2
+theme = SubResource("PauseActionsTheme")
 theme_override_font_sizes/font_size = 26
 text = "百科"
-theme = ExtResource("90_action_theme")
-alignment = 1
-clip_text = false
-mouse_default_cursor_shape = 2
-unique_name_in_owner = true
-theme_override_styles/normal = SubResource("PauseUtility")
-theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 
 [node name="ActionFeedback" parent="CenterPanel/PausePage/Actions/EncyclopediaButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1
 
 [node name="SaveQuitButton" type="Button" parent="CenterPanel/PausePage/Actions" unique_id=734518770]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 72)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.82, 0.88, 0.89, 0.96)
-theme_override_colors/font_pressed_color = Color(0.63, 0.83, 0.84, 1)
-theme_override_colors/font_hover_color = Color(0.92, 0.98, 0.98, 1)
+mouse_default_cursor_shape = 2
+theme = SubResource("PauseActionsTheme")
 theme_override_font_sizes/font_size = 26
 text = "回到主界面"
-theme = ExtResource("90_action_theme")
-alignment = 1
-clip_text = false
-mouse_default_cursor_shape = 2
-unique_name_in_owner = true
-theme_override_styles/normal = SubResource("PauseUtility")
-theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 
 [node name="ActionFeedback" parent="CenterPanel/PausePage/Actions/SaveQuitButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1
 
-[node name="OptionsUnderline" type="ColorRect" parent="CenterPanel/PausePage/Actions"]
-custom_minimum_size = Vector2(0, 1)
-mouse_filter = 2
-material = SubResource("MastRuleInk")
-color = Color(0.65, 0.73, 0.77, 0.45)
-
 [node name="AbandonGameButton" type="Button" parent="CenterPanel/PausePage/Actions" unique_id=1702612736]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 72)
 layout_mode = 2
+mouse_default_cursor_shape = 2
+theme = SubResource("PauseActionsTheme")
 theme_override_colors/font_color = Color(0.83, 0.68, 0.68, 1)
-theme_override_colors/font_pressed_color = Color(0.63, 0.83, 0.84, 1)
-theme_override_colors/font_hover_color = Color(0.92, 0.98, 0.98, 1)
+theme_override_colors/font_hover_color = Color(1, 0.82, 0.80, 1)
 theme_override_font_sizes/font_size = 26
 text = "放弃本局"
-theme = ExtResource("90_action_theme")
-alignment = 1
-clip_text = false
-mouse_default_cursor_shape = 2
-unique_name_in_owner = true
-theme_override_styles/normal = SubResource("PauseUtility")
-theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 
 [node name="ActionFeedback" parent="CenterPanel/PausePage/Actions/AbandonGameButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1

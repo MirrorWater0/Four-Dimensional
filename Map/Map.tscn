@@ -1,14 +1,13 @@
 [gd_scene format=3 uid="uid://dxvldl73uw02a"]
 
+[ext_resource type="Texture2D" path="res://Map/UI/PartyPanelPaper.tres" id="party_paper"]
 [ext_resource type="PackedScene" path="res://Map/UI/NodeHoloTip.tscn" id="node_holo_tip"]
 [ext_resource type="Script" uid="uid://cgpmcjgic6wbb" path="res://Map/Map.cs" id="1_exof5"]
-[ext_resource type="Texture2D" uid="uid://bibfa5ocaklns" path="res://asset/UI/button/SButton.png" id="6_2xeiv"]
-[ext_resource type="Script" uid="uid://yoj0g2qr2i3l" path="res://Map/ReadyButton.cs" id="7_1svsv"]
-[ext_resource type="Shader" uid="uid://dj1kegq0otds" path="res://shader/UI3.gdshader" id="8_vk5l4"]
 [ext_resource type="PackedScene" uid="uid://klvlhnk06eaa" path="res://Map/UI/Characterlife.tscn" id="9_7a0j3"]
 [ext_resource type="Theme" uid="uid://c2vpeachxq8yw" path="res://battle/UIScene/LabelTheme1.tres" id="10_svc60"]
 [ext_resource type="PackedScene" uid="uid://d3pac0pvnljwf" path="res://Map/Site/LevelProgress.tscn" id="11_vk5l4"]
 [ext_resource type="Shader" uid="uid://dsv3g87xfnouo" path="res://shader/Effect/ChangeScene.gdshader" id="12_cccvd"]
+[ext_resource type="PackedScene" path="res://Map/UI/PartyStatusActions.tscn" id="party_actions"]
 [ext_resource type="Script" uid="uid://b40i7syrmxkt5" path="res://Map/UI/PlayerResourceState.cs" id="13_ehio4"]
 [ext_resource type="Shader" uid="uid://bml6r6p6cj0ml" path="res://shader/Icon/ElectricityIcon.gdshader" id="13_jq5q4"]
 [ext_resource type="Shader" uid="uid://t6tiiloxvkvu" path="res://shader/UI/Gear.gdshader" id="14_7a0j3"]
@@ -27,37 +26,6 @@
 background_mode = 3
 glow_enabled = true
 glow_intensity = 3.0
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_cccvd"]
-shader = ExtResource("8_vk5l4")
-shader_parameter/rotation_speed = 3.0
-shader_parameter/scale = 1.90000002086168
-shader_parameter/color = Color(0.61380005, 0.66, 0.65615004, 1)
-shader_parameter/thickness = 0.01999999950874
-shader_parameter/dist2 = 0.5000000074506
-shader_parameter/dist1 = 0.70000001043084
-shader_parameter/outer_ring_dist = 0.26999999396496
-shader_parameter/triangle_dist = 0.27999999374144
-shader_parameter/hover = 0.0
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_b38e6"]
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_fl2tk"]
-texture = ExtResource("6_2xeiv")
-modulate_color = Color(3, 7, 10, 1)
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_hgu68"]
-texture = ExtResource("6_2xeiv")
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_7mxfi"]
-texture = ExtResource("6_2xeiv")
-modulate_color = Color(0.74, 0.74, 0.74, 1)
-
-[sub_resource type="Theme" id="Theme_6uk3n"]
-Button/styles/focus = SubResource("StyleBoxTexture_b38e6")
-Button/styles/hover = SubResource("StyleBoxTexture_fl2tk")
-Button/styles/normal = SubResource("StyleBoxTexture_hgu68")
-Button/styles/pressed = SubResource("StyleBoxTexture_7mxfi")
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_float_hud"]
 
@@ -180,26 +148,6 @@ shader_parameter/edge_color = Color(0.4, 0.69803923, 1, 0)
 shader_parameter/edge_thickness = 0.0090000004275
 shader_parameter/edge_softness = 0.014000000665
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_relic_scroll"]
-content_margin_left = 3.0
-content_margin_right = 3.0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_relic_grab"]
-content_margin_left = 2.0
-content_margin_right = 2.0
-bg_color = Color(0.66, 0.82, 0.9, 0.2)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
-
-[sub_resource type="Theme" id="Theme_relic_scroll"]
-ScrollContainer/styles/panel = SubResource("StyleBoxEmpty_float_hud")
-VScrollBar/styles/scroll = SubResource("StyleBoxEmpty_relic_scroll")
-VScrollBar/styles/grabber = SubResource("StyleBoxFlat_relic_grab")
-VScrollBar/styles/grabber_highlight = SubResource("StyleBoxFlat_relic_grab")
-VScrollBar/styles/grabber_pressed = SubResource("StyleBoxFlat_relic_grab")
-
 [node name="Map" type="Control" unique_id=675286840]
 layout_mode = 3
 anchors_preset = 15
@@ -233,7 +181,7 @@ metadata/_edit_lock_ = true
 [node name="RoadProbabilityPanel" parent="MapLabel" instance=ExtResource("22_world_line_panel")]
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=1220601355]
-layer = 3
+layer = 4
 
 [node name="SeedLabel" type="Label" parent="UI" unique_id=1990787412]
 modulate = Color(1, 1, 1, 0.4)
@@ -245,20 +193,6 @@ offset_bottom = 111.0
 text = "seed:"
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 12
-
-[node name="ReadyButton" type="Button" parent="UI" unique_id=870573151 node_paths=PackedStringArray("Layer", "ChangeEffect")]
-top_level = true
-z_index = 4
-material = SubResource("ShaderMaterial_cccvd")
-offset_left = 1716.0
-offset_top = 861.0
-offset_right = 1910.0
-offset_bottom = 1055.0
-focus_mode = 0
-theme = SubResource("Theme_6uk3n")
-script = ExtResource("7_1svsv")
-Layer = NodePath("../../BattleReadyLayer")
-ChangeEffect = NodePath("../../MaskLayer/ChangeEffect")
 
 [node name="RoadAdvanceButton" type="Button" parent="UI"]
 offset_left = 1450.0
@@ -275,15 +209,6 @@ mouse_default_cursor_shape = 2
 [node name="ActionFeedback" parent="UI/RoadAdvanceButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1
 
-[node name="Label" type="Label" parent="UI/ReadyButton" unique_id=1771873845]
-layout_mode = 0
-offset_left = 63.0
-offset_top = 71.0
-offset_right = 133.0
-offset_bottom = 142.0
-theme = ExtResource("10_svc60")
-text = "战术"
-
 [node name="Button" type="Button" parent="UI" unique_id=942776571]
 visible = false
 offset_left = 1853.0
@@ -292,8 +217,20 @@ offset_right = 1915.0
 offset_bottom = 91.0
 text = "x"
 
-[node name="BattleReadyLayer" type="CanvasLayer" parent="." unique_id=1257121331]
+[node name="PartyBackdropLayer" type="CanvasLayer" parent="."]
 layer = 2
+
+[node name="Paper" type="TextureRect" parent="PartyBackdropLayer"]
+visible = false
+modulate = Color(1, 1, 1, 0)
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("party_paper")
+expand_mode = 1
+
+[node name="BattleReadyLayer" type="CanvasLayer" parent="." unique_id=1257121331]
+layer = 3
 
 [node name="SiteUI" type="CanvasLayer" parent="." unique_id=1303699608]
 
@@ -362,7 +299,7 @@ theme_override_constants/outline_size = 1
 [node name="TransitionEnergyControl" type="VBoxContainer" parent="PlayerResourceState" unique_id=1719365360]
 offset_left = 28.0
 offset_top = 126.0
-offset_right = 288.0
+offset_right = 430.0
 offset_bottom = 330.0
 theme_override_constants/separation = 12
 mouse_filter = 2
@@ -392,11 +329,18 @@ size_flags_horizontal = 3
 size_flags_vertical = 0
 theme_override_constants/separation = 0
 
-[node name="Panel" type="PanelContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1" unique_id=358830326]
+[node name="MovingRow" type="Control" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Actions" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/MovingRow" instance=ExtResource("party_actions")]
+
+[node name="Panel" type="PanelContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/MovingRow" unique_id=358830326]
 custom_minimum_size = Vector2(260, 60)
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
+anchors_preset = 0
+offset_right = 260.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -406,7 +350,7 @@ mouse_filter = 0
 mouse_default_cursor_shape = 6
 theme_override_styles/panel = SubResource("StyleBoxEmpty_party_life_panel")
 
-[node name="Margin" type="MarginContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/Panel" unique_id=759371783]
+[node name="Margin" type="MarginContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/MovingRow/Panel" unique_id=759371783]
 layout_mode = 2
 theme_override_constants/margin_left = 0
 theme_override_constants/margin_top = 0
@@ -415,20 +359,20 @@ theme_override_constants/margin_bottom = 0
 
 mouse_filter = 2
 
-[node name="Content" type="HBoxContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/Panel/Margin" unique_id=1990372937]
+[node name="Content" type="HBoxContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/MovingRow/Panel/Margin" unique_id=1990372937]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
 theme_override_constants/separation = 12
 
-[node name="PortraitSlot" type="Control" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/Panel/Margin/Content"]
+[node name="PortraitSlot" type="Control" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/MovingRow/Panel/Margin/Content"]
 custom_minimum_size = Vector2(50, 50)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 
-[node name="Portrait" type="TextureRect" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/Panel/Margin/Content/PortraitSlot" unique_id=23227926]
+[node name="Portrait" type="TextureRect" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/MovingRow/Panel/Margin/Content/PortraitSlot" unique_id=23227926]
 clip_contents = true
 custom_minimum_size = Vector2(50, 50)
 layout_mode = 0
@@ -453,7 +397,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 
-[node name="Body" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/Panel/Margin/Content" unique_id=336796229 instance=ExtResource("9_7a0j3")]
+[node name="Body" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot1/MovingRow/Panel/Margin/Content" unique_id=336796229 instance=ExtResource("9_7a0j3")]
 layout_mode = 2
 
 [node name="PartyLifeSlot2" type="Control" parent="PlayerResourceState/TransitionEnergyControl" unique_id=322386857]
@@ -463,11 +407,18 @@ size_flags_horizontal = 3
 size_flags_vertical = 0
 theme_override_constants/separation = 0
 
-[node name="Panel" type="PanelContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2" unique_id=381255328]
+[node name="MovingRow" type="Control" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Actions" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/MovingRow" instance=ExtResource("party_actions")]
+
+[node name="Panel" type="PanelContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/MovingRow" unique_id=381255328]
 custom_minimum_size = Vector2(260, 60)
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
+anchors_preset = 0
+offset_right = 260.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -477,7 +428,7 @@ mouse_filter = 0
 mouse_default_cursor_shape = 6
 theme_override_styles/panel = SubResource("StyleBoxEmpty_party_life_panel")
 
-[node name="Margin" type="MarginContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/Panel" unique_id=1472589759]
+[node name="Margin" type="MarginContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/MovingRow/Panel" unique_id=1472589759]
 layout_mode = 2
 theme_override_constants/margin_left = 0
 theme_override_constants/margin_top = 0
@@ -486,20 +437,20 @@ theme_override_constants/margin_bottom = 0
 
 mouse_filter = 2
 
-[node name="Content" type="HBoxContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/Panel/Margin" unique_id=1436906057]
+[node name="Content" type="HBoxContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/MovingRow/Panel/Margin" unique_id=1436906057]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
 theme_override_constants/separation = 12
 
-[node name="PortraitSlot" type="Control" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/Panel/Margin/Content"]
+[node name="PortraitSlot" type="Control" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/MovingRow/Panel/Margin/Content"]
 custom_minimum_size = Vector2(50, 50)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 
-[node name="Portrait" type="TextureRect" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/Panel/Margin/Content/PortraitSlot" unique_id=523047302]
+[node name="Portrait" type="TextureRect" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/MovingRow/Panel/Margin/Content/PortraitSlot" unique_id=523047302]
 clip_contents = true
 custom_minimum_size = Vector2(50, 50)
 layout_mode = 0
@@ -524,7 +475,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 
-[node name="Body" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/Panel/Margin/Content" unique_id=1020041966 instance=ExtResource("9_7a0j3")]
+[node name="Body" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot2/MovingRow/Panel/Margin/Content" unique_id=1020041966 instance=ExtResource("9_7a0j3")]
 layout_mode = 2
 
 [node name="PartyLifeSlot3" type="Control" parent="PlayerResourceState/TransitionEnergyControl" unique_id=186204161]
@@ -534,11 +485,18 @@ size_flags_horizontal = 3
 size_flags_vertical = 0
 theme_override_constants/separation = 0
 
-[node name="Panel" type="PanelContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3" unique_id=1608962116]
+[node name="MovingRow" type="Control" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Actions" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/MovingRow" instance=ExtResource("party_actions")]
+
+[node name="Panel" type="PanelContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/MovingRow" unique_id=1608962116]
 custom_minimum_size = Vector2(260, 60)
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
+anchors_preset = 0
+offset_right = 260.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -548,7 +506,7 @@ mouse_filter = 0
 mouse_default_cursor_shape = 6
 theme_override_styles/panel = SubResource("StyleBoxEmpty_party_life_panel")
 
-[node name="Margin" type="MarginContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/Panel" unique_id=1270444638]
+[node name="Margin" type="MarginContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/MovingRow/Panel" unique_id=1270444638]
 layout_mode = 2
 theme_override_constants/margin_left = 0
 theme_override_constants/margin_top = 0
@@ -557,20 +515,20 @@ theme_override_constants/margin_bottom = 0
 
 mouse_filter = 2
 
-[node name="Content" type="HBoxContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/Panel/Margin" unique_id=886556861]
+[node name="Content" type="HBoxContainer" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/MovingRow/Panel/Margin" unique_id=886556861]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
 theme_override_constants/separation = 12
 
-[node name="PortraitSlot" type="Control" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/Panel/Margin/Content"]
+[node name="PortraitSlot" type="Control" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/MovingRow/Panel/Margin/Content"]
 custom_minimum_size = Vector2(50, 50)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 
-[node name="Portrait" type="TextureRect" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/Panel/Margin/Content/PortraitSlot" unique_id=658710604]
+[node name="Portrait" type="TextureRect" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/MovingRow/Panel/Margin/Content/PortraitSlot" unique_id=658710604]
 clip_contents = true
 custom_minimum_size = Vector2(50, 50)
 layout_mode = 0
@@ -595,7 +553,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 
-[node name="Body" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/Panel/Margin/Content" unique_id=1310587314 instance=ExtResource("9_7a0j3")]
+[node name="Body" parent="PlayerResourceState/TransitionEnergyControl/PartyLifeSlot3/MovingRow/Panel/Margin/Content" unique_id=1310587314 instance=ExtResource("9_7a0j3")]
 layout_mode = 2
 
 [node name="Difficulty" type="Label" parent="PlayerResourceState" unique_id=647921054]
@@ -670,17 +628,9 @@ theme_override_font_sizes/font_size = 11
 theme_override_constants/outline_size = 0
 text = "遗物"
 
-[node name="Scroll" type="ScrollContainer" parent="PlayerResourceState/RelicDock"]
+[node name="RelicContainer" type="VFlowContainer" parent="PlayerResourceState/RelicDock" unique_id=1026858854]
 layout_mode = 2
 size_flags_vertical = 3
-horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
-theme = SubResource("Theme_relic_scroll")
-
-[node name="RelicContainer" type="VFlowContainer" parent="PlayerResourceState/RelicDock/Scroll" unique_id=1026858854]
-custom_minimum_size = Vector2(50, 608)
-layout_mode = 2
-size_flags_vertical = 0
 mouse_filter = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12

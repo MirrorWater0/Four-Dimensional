@@ -222,7 +222,7 @@ public partial class CharacterControl
 
     private void HideMouseForManualTargetArrowSelection()
     {
-        if (MobilePlatform.IsTouchPrimary || _manualTargetArrowMouseHidden)
+        if (BattleNode?.IsHistoryPlayback == true || MobilePlatform.IsTouchPrimary || _manualTargetArrowMouseHidden)
             return;
 
         GetTree()?.Root.GetNodeOrNull<MouseTrail>("MouseTrail")?.SetCursorSuppressed(true);
@@ -233,6 +233,7 @@ public partial class CharacterControl
 
     private void RestoreMouseAfterManualTargetArrowSelection()
     {
+        if (BattleNode?.IsHistoryPlayback == true) return;
         GetTree()?.Root.GetNodeOrNull<MouseTrail>("MouseTrail")?.SetCursorSuppressed(false);
         if (!_manualTargetArrowMouseHidden)
             return;
@@ -305,13 +306,14 @@ public partial class CharacterControl
 
         if (play.IsDrawPileCard || (play.IsTemporaryCard && !play.Skill.RequiresManualHostileTarget()))
         {
-            Random rng = BattleNode?.GetTargetRandom(play.Skill.OwnerCharater) ?? new Random();
+            Random rng = BattleNode.GetTargetRandom(play.Skill.OwnerCharater);
             Character randomTarget = candidates[rng.Next(candidates.Length)];
             play.Skill.SetManualTargetSelection(randomTarget);
             return play.Skill.HasManualTargetSelection();
         }
 
         Character target = await ShowManualTargetArrowPickerAsync(play.Skill, play.Card);
+        BattleNode?.RecordDecision("target", skill: play.Skill, target: target);
         if (target == null || !GodotObject.IsInstanceValid(target))
             return false;
 

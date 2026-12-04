@@ -20,6 +20,7 @@ public partial class Map : Control
         "MapLabel",
         "NodeProjection",
         "UI",
+        "PartyBackdropLayer",
         "BattleReadyLayer",
         "SiteUI",
         "MaskLayer",
@@ -44,7 +45,6 @@ public partial class Map : Control
         field ??= GetNodeOrNull<Label>("PlayerResourceState/TransitionEnergyControl/Label");
     private Label RelicLabel =>
         field ??= GetNodeOrNull<Label>("PlayerResourceState/RelicDock/Label");
-    private Label ReadyButtonLabel => field ??= GetNodeOrNull<Label>("UI/ReadyButton/Label");
     private Control MiniMapRoot => field ??= GetNodeOrNull<Control>("UI/MiniMap");
     private TextureRect MiniMapPreview =>
         field ??= GetNodeOrNull<TextureRect>("UI/MiniMap/MapPreview");
@@ -102,7 +102,6 @@ public partial class Map : Control
     private CanvasLayer SiteUiLayer => field ??= GetNodeOrNull<CanvasLayer>("SiteUI");
     private CanvasLayer FrontUiLayer => field ??= GetNodeOrNull<CanvasLayer>("BattleReadyLayer");
     private CanvasLayer MenuLayer => field ??= GetNodeOrNull<CanvasLayer>("MenuLayer");
-    private ReadyButton ReadyButtonNode => field ??= GetNodeOrNull<ReadyButton>("UI/ReadyButton");
     private DebugConsole DebugConsoleNode => field ??= GetNodeOrNull<DebugConsole>("DebugConsole");
     public PlayerResourceState PlayerResourceState =>
         field ??= GetNode<PlayerResourceState>("PlayerResourceState");
@@ -163,7 +162,7 @@ public partial class Map : Control
             return;
         }
 
-        if (_wheelHandledFrame != frame && !PlayerResourceState.IsPointerOverRelicScroll())
+        if (_wheelHandledFrame != frame)
         {
             if (Input.IsActionJustPressed("Wheelup"))
             {
@@ -298,7 +297,7 @@ public partial class Map : Control
 
     public override void _Input(InputEvent @event)
     {
-        if (HasBlockingOverlay() || PlayerResourceState.IsPointerOverRelicScroll())
+        if (HasBlockingOverlay())
             return;
 
         if (@event is InputEventMouseButton mouseButton && mouseButton.Pressed)
@@ -450,8 +449,8 @@ public partial class Map : Control
 
         HideForMapPeek(SiteUiLayer);
         HideForMapPeek(FrontUiLayer);
+        HideForMapPeek(GetNodeOrNull<CanvasLayer>("PartyBackdropLayer"));
         HideForMapPeek(MenuLayer);
-        HideForMapPeek(GetNodeOrNull<CanvasItem>("UI/ReadyButton"));
         HideRootCanvasLayersForMapPeek();
         HideBattleOverlaysForMapPeek();
 
@@ -746,8 +745,9 @@ public partial class Map : Control
         }
 
         var tasks = new System.Collections.Generic.List<Task>(2);
-        if (ReadyButtonNode != null)
-            tasks.Add(ReadyButtonNode.CloseBattleReadyAsync(confirmTactics: true));
+        foreach (var child in closingNodes)
+            if (child is BattleReady ready) tasks.Add(ready.PlayCloseAnimationAsync());
+            else if (child is PartyDeckView deck) tasks.Add(deck.CloseAsync());
 
         if (tasks.Count > 0)
             await Task.WhenAll(tasks);
@@ -897,16 +897,19 @@ public partial class Map : Control
         return _blockingOverlayResult;
     }
 
-    private bool ComputeBlockingOverlay()
+    private bool ComputeBlockingOverlay(Node except = null, bool browsingParty = false)
     {
-        return LayerHasVisibleChildren(SiteUiLayer)
-            || LayerHasVisibleChildren(FrontUiLayer)
+        return LayerHasVisibleChildren(SiteUiLayer, except, browsingParty)
+            || LayerHasVisibleChildren(FrontUiLayer, except)
             || LayerHasVisibleChildren(MenuLayer)
             || HasVisibleRootOverlay("GameOverSummary")
             || HasVisibleRootOverlay("GameStatistics")
             || HasVisibleBattleOverlay()
             || DebugConsoleNode?.IsOpen == true;
     }
+
+    // Party browsing may cover the reward list without releasing its map interaction lock.
+    internal bool CanNavigatePartyPanel(CanvasLayer current) => !_mapPeekModeActive && !ComputeBlockingOverlay(current, browsingParty: true);
 
     public bool IsMapInteractionBlocked()
     {
@@ -937,14 +940,16 @@ public partial class Map : Control
         return false;
     }
 
-    private static bool LayerHasVisibleChildren(CanvasLayer layer)
+    private static bool LayerHasVisibleChildren(CanvasLayer layer, Node except = null, bool browsingParty = false)
     {
         if (layer == null)
             return false;
 
         foreach (Node child in layer.GetChildren())
         {
-            if (child == null || child.IsQueuedForDeletion())
+            if (child == null || child == except || child.IsQueuedForDeletion())
+                continue;
+            if (browsingParty && child is Reward { AllowsPartyOverlay: true })
                 continue;
 
             if (child is CanvasLayer canvasLayer)
@@ -1049,8 +1054,6 @@ public partial class Map : Control
         if (RelicLabel != null)
             RelicLabel.Text = I18n.Tr("ui.common.relics", "遗物");
 
-        if (ReadyButtonLabel != null)
-            ReadyButtonLabel.Text = I18n.Tr("ui.map.tactic", "战术");
     }
 
     private void GetCameraHorizontalCenterBoundary(out float minX, out float maxX)

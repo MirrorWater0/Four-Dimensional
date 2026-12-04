@@ -467,6 +467,7 @@ public partial class Battle
     public override void _Process(double delta)
     {
         PollSkillTuningAutoReload(delta);
+        if (IsHistoryPlayback) { DriveReplay(delta); return; }
         PollTurnEndAttackPreview(delta);
 
         if (!HoverPerfLogEnabled || WarmupMode)
@@ -823,20 +824,23 @@ public partial class Battle
         return 0;
     }
 
-    public void RecordHeal(Character target, int actualHeal, Character source = null)
+    public void RecordHeal(Character target, int healAmount, int actualHeal, Character source = null)
     {
-        if (target == null || actualHeal <= 0)
+        if (target == null || healAmount <= 0)
             return;
 
         if (target.IsPlayer)
+        {
             PlayerBattleHealCount++;
+            NotifyHandPreviewContextChanged();
+        }
 
         string sourceText = FormatRecordSource(source);
         string targetText = FormatRecordActor(target, RecordTargetColor, "未知目标");
-        AppendRecordLine(
-            $"{sourceText} -> {targetText}  回复  [color={RecordHealColor}]{actualHeal}[/color] 点生命",
-            indent: true
-        );
+        string line = actualHeal > 0
+            ? $"{sourceText} -> {targetText}  回复  [color={RecordHealColor}]{actualHeal}[/color] 点生命"
+            : $"{sourceText} -> {targetText}  受到治疗（生命已满）";
+        AppendRecordLine(line, indent: true);
         RecordAutomationEvent(
             "heal",
             new Dictionary<string, object>
@@ -846,7 +850,8 @@ public partial class Battle
                 ["actualHeal"] = actualHeal,
             }
         );
-        QueueBattleEffect(() => TriggerSanctuaryOnLifeChangedAsync(target), "圣域：生命变化");
+        if (actualHeal > 0)
+            QueueBattleEffect(() => TriggerSanctuaryOnLifeChangedAsync(target), "圣域：生命变化");
     }
 
     public void RecordBlockGain(Character target, int blockGain, Character source = null)

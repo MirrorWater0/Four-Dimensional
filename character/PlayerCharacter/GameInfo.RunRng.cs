@@ -190,13 +190,15 @@ public static partial class GameInfo
         };
     }
 
-    public static int CreateRunRngSeed(RunRngStream stream, int queueIndex, int salt = 0)
+    public static int CreateRunRngSeed(RunRngStream stream, int queueIndex, int salt = 0) => CreateRunRngSeed(stream, queueIndex, salt, Seed, CurrentLevel);
+
+    internal static int CreateRunRngSeed(RunRngStream stream, int queueIndex, int salt, int seed, int level)
     {
         unchecked
         {
             int hash = (int)2166136261;
-            hash = (hash ^ Seed) * 16777619;
-            hash = (hash ^ CurrentLevel) * 16777619;
+            hash = (hash ^ seed) * 16777619;
+            hash = (hash ^ level) * 16777619;
             hash = (hash ^ (int)stream) * 16777619;
             hash = (hash ^ queueIndex) * 16777619;
             hash = (hash ^ salt) * 16777619;

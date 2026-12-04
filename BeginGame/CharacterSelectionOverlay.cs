@@ -1210,7 +1210,6 @@ public partial class CharacterSelectionOverlay : Control
             Power = source.Power,
             Survivability = source.Survivability,
             TalentPoints = source.TalentPoints,
-            TalentOffer = source.TalentOffer != null ? new List<string>(source.TalentOffer) : new List<string>(),
             UnlockedTalents = source.UnlockedTalents != null
                 ? new List<string>(source.UnlockedTalents)
                 : new List<string>(),

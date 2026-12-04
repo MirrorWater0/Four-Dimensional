@@ -95,7 +95,7 @@ public partial class BattleReady
             Size = new Vector2(640f, 440f),
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        var caption = BattleReadyStyle.MicroLabel("TALENT MATRIX // STAGE 01-03", 14, 0.42f);
+        var caption = BattleReadyStyle.MicroLabel("TALENT MATRIX // ALLOCATION", 14, 0.42f);
         caption.Position = new Vector2(20f, 14f);
         backdrop.AddChild(caption);
         AddOpenSectionRule(backdrop, new Vector2(20f, 38f), 600f);
@@ -360,7 +360,7 @@ public partial class BattleReady
         _briefBody.AddChild(BattleReadyStyle.MicroLabel("TALENTS", 15, 0.5f));
 
         int unlocked = unit.UnlockedTalents?.Count ?? 0;
-        int total = TalentTree.GetNodes(unit)?.Count ?? 0;
+        int total = TalentTree.Capacity(unit);
 
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 12);
@@ -377,7 +377,7 @@ public partial class BattleReady
         var caption = BattleReadyStyle.TextLabel(
             I18n.Format(
                 "ui.battle_ready.talent_progress",
-                "已获得 {value}/{total}",
+                "已启用 {value}/{total}",
                 ("value", unlocked),
                 ("total", total)
             ),

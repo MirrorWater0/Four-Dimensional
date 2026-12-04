@@ -8,7 +8,7 @@ SkillKey = "RebirthPrayer"
 DisplayName = "复苏祷告"
 Values = Dictionary[String, int]({
 "BaseHeal": 3,
-"BaseRebirthHeal": 2,
+"Baseblock": 0,
 "EnemyEnergyCost": 2,
 "EnergyCost": 2,
 "ExhaustAfterExecutions": 3

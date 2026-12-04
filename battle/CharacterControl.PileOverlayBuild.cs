@@ -11,10 +11,14 @@ public partial class CharacterControl
         PileOverlayOpenContext openContext = default
     )
     {
-        if (_liftedCardIndex != -1)
-            ClearLiftedCard(instant: false);
-        ClearAllHandCardHoverMotionExcept(-1, instant: false);
-        HideAllCardHoverPreviews();
+        // A queued effect may request a real selection while the spectator is browsing.
+        // Put the panel back in the input-disabled battle viewport before displaying it.
+        if (OwnsReplayPile && openContext.Source != PileOverlayOpenSource.ManualView) ReturnReplayPile();
+        if (!OwnsReplayPile) {
+            if (_liftedCardIndex != -1) ClearLiftedCard(instant: false);
+            ClearAllHandCardHoverMotionExcept(-1, instant: false);
+            HideAllCardHoverPreviews();
+        }
 
         ulong syncStartUsec = Time.GetTicksUsec();
         EnsurePileOverlayUi();

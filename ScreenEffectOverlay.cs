@@ -6,6 +6,7 @@ using Godot;
 public partial class ScreenEffectOverlay : CanvasLayer
 {
     private static ScreenEffectOverlay _activeInstance;
+    internal bool ViewportOnly { get; set; }
     private const string LogPrefix = "[ScreenEffectOverlay]";
 
     private NinePatchRect _damageTint;
@@ -21,7 +22,7 @@ public partial class ScreenEffectOverlay : CanvasLayer
 
     public override void _Ready()
     {
-        _activeInstance = this;
+        if (!ViewportOnly) _activeInstance = this;
         Layer = Mathf.Max(Layer, 900);
         _damageTint = GetNodeOrNull<NinePatchRect>("DamageTint");
         _healTint = GetNodeOrNull<NinePatchRect>("HealTint");
@@ -45,6 +46,8 @@ public partial class ScreenEffectOverlay : CanvasLayer
     /// </summary>
     public static ScreenEffectOverlay EnsureMounted(Node caller)
     {
+        if (caller?.GetViewport() is SubViewport viewport && viewport.GetNodeOrNull<ScreenEffectOverlay>("ReplayScreenEffects") is {} local)
+            return local;
         if (IsLiveMapOverlay(_activeInstance))
         {
             GD.Print($"{LogPrefix} RESOLVE active path={_activeInstance.GetPath()}");

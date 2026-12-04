@@ -48,18 +48,18 @@ public partial class MarrowReaver : EnemyCharacter
         if (loss <= 0 || target is not PlayerCharacter player)
             return;
 
-        if (GameInfo.PlayerCharacters == null || GameInfo.PlayerCharacters.Length == 0)
+        if (player.PersistentRoster == null || player.PersistentRoster.Length == 0)
             return;
 
         int index = player.CharacterIndex;
-        if (index < 0 || index >= GameInfo.PlayerCharacters.Length)
+        if (index < 0 || index >= player.PersistentRoster.Length)
             return;
 
-        PlayerInfoStructure info = GameInfo.PlayerCharacters[index];
+        PlayerInfoStructure info = player.PersistentRoster[index];
         info.LifeMax = Math.Max(1, info.LifeMax - loss);
         info.Life = Math.Clamp(info.Life, 0, info.LifeMax);
         info.LifeInitialized = true;
-        GameInfo.PlayerCharacters[index] = info;
+        player.PersistentRoster[index] = info;
     }
 }
 

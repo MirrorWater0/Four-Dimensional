@@ -24,7 +24,7 @@ public partial class PlayerCharacter : Character
 
     public override void Initialize()
     {
-        var info = GameInfo.PlayerCharacters[CharacterIndex];
+        var info = PersistentRoster[CharacterIndex];
 
         IsPlayer = true;
         PositionIndex = info.PositionIndex;
@@ -77,18 +77,18 @@ public partial class PlayerCharacter : Character
     {
         if (
             CharacterIndex < 0
-            || GameInfo.PlayerCharacters == null
-            || CharacterIndex >= GameInfo.PlayerCharacters.Length
+            || PersistentRoster == null
+            || CharacterIndex >= PersistentRoster.Length
         )
         {
             return;
         }
 
-        var info = GameInfo.PlayerCharacters[CharacterIndex];
+        var info = PersistentRoster[CharacterIndex];
         info.LifeMax = Math.Max(1, BattleMaxLife);
         info.Life = Math.Clamp(Life, 0, info.LifeMax);
         info.LifeInitialized = true;
-        GameInfo.PlayerCharacters[CharacterIndex] = info;
+        PersistentRoster[CharacterIndex] = info;
     }
 
     private static string ExtractCharacterKeyFromScenePath(string path)
@@ -439,7 +439,7 @@ public partial class PlayerCharacter : Character
         if (skill.SkillId is not SkillID skillId || skill.OwnerCharater is not PlayerCharacter player)
             return skill.RetainsAtTurnEndInHand;
 
-        int retainLimit = GameInfo.GetToolboxRetainCount(player.CharacterIndex, skillId);
+        int retainLimit = player.BattleNode?.ToolboxCount(player.CharacterIndex, skillId) ?? GameInfo.GetToolboxRetainCount(player.CharacterIndex, skillId);
         if (retainLimit <= 0)
             return skill.RetainsAtTurnEndInHand;
 
@@ -525,12 +525,14 @@ public partial class PlayerCharacter : Character
         BattleNode?.CharacterControl?.SetPlayerInputsEnabled(this, enabled: false);
     }
 
+    internal PlayerInfoStructure[] PersistentRoster => BattleNode == null ? GameInfo.PlayerCharacters : BattleNode.RunPlayers;
+
     protected bool HasPassiveTalentUpgrade()
     {
-        if (CharacterIndex < 0 || GameInfo.PlayerCharacters == null || CharacterIndex >= GameInfo.PlayerCharacters.Length)
+        if (CharacterIndex < 0 || PersistentRoster == null || CharacterIndex >= PersistentRoster.Length)
             return false;
 
-        return TalentTree.HasPassiveUpgrade(GameInfo.PlayerCharacters[CharacterIndex]);
+        return TalentTree.HasPassiveUpgrade(PersistentRoster[CharacterIndex]);
     }
 
     public virtual int GetSkillAttackDamageBonus(Skill skill) => 0;

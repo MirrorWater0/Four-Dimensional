@@ -119,7 +119,7 @@ public partial class Battle : Node2D
     [Signal]
     public delegate void NextEventHandler(Character character);
 
-    public Map MapNode => field ??= GetNodeOrNull<Map>("/root/Map");
+    public Map MapNode => IsHistoryPlayback ? null : (field ??= GetNodeOrNull<Map>("/root/Map"));
     public List<PlayerCharacter> PlayersList = new();
     public List<EnemyCharacter> EnemiesList = new();
     public List<SummonCharacter> PlayerSummons = new();
@@ -239,7 +239,7 @@ public partial class Battle : Node2D
 
     private async void PlayHitStop(float duration, float timeScale)
     {
-        if (duration <= 0f || !IsInsideTree())
+        if (IsHistoryPlayback || duration <= 0f || !IsInsideTree())
             return;
 
         int version = ++_hitStopVersion;
@@ -319,6 +319,7 @@ public partial class Battle : Node2D
     public Label PlayerEnergyLabel =>
         field ??= GetNodeOrNull<Label>("CharacterControlLayer/EnergyBG/EnergyLabel");
     public int PlayerEnergy => _playerEnergy;
+    public int PlayerBattleEnergyGained { get; private set; }
     public int HandPreviewContextRevision => _handPreviewContextRevision;
 
     public void NotifyHandPreviewContextChanged()
@@ -343,7 +344,7 @@ public partial class Battle : Node2D
             _observedSkillTuningRevision = SkillTuning.Revision;
             RefreshSkillTuningInstances();
         }
-        if (WarmupMode || !OS.IsDebugBuild() || !EnableDevelopmentTuningAutoReload)
+        if (IsHistoryPlayback || WarmupMode || !OS.IsDebugBuild() || !EnableDevelopmentTuningAutoReload)
             return;
 
         _skillTuningAutoReloadElapsed += delta;
@@ -378,7 +379,7 @@ public partial class Battle : Node2D
 
     public override void _Input(InputEvent @event)
     {
-        if (WarmupMode || !OS.IsDebugBuild())
+        if (IsHistoryPlayback || WarmupMode || !OS.IsDebugBuild())
             return;
 
         if (@event is not InputEventKey { Pressed: true, Echo: false } keyEvent)
@@ -538,6 +539,7 @@ public partial class Battle : Node2D
             _mapResourceState.SetBattleActive(false);
         }
         _mapResourceState = null;
+        if (IsHistoryPlayback) CurrentLevelNode?.Free();
         MapNode?.Camera?.MakeCurrent();
     }
 
@@ -554,7 +556,7 @@ public partial class Battle : Node2D
             return;
         }
 
-        GetNodeOrNull<MouseTrail>("/root/MouseTrail")?.ResetPointerTrackingDeferred();
+        if (!IsHistoryPlayback) GetNodeOrNull<MouseTrail>("/root/MouseTrail")?.ResetPointerTrackingDeferred();
 
         _mapResourceState = MapNode?.PlayerResourceState;
         if (_mapResourceState != null && GodotObject.IsInstanceValid(_mapResourceState))
@@ -566,7 +568,7 @@ public partial class Battle : Node2D
         try
         {
             InitDummy();
-            EnsureStandaloneTestBattleContext();
+            if (!IsHistoryPlayback) EnsureStandaloneTestBattleContext();
             EnsureStandaloneDebugConsole();
             if (CurrentLevelNode == null)
             {
@@ -575,6 +577,7 @@ public partial class Battle : Node2D
                 return;
             }
 
+            StartReplayRecording();
             InitializeBattleUi();
             CacheBattleBasePosition();
             InitializeBattleCharacters();
@@ -591,7 +594,7 @@ public partial class Battle : Node2D
 
             RecordAutomationSnapshot("enemy_intentions_initialized");
             MarkPresentationReady(true);
-            GetNodeOrNull<MouseTrail>("/root/MouseTrail")?.ResetPointerTrackingDeferred();
+            if (!IsHistoryPlayback) GetNodeOrNull<MouseTrail>("/root/MouseTrail")?.ResetPointerTrackingDeferred();
 
             await BattleBegin1(token);
         }
@@ -599,6 +602,7 @@ public partial class Battle : Node2D
         {
             GD.PushError($"Battle initialization failed: {e.Message}");
             MarkPresentationReady(false);
+            if (IsHistoryPlayback) StopReplay("战斗初始化失败：" + e.Message);
         }
     }
 
@@ -633,6 +637,7 @@ public partial class Battle : Node2D
 
     private async Task<bool> ShowFirstBattleTutorialIfNeeded(CancellationToken token)
     {
+        if (IsHistoryPlayback) return true;
         if (_standaloneTestBattleContext && !TestBattleTutorial)
         {
             GameInfo.HasSeenBattleTutorial = true;
@@ -839,10 +844,10 @@ public partial class Battle : Node2D
         }
 
         PlayersList.Clear();
-        for (int i = 0; i < GameInfo.PlayerCharacters.Length; i++)
+        for (int i = 0; i < RunPlayers.Length; i++)
         {
             var characterScene = PreloadeScene.GetPackedScene(
-                GameInfo.PlayerCharacters[i].CharacterScenePath
+                RunPlayers[i].CharacterScenePath
             );
             var character = characterScene?.Instantiate<PlayerCharacter>();
             if (character == null)
@@ -890,6 +895,7 @@ public partial class Battle : Node2D
         _searchShuffleResolveAfterMsec = 0;
         _pendingPredictionViewCount = 0;
         _playerEnergy = 0;
+        PlayerBattleEnergyGained = 0;
         RefreshPlayerEnergyUi();
         _characterActionCounts.Clear();
         _pendingExtraActions.Clear();
@@ -908,10 +914,10 @@ public partial class Battle : Node2D
         SkillID? avoidSkillId = null
     )
     {
-        if (player == null || GameInfo.PlayerCharacters == null)
+        if (player == null || RunPlayers == null)
             return null;
 
-        if (player.CharacterIndex < 0 || player.CharacterIndex >= GameInfo.PlayerCharacters.Length)
+        if (player.CharacterIndex < 0 || player.CharacterIndex >= RunPlayers.Length)
             return null;
 
         if (EndActionBuff.TryBlockPlayerTeamDraw(this))
@@ -1031,7 +1037,12 @@ public partial class Battle : Node2D
         return character.IsPlayer ? PlayerEnergy : 0;
     }
 
-    public int UpdataEnergy(Character target, int delta, Character source = null)
+    public int UpdataEnergy(
+        Character target,
+        int delta,
+        Character source = null,
+        bool isRefund = false
+    )
     {
         if (target == null || !GodotObject.IsInstanceValid(target))
             return 0;
@@ -1039,7 +1050,7 @@ public partial class Battle : Node2D
         if (!target.IsPlayer)
             return 0;
 
-        int actualPlayerDelta = UpdataPlayerEnergy(delta, source ?? target);
+        int actualPlayerDelta = UpdataPlayerEnergy(delta, source ?? target, isRefund: isRefund);
         if (actualPlayerDelta == 0)
             return 0;
 
@@ -1059,7 +1070,8 @@ public partial class Battle : Node2D
         int delta,
         Character source = null,
         bool recordChange = true,
-        bool playGainAnimation = true
+        bool playGainAnimation = true,
+        bool isRefund = false
     )
     {
         int oldEnergy = Math.Max(0, _playerEnergy);
@@ -1069,6 +1081,8 @@ public partial class Battle : Node2D
             return 0;
 
         _playerEnergy = newEnergy;
+        if (actualDelta > 0 && !isRefund)
+            PlayerBattleEnergyGained += actualDelta;
         RefreshPlayerEnergyUi();
         InvalidatePlayerTeamSkillTooltips();
         CharacterControl?.RefreshCurrentTurnUi();
@@ -1688,7 +1702,7 @@ public partial class Battle : Node2D
 
         UserSettings.EnsureLoaded();
         int insertIndex = emptyIndex;
-        if (UserSettings.GroupHandCardsByCharacter)
+        if (ReplayGrouping ?? UserSettings.GroupHandCardsByCharacter)
         {
             Character owner = skill.OwnerCharater;
             int lastOwnerIndex = Array.FindLastIndex(
@@ -2556,7 +2570,7 @@ public partial class Battle : Node2D
         return exhaustedCount;
     }
 
-    private static int ExhaustBattlePileCards(
+    private int ExhaustBattlePileCards(
         List<BattleCardPileEntry> source,
         List<BattleCardPileEntry> exhausted,
         int count,
@@ -2572,7 +2586,7 @@ public partial class Battle : Node2D
         int exhaustedCount = 0;
         for (int i = 0; source.Count > 0 && exhaustedCount < count; i++)
         {
-            int index = random ? (rng ?? new Random()).Next(source.Count) : 0;
+            int index = random ? (rng ?? GetFallbackBattleRandom()).Next(source.Count) : 0;
             BattleCardPileEntry entry = source[index];
             source.RemoveAt(index);
             exhausted.Add(entry);
@@ -2592,12 +2606,12 @@ public partial class Battle : Node2D
         return exhaustedCount;
     }
 
-    private static void ShuffleIndexes(int[] indexes, Random rng)
+    private void ShuffleIndexes(int[] indexes, Random rng)
     {
         if (indexes == null || indexes.Length <= 1)
             return;
 
-        rng ??= new Random();
+        rng ??= GetFallbackBattleRandom();
         for (int i = indexes.Length - 1; i > 0; i--)
         {
             int swapIndex = rng.Next(i + 1);
@@ -2611,15 +2625,12 @@ public partial class Battle : Node2D
             return;
 
         PlayerTeamBattleCardPiles piles = GetOrCreatePlayerTeamBattleCardPiles();
-        if (piles == null)
-            return;
-
         var previewEntries = new List<CharacterControl.StatusCardExhaustAnimationEntry>();
-        bool changed = false;
+        bool changed = RemoveInstalledActionCardsOnDying(player);
 
-        changed |= RemoveOwnedCardsFromPile(piles.DrawPile, player, previewEntries);
-        changed |= RemoveOwnedCardsFromPile(piles.DiscardPile, player, previewEntries);
-        changed |= RemoveOwnedCardsFromPile(piles.Exhausted, player, previewEntries);
+        changed |= RemoveOwnedCardsFromPile(piles?.DrawPile, player, previewEntries);
+        changed |= RemoveOwnedCardsFromPile(piles?.DiscardPile, player, previewEntries);
+        changed |= RemoveOwnedCardsFromPile(piles?.Exhausted, player, previewEntries);
 
         Skill[] hand = GetPlayerTeamBattleHand();
         var handIndexes = new List<int>();
@@ -2879,7 +2890,7 @@ public partial class Battle : Node2D
         if (skill.SkillId is not SkillID skillId || skill.OwnerCharater is not PlayerCharacter player)
             return skill.RetainsAtTurnEndInHand;
 
-        int retainLimit = GameInfo.GetToolboxRetainCount(player.CharacterIndex, skillId);
+        int retainLimit = ToolboxCount(player.CharacterIndex, skillId);
         if (retainLimit <= 0)
             return skill.RetainsAtTurnEndInHand;
 
@@ -3107,10 +3118,10 @@ public partial class Battle : Node2D
         if (_playerTeamBattleCardPiles != null)
             return _playerTeamBattleCardPiles;
 
-        if (GameInfo.PlayerCharacters == null)
+        if (RunPlayers == null)
             return null;
 
-        if (PlayersList == null || PlayersList.Count < GameInfo.PlayerCharacters.Length)
+        if (PlayersList == null || PlayersList.Count < RunPlayers.Length)
             return null;
 
         var playerOrder = GetPlayerPhaseActionOrder().ToList();
@@ -3124,13 +3135,13 @@ public partial class Battle : Node2D
                 player == null
                 || !GodotObject.IsInstanceValid(player)
                 || player.CharacterIndex < 0
-                || player.CharacterIndex >= GameInfo.PlayerCharacters.Length
+                || player.CharacterIndex >= RunPlayers.Length
             )
             {
                 continue;
             }
 
-            var info = GameInfo.PlayerCharacters[player.CharacterIndex];
+            var info = RunPlayers[player.CharacterIndex];
             foreach (SkillID skillId in info.GainedSkills ?? new List<SkillID>())
             {
                 Skill skill = Skill.GetSkill(skillId);
@@ -3175,7 +3186,7 @@ public partial class Battle : Node2D
 
     private PlayerBattleCardPiles GetOrCreatePlayerBattleCardPiles(PlayerCharacter player)
     {
-        if (player == null || GameInfo.PlayerCharacters == null)
+        if (player == null || RunPlayers == null)
             return null;
 
         string characterKey = GetPlayerBattleSkillCharacterKey(player);
@@ -3186,7 +3197,7 @@ public partial class Battle : Node2D
             return piles;
 
         piles = new PlayerBattleCardPiles();
-        var info = GameInfo.PlayerCharacters[player.CharacterIndex];
+        var info = RunPlayers[player.CharacterIndex];
         foreach (SkillID skillId in info.GainedSkills ?? new List<SkillID>())
         {
             Skill skill = Skill.GetSkill(skillId);
@@ -3259,12 +3270,12 @@ public partial class Battle : Node2D
         return PickDrawableTeamCardIndex(piles.DrawPile, skillType, owner) >= 0;
     }
 
-    private static void ShufflePile<T>(IList<T> pile, Random rng)
+    private void ShufflePile<T>(IList<T> pile, Random rng)
     {
         if (pile == null || pile.Count <= 1)
             return;
 
-        rng ??= new Random();
+        rng ??= GetFallbackBattleRandom();
         for (int i = pile.Count - 1; i > 0; i--)
         {
             int swapIndex = rng.Next(i + 1);
@@ -3423,15 +3434,15 @@ public partial class Battle : Node2D
     {
         if (
             player == null
-            || GameInfo.PlayerCharacters == null
+            || RunPlayers == null
             || player.CharacterIndex < 0
-            || player.CharacterIndex >= GameInfo.PlayerCharacters.Length
+            || player.CharacterIndex >= RunPlayers.Length
         )
         {
             return string.Empty;
         }
 
-        PlayerInfoStructure info = GameInfo.PlayerCharacters[player.CharacterIndex];
+        PlayerInfoStructure info = RunPlayers[player.CharacterIndex];
         if (!string.IsNullOrWhiteSpace(info.CharacterScenePath))
             return $"{player.CharacterIndex}:{info.CharacterScenePath}";
         if (!string.IsNullOrWhiteSpace(info.CharacterName))
@@ -3559,10 +3570,10 @@ public partial class Battle : Node2D
 
     private Skill DrawRandomPlayerTeamCard(PlayerCharacter player, Skill.SkillTypes skillType, bool random)
     {
-        if (player == null || GameInfo.PlayerCharacters == null)
+        if (player == null || RunPlayers == null)
             return null;
 
-        if (player.CharacterIndex < 0 || player.CharacterIndex >= GameInfo.PlayerCharacters.Length)
+        if (player.CharacterIndex < 0 || player.CharacterIndex >= RunPlayers.Length)
             return null;
 
         PlayerTeamBattleCardPiles piles = GetOrCreatePlayerTeamBattleCardPiles();
@@ -4194,7 +4205,7 @@ public partial class Battle : Node2D
 
     private async Task ApplyRelicBattleEffects(CancellationToken token)
     {
-        var relics = MapNode?.PlayerResourceState?.RelicList;
+        var relics = BattleRelics;
         if (relics == null)
         {
             return;
@@ -4334,7 +4345,7 @@ public partial class Battle : Node2D
             || summoner == null
             || summoner.IsPlayer
             || CurrentLevelNode?.Type != LevelNode.LevelType.Boss
-            || GameInfo.CurrentLevel <= 0
+            || RunLevel <= 0
         )
         {
             return;
@@ -5295,8 +5306,11 @@ public partial class Battle : Node2D
             }
         }
 
+        if (!IsBattleInstanceValid()) return;
         SyncPlayerLifeToGameInfo(refreshResourceUi: true);
 
+        FinishReplayRecording(isWin ? "victory" : "retreat");
+        if (IsHistoryPlayback) return;
         SceneTransitionLayer transitionLayer = SceneTransitionLayer.Ensure(this);
         if (transitionLayer != null)
             await transitionLayer.FadeToBlackAsync(0.8f);
@@ -5403,9 +5417,11 @@ public partial class Battle : Node2D
     private async Task ShowGameOverAsync()
     {
         SyncPlayerLifeToGameInfo(refreshResourceUi: true);
+        if (IsHistoryPlayback) { FinishReplayRecording("defeat"); return; }
         SyncCurrentLevelNodeBattleStatistics();
         if (CurrentLevelNode != null)
             GameInfo.EnsureActiveLevelNodeSnapshot(CurrentLevelNode);
+        FinishReplayRecording("defeat");
         GameInfo.RecordCurrentRunHistory(victory: false);
         SaveSystem.SaveRunCheckpoint(background: false);
 
@@ -5435,7 +5451,7 @@ public partial class Battle : Node2D
 
     private void SyncCurrentLevelNodeBattleStatistics()
     {
-        if (CurrentLevelNode == null)
+        if (IsHistoryPlayback || CurrentLevelNode == null)
             return;
 
         CurrentLevelNode.PlayerDamageSummaryLines = BuildPlayerDamageSummaryLines();

@@ -1,0 +1,523 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://battle/UIScene/Talent/TalentConsole.cs" id="logic"]
+[ext_resource type="PackedScene" path="res://battle/UIScene/Talent/TalentSocket.tscn" id="socket"]
+[ext_resource type="Font" path="res://battle/UIScene/BattleUiFont.tres" id="font"]
+[ext_resource type="Texture2D" path="res://asset/PlayerCharater/Echo/EchoMapPortrait_v1.png" id="photo"]
+[ext_resource type="Shader" path="res://battle/UIScene/Talent/SilverPortrait.gdshader" id="silver"]
+[ext_resource type="Texture2D" path="res://battle/UIScene/Talent/ImprintMarks.svg" id="marks"]
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[sub_resource type="Theme" id="type"]
+default_font = ExtResource("font")
+
+[sub_resource type="ShaderMaterial" id="print"]
+shader = ExtResource("silver")
+
+[sub_resource type="AtlasTexture" id="ink0"]
+atlas = ExtResource("marks")
+region = Rect2(0, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="ink1"]
+atlas = ExtResource("marks")
+region = Rect2(40, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="ink2"]
+atlas = ExtResource("marks")
+region = Rect2(80, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="ink3"]
+atlas = ExtResource("marks")
+region = Rect2(120, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="ink4"]
+atlas = ExtResource("marks")
+region = Rect2(160, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="ink5"]
+atlas = ExtResource("marks")
+region = Rect2(200, 0, 40, 40)
+
+[node name="TalentPanel" type="Panel"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1104.0
+offset_bottom = 700.0
+pivot_offset = Vector2(552, 350)
+theme = SubResource("type")
+theme_override_styles/panel = SubResource("empty")
+script = ExtResource("logic")
+
+[node name="Edition" type="Label" parent="."]
+offset_left = 28.0
+offset_top = 7.0
+offset_right = 878.0
+offset_bottom = 32.0
+text = "F O U R   D I M E N S I O N A L      /      P E R S O N N E L"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6784, 0.6941, 0.7059, 1)
+
+[node name="Heading" type="Label" parent="."]
+offset_left = 25.0
+offset_top = 34.0
+offset_right = 655.0
+offset_bottom = 106.0
+text = "天赋刻印"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 45
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="TitleRule" type="Line2D" parent="."]
+points = PackedVector2Array(29, 109, 1077, 109)
+width = 1.0
+antialiased = true
+default_color = Color(0.72, 0.74, 0.76, 0.3)
+
+[node name="TitleTick" type="Line2D" parent="."]
+points = PackedVector2Array(29, 109, 78, 109)
+width = 2.0
+antialiased = true
+default_color = Color(0.60, 0.79, 0.82, 1)
+
+[node name="Close" type="Button" parent="."]
+offset_left = 1029.0
+offset_top = 32.0
+offset_right = 1079.0
+offset_bottom = 82.0
+text = "×"
+theme_override_font_sizes/font_size = 32
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("empty")
+theme_override_styles/hover = SubResource("empty")
+theme_override_styles/pressed = SubResource("empty")
+theme_override_styles/hover_pressed = SubResource("empty")
+theme_override_styles/focus = SubResource("empty")
+theme_override_styles/disabled = SubResource("empty")
+
+[node name="Portrait" type="TextureRect" parent="."]
+offset_left = 29.0
+offset_top = 169.0
+offset_right = 225.0
+offset_bottom = 372.0
+texture = ExtResource("photo")
+material = SubResource("print")
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+
+[node name="PortraitStroke" type="Line2D" parent="."]
+points = PackedVector2Array(27, 200, 27, 183, 45, 165, 93, 165)
+width = 1.0
+antialiased = true
+default_color = Color(0.88, 0.88, 0.86, 0.8)
+
+[node name="Pilot" type="Label" parent="."]
+offset_left = 29.0
+offset_top = 366.0
+offset_right = 264.0
+offset_bottom = 414.0
+text = "回声"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Callsign" type="Label" parent="."]
+offset_left = 30.0
+offset_top = 414.0
+offset_right = 250.0
+offset_bottom = 440.0
+text = "NO.  /  ECHO"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.6784, 0.6863, 0.6941, 1)
+
+[node name="CreditRule" type="Line2D" parent="."]
+points = PackedVector2Array(29, 492, 204, 492)
+width = 1.0
+antialiased = true
+default_color = Color(0.72, 0.74, 0.76, 0.3)
+
+[node name="BalanceLabel" type="Label" parent="."]
+offset_left = 29.0
+offset_top = 507.0
+offset_right = 259.0
+offset_bottom = 535.0
+text = "可用天赋点"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.7647, 0.7725, 0.7804, 1)
+
+[node name="Balance" type="Label" parent="."]
+offset_left = 25.0
+offset_top = 533.0
+offset_right = 217.0
+offset_bottom = 619.0
+text = "02"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 62
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Plate" type="Label" parent="."]
+offset_left = 30.0
+offset_top = 636.0
+offset_right = 265.0
+offset_bottom = 661.0
+text = "FIG.  01     /     IMPRINT"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6314, 0.6431, 0.651, 1)
+
+[node name="Train" type="Label" parent="."]
+offset_left = 292.0
+offset_top = 130.0
+offset_right = 537.0
+offset_bottom = 164.0
+text = "Ⅰ    属性强化"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Special" type="Label" parent="."]
+offset_left = 592.0
+offset_top = 130.0
+offset_right = 977.0
+offset_bottom = 164.0
+text = "Ⅱ    角色天赋"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Trace1" type="Line2D" parent="."]
+points = PackedVector2Array(526, 297, 401, 297, 329, 245, 329, 225)
+width = 1.0
+antialiased = true
+default_color = Color(0.76, 0.77, 0.78, 0.19)
+
+[node name="Trace2" type="Line2D" parent="."]
+points = PackedVector2Array(526, 297, 480, 343, 411, 343, 385, 370)
+width = 1.0
+antialiased = true
+default_color = Color(0.76, 0.77, 0.78, 0.19)
+
+[node name="Trace3" type="Line2D" parent="."]
+points = PackedVector2Array(526, 297, 552, 297, 627, 219)
+width = 1.0
+antialiased = true
+default_color = Color(0.76, 0.77, 0.78, 0.19)
+
+[node name="Trace4" type="Line2D" parent="."]
+points = PackedVector2Array(526, 297, 717, 297, 770, 245, 856, 245)
+width = 1.0
+antialiased = true
+default_color = Color(0.76, 0.77, 0.78, 0.19)
+
+[node name="Trace5" type="Line2D" parent="."]
+points = PackedVector2Array(526, 297, 557, 319, 623, 385)
+width = 1.0
+antialiased = true
+default_color = Color(0.76, 0.77, 0.78, 0.19)
+
+[node name="Trace6" type="Line2D" parent="."]
+points = PackedVector2Array(526, 297, 722, 297, 812, 388, 868, 388)
+width = 1.0
+antialiased = true
+default_color = Color(0.76, 0.77, 0.78, 0.19)
+
+[node name="Origin" type="Polygon2D" parent="."]
+position = Vector2(526, 297)
+polygon = PackedVector2Array(0,-4, 4,0, 0,4, -4,0)
+color = Color(0.85, 0.86, 0.86, 1)
+
+[node name="Axis" type="Label" parent="."]
+offset_left = 496.0
+offset_top = 309.0
+offset_right = 576.0
+offset_bottom = 327.0
+text = "0 : 0"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.5804, 0.5922, 0.6039, 1)
+
+[node name="Socket1" parent="." instance=ExtResource("socket")]
+offset_left = 297.0
+offset_top = 193.0
+offset_right = 361.0
+offset_bottom = 257.0
+
+[node name="Mark" parent="Socket1" index="1"]
+texture = SubResource("ink0")
+
+[node name="Name1" type="Label" parent="."]
+text_overrun_behavior = 3
+offset_left = 368.0
+offset_top = 209.0
+offset_right = 532.0
+offset_bottom = 242.0
+text = "综合训练"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Meta1" type="Label" parent="."]
+offset_left = 369.0
+offset_top = 238.0
+offset_right = 521.0
+offset_bottom = 258.0
+text = "01     /     0 : 1"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6314, 0.6471, 0.6588, 1)
+
+[node name="Socket2" parent="." instance=ExtResource("socket")]
+offset_left = 353.0
+offset_top = 338.0
+offset_right = 417.0
+offset_bottom = 402.0
+
+[node name="Mark" parent="Socket2" index="1"]
+texture = SubResource("ink1")
+
+[node name="Name2" type="Label" parent="."]
+text_overrun_behavior = 3
+offset_left = 424.0
+offset_top = 354.0
+offset_right = 588.0
+offset_bottom = 387.0
+text = "生命强化"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Meta2" type="Label" parent="."]
+offset_left = 425.0
+offset_top = 383.0
+offset_right = 577.0
+offset_bottom = 403.0
+text = "02     /     0 : 2"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6314, 0.6471, 0.6588, 1)
+
+[node name="Socket3" parent="." instance=ExtResource("socket")]
+offset_left = 595.0
+offset_top = 187.0
+offset_right = 659.0
+offset_bottom = 251.0
+
+[node name="Mark" parent="Socket3" index="1"]
+texture = SubResource("ink2")
+
+[node name="Name3" type="Label" parent="."]
+text_overrun_behavior = 3
+offset_left = 666.0
+offset_top = 203.0
+offset_right = 830.0
+offset_bottom = 236.0
+text = "延迟回声"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Meta3" type="Label" parent="."]
+offset_left = 667.0
+offset_top = 232.0
+offset_right = 819.0
+offset_bottom = 252.0
+text = "03     /     0 : 1"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6314, 0.6471, 0.6588, 1)
+
+[node name="Socket4" parent="." instance=ExtResource("socket")]
+offset_left = 824.0
+offset_top = 213.0
+offset_right = 888.0
+offset_bottom = 277.0
+
+[node name="Mark" parent="Socket4" index="1"]
+texture = SubResource("ink3")
+
+[node name="Name4" type="Label" parent="."]
+text_overrun_behavior = 3
+offset_left = 895.0
+offset_top = 229.0
+offset_right = 1059.0
+offset_bottom = 262.0
+text = "余音储能"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Meta4" type="Label" parent="."]
+offset_left = 896.0
+offset_top = 258.0
+offset_right = 1048.0
+offset_bottom = 278.0
+text = "04     /     0 : 1"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6314, 0.6471, 0.6588, 1)
+
+[node name="Socket5" parent="." instance=ExtResource("socket")]
+offset_left = 591.0
+offset_top = 353.0
+offset_right = 655.0
+offset_bottom = 417.0
+
+[node name="Mark" parent="Socket5" index="1"]
+texture = SubResource("ink4")
+
+[node name="Name5" type="Label" parent="."]
+text_overrun_behavior = 3
+offset_left = 662.0
+offset_top = 369.0
+offset_right = 826.0
+offset_bottom = 402.0
+text = "抑振护盾"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Meta5" type="Label" parent="."]
+offset_left = 663.0
+offset_top = 398.0
+offset_right = 815.0
+offset_bottom = 418.0
+text = "05     /     0 : 1"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6314, 0.6471, 0.6588, 1)
+
+[node name="Socket6" parent="." instance=ExtResource("socket")]
+offset_left = 836.0
+offset_top = 356.0
+offset_right = 900.0
+offset_bottom = 420.0
+
+[node name="Mark" parent="Socket6" index="1"]
+texture = SubResource("ink5")
+
+[node name="Name6" type="Label" parent="."]
+text_overrun_behavior = 3
+offset_left = 907.0
+offset_top = 372.0
+offset_right = 1071.0
+offset_bottom = 405.0
+text = "共振防线"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Meta6" type="Label" parent="."]
+offset_left = 908.0
+offset_top = 401.0
+offset_right = 1060.0
+offset_bottom = 421.0
+text = "06     /     0 : 1"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6314, 0.6471, 0.6588, 1)
+
+[node name="Locator" type="Control" parent="."]
+offset_left = 297.0
+offset_top = 193.0
+offset_right = 361.0
+offset_bottom = 257.0
+mouse_filter = 2
+visible = false
+
+[node name="Top" type="Line2D" parent="Locator"]
+points = PackedVector2Array(13, -2, 6, -2, -2, 6, -2, 13)
+width = 2.0
+antialiased = true
+default_color = Color(0.914, 0.776, 0.557, 1)
+
+[node name="Bottom" type="Line2D" parent="Locator"]
+points = PackedVector2Array(51, 66, 58, 66, 66, 58, 66, 51)
+width = 2.0
+antialiased = true
+default_color = Color(0.914, 0.776, 0.557, 1)
+
+[node name="Spark" type="Polygon2D" parent="."]
+visible = false
+polygon = PackedVector2Array(0,-5, 5,0, 0,5, -5,0)
+color = Color(1, 0.8, 0.5, 1)
+
+[node name="ReaderRule" type="Line2D" parent="."]
+points = PackedVector2Array(292, 492, 1077, 492)
+width = 1.0
+antialiased = true
+default_color = Color(0.72, 0.74, 0.76, 0.3)
+
+[node name="Folio" type="Label" parent="."]
+offset_left = 292.0
+offset_top = 502.0
+offset_right = 992.0
+offset_bottom = 524.0
+text = "01   /   06"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.651, 0.6627, 0.6667, 1)
+
+[node name="Selection" type="Label" parent="."]
+offset_left = 291.0
+offset_top = 531.0
+offset_right = 823.0
+offset_bottom = 574.0
+text = "综合训练"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 29
+theme_override_colors/font_color = Color(0.9059, 0.9098, 0.9059, 1)
+
+[node name="Effect" type="Label" parent="."]
+offset_left = 293.0
+offset_top = 579.0
+offset_right = 829.0
+offset_bottom = 644.0
+text = "力量 +1，生存 +1。"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.8314, 0.8353, 0.8314, 1)
+autowrap_mode = 3
+vertical_alignment = 0
+
+[node name="Warning" type="Label" parent="."]
+offset_left = 293.0
+offset_top = 650.0
+offset_right = 977.0
+offset_bottom = 678.0
+text = "每次投入 1 个本角色天赋点，确认后不可撤回。"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.6824, 0.6902, 0.6941, 1)
+
+[node name="Commit" type="Button" parent="."]
+offset_left = 855.0
+offset_top = 546.0
+offset_right = 1076.0
+offset_bottom = 611.0
+text = "确认刻印 · 1 点   →"
+disabled = true
+theme_override_font_sizes/font_size = 20
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("empty")
+theme_override_styles/hover = SubResource("empty")
+theme_override_styles/pressed = SubResource("empty")
+theme_override_styles/hover_pressed = SubResource("empty")
+theme_override_styles/focus = SubResource("empty")
+theme_override_styles/disabled = SubResource("empty")
+
+[node name="CommitLine" type="Line2D" parent="."]
+points = PackedVector2Array(866, 611, 1067, 611)
+width = 1.0
+antialiased = true
+default_color = Color(0.86, 0.87, 0.87, 0.7)
+
+[editable path="Socket1"]
+[editable path="Socket2"]
+[editable path="Socket3"]
+[editable path="Socket4"]
+[editable path="Socket5"]
+[editable path="Socket6"]

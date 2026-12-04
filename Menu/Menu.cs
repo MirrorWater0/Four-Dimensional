@@ -334,6 +334,7 @@ public partial class Menu : Control
         var activeBattle = FindActiveBattle(tree?.Root);
 
         Close();
+        activeBattle?.FinishReplayRecording("abandoned");
         activeBattle?.AbortBattle(unlockMapNodes: false);
         GameInfo.RecordCurrentRunHistory(victory: false, includeCurrentNode: true);
         SaveSystem.SaveRunCheckpoint(background: false);

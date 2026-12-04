@@ -23,7 +23,7 @@ public partial class Battle {
         && GodotObject.IsInstanceValid(character) && IsCharacterAlive(character) && character.Life > 0;
     private Character[] TalentAllies() => GetTeamCharacters(true, includeSummons: true).Where(IsTalentCharacterAlive).ToArray();
     private async Task ApplyPlayerTalentsAtBattleStartAsync() {
-        if (_playerTalentsApplied || GameInfo.PlayerCharacters == null)
+        if (_playerTalentsApplied || RunPlayers == null)
             return;
         _playerTalentsApplied = true;
         _talentExhaustRemainders.Clear();
@@ -32,11 +32,11 @@ public partial class Battle {
         PlayerCharacter[] players = PlayersList.Where(player => player != null && GodotObject.IsInstanceValid(player)).ToArray();
         // Install every marker before one-shot effects, so opening heals include healing talents.
         foreach (PlayerCharacter player in players) {
-            if (!IsTalentCharacterAlive(player) || player.CharacterIndex < 0 || player.CharacterIndex >= GameInfo.PlayerCharacters.Length)
+            if (!IsTalentCharacterAlive(player) || player.CharacterIndex < 0 || player.CharacterIndex >= RunPlayers.Length)
                 continue;
-            var info = GameInfo.PlayerCharacters[player.CharacterIndex];
+            var info = RunPlayers[player.CharacterIndex];
             foreach (var talent in TalentTree.GetNodes(info).Where(node => TalentTree.HasUnlocked(info, node.Id)))
-                SpecialBuff.BuffAdd(talent.BuffName, player, 1, player);
+                if (talent.BuffName is { } buff) SpecialBuff.BuffAdd(buff, player, 1, player);
         }
         foreach (PlayerCharacter owner in players.Where(IsTalentCharacterAlive)) {
             foreach (var buff in owner.SpecialBuffs.Where(buff => TalentTree.IsTalentBuff(buff.ThisBuffName)).ToArray()) {

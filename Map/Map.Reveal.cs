@@ -87,7 +87,6 @@ public partial class Map {
         Reveal("PlayerResourceState/RelicDock", 0.18f, new Vector2(0f, -8f));
         Reveal("MapLabel/RoadProbabilityPanel", 0.20f, new Vector2(24f, 0f));
         Reveal("UI/RoadAdvanceButton", 0.25f, new Vector2(14f, 0f));
-        Reveal("UI/ReadyButton", 0.28f);
     }
 
     // Capture even controls that are still hidden by battle. Their visibility may be restored

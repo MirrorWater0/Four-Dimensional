@@ -98,6 +98,8 @@ public partial class Skill
         Property,
         Buff,
         Message,
+        InsertCards, // Ordered intention preview only (not a character buff).
+        Disrupt,
     }
 
     public readonly struct PreviewEffectEntry
@@ -192,12 +194,16 @@ public partial class Skill
         ) =>
             new(target, PreviewEffectKind.Buff, stacks, 1, 1, source, null, buffName, null, null);
 
+        internal static PreviewEffectEntry IntentMarker(PreviewEffectKind kind, Character target, Character source) =>
+            new(target, kind, 1, 1, 1, source, null, null, null, null);
+
         public static PreviewEffectEntry Message(Character target, string text, Character source) =>
             new(target, PreviewEffectKind.Message, 1, 1, 1, source, null, null, null, text);
     }
 
     protected sealed class PreviewDamageContext
     {
+        public bool ForIntention { get; init; }
         private readonly Character _attacker;
         private readonly bool _includeTargetVulnerable;
         private readonly AttackBuff.PreviewState _attackBuffState = new();
@@ -549,6 +555,13 @@ public partial class Skill
         return ReadPreview(() => plan?.GetPreviewEffectEntries(includeTargetVulnerable)
             ?? Array.Empty<PreviewEffectEntry>());
     }
+
+    // Unlike the per-target hover summary, the overhead queue must keep execution order.
+    private PreviewEffectEntry[] ReadIntentionEffects(PreviewDamageContext context) =>
+        ReadPreview(() => GetPlan()?.GetPreviewEffectEntries(intentionContext: context) ?? []);
+
+    public PreviewEffectEntry[] GetOrderedIntentionEffects() =>
+        ReadIntentionEffects(new PreviewDamageContext(OwnerCharater) { ForIntention = true });
 
     private T ReadPreview<T>(Func<T> query)
     {
@@ -1327,7 +1340,8 @@ public partial class Skill
         if (count <= 0)
             return Array.Empty<Character>();
 
-        random ??= new Random();
+        // No battle (e.g. a detached preview): do not invent a wall-clock RNG stream.
+        if (random == null) return candidates.Take(count).ToArray();
         for (int i = 0; i < count; i++)
         {
             int swapIndex = random.Next(i, candidates.Count);
@@ -1672,7 +1686,7 @@ public partial class Skill
             }
         }
 
-        public PreviewEffectEntry[] GetPreviewEffectEntries(bool includeTargetVulnerable = true)
+        public PreviewEffectEntry[] GetPreviewEffectEntries(bool includeTargetVulnerable = true, PreviewDamageContext intentionContext = null)
         {
             Dictionary<string, Character> storedTargetSnapshot = new(_skill._storedTargets);
             Dictionary<string, Character[]> storedTargetArraySnapshot = new(
@@ -1683,7 +1697,7 @@ public partial class Skill
                 ClearStoredTargets();
 
                 Character dummy = _skill.OwnerCharater?.BattleNode?.dummy;
-                var context = new PreviewDamageContext(
+                var context = intentionContext ?? new PreviewDamageContext(
                     _skill.OwnerCharater,
                     includeTargetVulnerable
                 );
@@ -1699,7 +1713,7 @@ public partial class Skill
                             entry.Target == null
                             || entry.Target == dummy
                             || entry.Target.State != Character.CharacterState.Normal
-                            || entry.Value == 0
+                            || (entry.Value == 0 && !(context.ForIntention && entry.Kind == PreviewEffectKind.Damage))
                         )
                         {
                             continue;
@@ -1712,7 +1726,7 @@ public partial class Skill
                     }
                 }
 
-                return AggregatePreviewEffectEntries(effects).ToArray();
+                return context.ForIntention ? effects.ToArray() : AggregatePreviewEffectEntries(effects).ToArray();
             }
             finally
             {
@@ -3016,8 +3030,9 @@ public partial class Skill
 
     protected SkillStep CustomStep(
         Func<Skill, Task> execute,
-        Func<Skill, IEnumerable<string>> describe
-    ) => new DelegateSkillStep(execute, describe);
+        Func<Skill, IEnumerable<string>> describe,
+        Func<Skill, IEnumerable<PreviewEffectEntry>> preview = null
+    ) => new DelegateSkillStep(execute, describe, preview);
 
     private sealed class HostileAttackSkillStep : SkillStep
     {
@@ -3201,7 +3216,7 @@ public partial class Skill
                     entry.HitCount,
                     entry.PowerMultiplier,
                     skill?.OwnerCharater,
-                    PreviewHostileTargetSummary(_target, PreviewTargets(skill).Count(target => target != null))
+                    PreviewHostileTargetSummary(_target, PreviewTargets(skill).Count(target => target != null), context.ForIntention)
                 )
             );
         }
@@ -3545,14 +3560,14 @@ public partial class Skill
         if (target is not PlayerCharacter player)
             return;
 
-        if (GameInfo.PlayerCharacters == null || GameInfo.PlayerCharacters.Length == 0)
+        if (player.PersistentRoster == null || player.PersistentRoster.Length == 0)
             return;
 
         int index = player.CharacterIndex;
-        if (index < 0 || index >= GameInfo.PlayerCharacters.Length)
+        if (index < 0 || index >= player.PersistentRoster.Length)
             return;
 
-        PlayerInfoStructure info = GameInfo.PlayerCharacters[index];
+        PlayerInfoStructure info = player.PersistentRoster[index];
         switch (type)
         {
             case PropertyType.Power:
@@ -3566,7 +3581,7 @@ public partial class Skill
             default:
                 return;
         }
-        GameInfo.PlayerCharacters[index] = info;
+        player.PersistentRoster[index] = info;
     }
 
     private static int GetPropertyValue(Character target, PropertyType type)
@@ -3966,10 +3981,18 @@ public partial class Skill
 
     private static string PreviewHostileTargetSummary(
         HostileTargetSelection target,
-        int resolvedTargetCount
+        int resolvedTargetCount,
+        bool forIntention = false
     )
     {
         int count = Math.Max(0, resolvedTargetCount);
+        if (forIntention && count > 0)
+        {
+            if (target.Kind is HostileTargetSelection._Kind.Random or HostileTargetSelection._Kind.PreviewableRandom)
+                return I18n.Tr("ui.intent.random_targets", "随机目标");
+            if (target.Kind == HostileTargetSelection._Kind.Ordered && count > 1)
+                return I18n.Tr("ui.intent.multiple_targets", "多个目标");
+        }
         return target.Kind switch
         {
             HostileTargetSelection._Kind.Ordered when count > 1 =>
@@ -6302,6 +6325,12 @@ public partial class Skill
             _random = random;
         }
 
+        public override IEnumerable<PreviewEffectEntry> PreviewEffects(Skill skill, PreviewDamageContext context)
+        {
+            if (context.ForIntention && skill.OwnerCharater is { IsPlayer: false } owner && ResolveCount(skill) > 0)
+                yield return PreviewEffectEntry.IntentMarker(PreviewEffectKind.InsertCards, owner, owner);
+        }
+
         public override async Task Execute(Skill skill)
         {
             await ExecuteBatch(skill, new[] { this });
@@ -7350,13 +7379,20 @@ public partial class Skill
         private readonly Func<Skill, Task> _execute;
         private readonly Func<Skill, IEnumerable<string>> _describe;
 
+        private readonly Func<Skill, IEnumerable<PreviewEffectEntry>> _preview;
+
+        public override IEnumerable<PreviewEffectEntry> PreviewEffects(Skill skill, PreviewDamageContext context) =>
+            _preview?.Invoke(skill) ?? [];
+
         public DelegateSkillStep(
             Func<Skill, Task> execute,
-            Func<Skill, IEnumerable<string>> describe
+            Func<Skill, IEnumerable<string>> describe,
+            Func<Skill, IEnumerable<PreviewEffectEntry>> preview
         )
         {
             _execute = execute;
             _describe = describe;
+            _preview = preview;
         }
 
         public override Task Execute(Skill skill)

@@ -24,7 +24,6 @@ public partial class RelicAssemblyBurst : MultiMeshInstance2D {
     private readonly TaskCompletionSource<bool> _completion = new();
     private Control _target;
     private TextureRect _art;
-    private ScrollContainer _scroll;
     private Color _restTint;
     private Vector2 _sourceInViewport;
     private ShaderMaterial _ink;
@@ -33,7 +32,6 @@ public partial class RelicAssemblyBurst : MultiMeshInstance2D {
     private ShaderMaterial _echoMaterial;
     private Action _release;
     private float _elapsed;
-    private bool _positioned;
     private bool _finished;
 
     private static MultiMesh GetTiles() {
@@ -58,10 +56,9 @@ public partial class RelicAssemblyBurst : MultiMeshInstance2D {
         return _tiles = mesh;
     }
 
-    public Task Start(Control target, TextureRect art, Vector2 source, ScrollContainer scroll, Action release) {
+    public Task Start(Control target, TextureRect art, Vector2 source, Action release) {
         _target = target;
         _art = art;
-        _scroll = scroll;
         _release = release;
         _sourceInViewport = source;
         _restTint = target.Modulate;
@@ -134,13 +131,7 @@ public partial class RelicAssemblyBurst : MultiMeshInstance2D {
             return;
         }
 
-        // Containers finish sorting newly granted icons after insertion. Track the live
-        // rect thereafter as the dock can also move when the reward screen closes.
-        if (!_positioned) {
-            if (GodotObject.IsInstanceValid(_scroll))
-                _scroll.EnsureControlVisible(_target);
-            _positioned = true;
-        }
+        // Track the live rect as the dock can move when the reward screen closes.
         Transform2D fromViewport = GetGlobalTransformWithCanvas().AffineInverse();
         Transform2D toFx = fromViewport * _art.GetGlobalTransformWithCanvas();
         Vector2 native = Texture.GetSize();

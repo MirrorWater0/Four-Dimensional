@@ -44,9 +44,6 @@ public partial class LevelNode : ColorRect
     // public ProgressBar ProgressBar => field ??= GetNode("ProgressBar") as ProgressBar;
     public ShaderMaterial mat;
     private ShaderMaterial _ghostMat;
-    private const float LockedTintStrength = 0.98f;
-    private const float LockedAmbient = 0.9f;
-    private const float LockedAlpha = 0.95f;
     public List<LevelNode> NextNodes = new List<LevelNode>();
     public List<LevelNode> ParentNodes = new List<LevelNode>();
     public static PackedScene BattleScene = GD.Load<PackedScene>("res://battle/Battle.tscn");
@@ -67,8 +64,12 @@ public partial class LevelNode : ColorRect
     private bool _isButtonHovered;
     private bool _isTypeLegendHighlighted;
     private string _lastHoverTipText;
-    private Tween _hoverScaleTween;
-    private Tween _mainVisualScaleTween;
+    private Tween _focusTween, _stateTween, _symbolTween;
+    private int _shownSymbol = -1;
+    private int _previousSymbol = UnknownSymbol;
+    private LevelState? _shownState;
+    private bool _focusTarget;
+    private const int UnknownSymbol = 7;
     public bool ConcealEncounterType { get; set; }
     public bool IsFixedEncounterType { get; set; }
     private bool IsEncounterConcealed => ConcealEncounterType && !IsFixedEncounterType
@@ -88,38 +89,16 @@ public partial class LevelNode : ColorRect
             Ghost.Material = _ghostMat;
         }
 
-        ApplyTypeVisualStyle();
-        if (State == LevelState.Locked)
-            ApplyLockedVisuals();
-        else if (State == LevelState.Unlocked)
-            Color = 2 * Colors.White;
-
-        Button.Disabled = true;
-        Button.Disabled = State == LevelState.Locked;
+        ApplyLoadedState();
         StartAnimation();
-        Button.MouseEntered += () =>
-        {
-            _isButtonHovered = true;
-            Ghost.Modulate = new Color(1, 1, 1, 0.76f);
-            Ghost.Scale = new Vector2(1f, 1f);
-            TweenHoverScale(new Vector2(1.2f, 1.2f), 0.2f);
-        };
-        Button.MouseExited += () =>
-        {
-            _isButtonHovered = false;
-            if (IsAnimate == true)
-                return;
-            if (_isTypeLegendHighlighted)
-                return;
-            Ghost.Modulate = new Color(1, 1, 1, 0);
-            TweenHoverScale(Vector2.One, 0.2f);
-        };
+        Button.MouseEntered += () => { _isButtonHovered = true; RefreshGlyphFocus(); };
+        Button.MouseExited += () => { _isButtonHovered = false; RefreshGlyphFocus(); };
         Button.Pressed += PressButton;
 
         MouseEntered += OnNodeMouseEntered;
         MouseExited += OnNodeMouseExited;
         VisibilityChanged += () => {
-            if (!IsVisibleInTree()) OnNodeMouseExited();
+            if (!IsVisibleInTree()) { _isButtonHovered = false; OnNodeMouseExited(); }
         };
     }
 
@@ -157,31 +136,16 @@ public partial class LevelNode : ColorRect
     public void SetTypeLegendHighlighted(bool highlighted)
     {
         _isTypeLegendHighlighted = highlighted;
+        RefreshGlyphFocus();
+    }
 
-        if (IsAnimate)
-            return;
-
-        if (highlighted)
-        {
-            Ghost.Modulate = new Color(1f, 1f, 1f, 0.78f);
-            Ghost.Scale = new Vector2(1.1f, 1.1f);
-            Modulate = new Color(1.28f, 1.28f, 1.28f, 1f);
-            TweenHoverScale(new Vector2(1.1f, 1.1f), 0.16f);
-            return;
-        }
-
-        Modulate = Colors.White;
-        if (_isButtonHovered)
-        {
-            Ghost.Modulate = new Color(1, 1, 1, 0.76f);
-            Ghost.Scale = Vector2.One;
-            TweenHoverScale(new Vector2(1.2f, 1.2f), 0.12f);
-            return;
-        }
-
-        Ghost.Modulate = new Color(1, 1, 1, 0);
-        Ghost.Scale = Vector2.One;
-        TweenHoverScale(Vector2.One, 0.16f);
+    private void RefreshGlyphFocus() {
+        bool focus = IsVisibleInTree() && (_isNodeHovered || _isButtonHovered || _isTypeLegendHighlighted);
+        if (mat == null || focus == _focusTarget) return;
+        _focusTarget = focus;
+        _focusTween?.Kill();
+        _focusTween = CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        _focusTween.TweenProperty(mat, "shader_parameter/hover", focus ? 1f : 0f, focus ? 0.15f : 0.12f);
     }
 
     public List<EnemyRegedit> ProduceEnemies(bool allocateVisitIndex = true)
@@ -201,9 +165,9 @@ public partial class LevelNode : ColorRect
     {
         if (State == LevelState.Completed)
             return;
-        Color = 2 * new Color(1, 1, 1, 1);
         GameInfo.FirstLevelState[SelfCoordinate] = LevelState.Unlocked;
         State = LevelState.Unlocked;
+        ApplyTypeVisualStyle();
         Button.Disabled = false;
     }
 
@@ -216,7 +180,6 @@ public partial class LevelNode : ColorRect
                 break;
 
             case LevelState.Unlocked:
-                Color = 2 * new Color(1, 1, 1, 1);
                 Button.Disabled = false;
                 ApplyTypeVisualStyle();
                 break;
@@ -231,24 +194,12 @@ public partial class LevelNode : ColorRect
     public void ApplyLockedVisuals()
     {
         ApplyTypeVisualStyle();
-        Color = BuildLockedModulate(GetTypeRingColor());
         Button.Disabled = true;
-    }
-
-    private static Color BuildLockedModulate(Color typeColor)
-    {
-        return new Color(
-            Mathf.Clamp(typeColor.R * LockedTintStrength + LockedAmbient, 0f, 1f),
-            Mathf.Clamp(typeColor.G * LockedTintStrength + LockedAmbient, 0f, 1f),
-            Mathf.Clamp(typeColor.B * LockedTintStrength + LockedAmbient, 0f, 1f),
-            LockedAlpha
-        );
     }
 
     public void ApplyCompletedVisuals()
     {
         // Only the visual effects, no state changes
-        Color = 2 * new Color(1, 1, 1, 1);
         ApplyTypeVisualStyle();
     }
 
@@ -300,12 +251,14 @@ public partial class LevelNode : ColorRect
     private void OnNodeMouseEntered()
     {
         _isNodeHovered = true;
+        RefreshGlyphFocus();
         TryShowHoverTip();
     }
 
     private void OnNodeMouseExited()
     {
         _isNodeHovered = false;
+        RefreshGlyphFocus();
         HideHoverTip();
     }
 
@@ -333,13 +286,48 @@ public partial class LevelNode : ColorRect
     public void ColorChose()
     {
         ApplyTypeVisualStyle();
-        if (State == LevelState.Locked)
-            Color = BuildLockedModulate(GetTypeRingColor());
     }
 
     private void ApplyTypeVisualStyle()
     {
-        SetNodeShaderColor(GetTypeRingColor());
+        if (mat == null) return;
+        int symbol = IsEncounterConcealed ? UnknownSymbol : (int)Type;
+        Color tint = GetTypeRingColor();
+        if (symbol != _shownSymbol) {
+            _symbolTween?.Kill();
+            // Unlock and world-line resolution can run in the same frame. Never flash the
+            // temporary Normal glyph, or show the old type when concealing an encounter.
+            int previous = _shownSymbol < 0 || IsEncounterConcealed ? symbol : _shownSymbol;
+            if (_shownSymbol >= 0 && !IsEncounterConcealed && mat.GetShaderParameter("change").AsSingle() < 0.5f)
+                previous = _previousSymbol;
+            _previousSymbol = previous;
+            bool wipe = previous != symbol && IsVisibleInTree();
+            mat.SetShaderParameter("previous_symbol", previous);
+            mat.SetShaderParameter("symbol", symbol);
+            mat.SetShaderParameter("change", wipe ? 0f : 1f);
+            _ghostMat?.SetShaderParameter("symbol", symbol);
+            if (wipe) {
+                _symbolTween = CreateTween().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+                _symbolTween.TweenProperty(mat, "shader_parameter/change", 1f, 0.22f);
+            }
+            _shownSymbol = symbol;
+        }
+        mat.SetShaderParameter("ring_color", tint);
+        _ghostMat?.SetShaderParameter("ring_color", tint);
+        if (_shownState != State) {
+            _stateTween?.Kill();
+            float available = State == LevelState.Unlocked ? 1f : 0f;
+            float done = State == LevelState.Completed ? 1f : 0f;
+            if (_shownState.HasValue && IsVisibleInTree()) {
+                _stateTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+                _stateTween.TweenProperty(mat, "shader_parameter/available", available, 0.18f);
+                _stateTween.TweenProperty(mat, "shader_parameter/completed", done, 0.27f);
+            } else {
+                mat.SetShaderParameter("available", available);
+                mat.SetShaderParameter("completed", done);
+            }
+            _shownState = State;
+        }
         if (EncounterTypeLabel != null)
         {
             EncounterTypeLabel.Visible = ConcealEncounterType && !IsEncounterConcealed
@@ -372,14 +360,6 @@ public partial class LevelNode : ColorRect
             _ => new Color("#FFFFFF"),
         };
     }
-
-    private void SetNodeShaderColor(Color ringColor)
-    {
-        mat?.SetShaderParameter("ring_color", ringColor);
-        _ghostMat?.SetShaderParameter("ring_color", ringColor);
-    }
-
-    private bool IsAnimate = false;
 
     public void PressButton()
     {
@@ -574,13 +554,10 @@ public partial class LevelNode : ColorRect
 
     public Tween ExplodeAnimation()
     {
-        IsAnimate = true;
-        _hoverScaleTween?.Kill();
-        Scale = Vector2.One;
         Ghost.Modulate = new Color(1, 1, 1, 1);
         Ghost.Scale = Vector2.One;
         Tween tween = CreateTween();
-        tween.TweenProperty(Ghost, "scale", new Vector2(2.2f, 2.2f), 0.3f);
+        tween.TweenProperty(Ghost, "scale", Vector2.One * 1.48f, 0.3f);
         tween
             .Parallel()
             .TweenProperty(Ghost, "modulate", new Color(1, 1, 1, 0f), 0.3f)
@@ -588,22 +565,11 @@ public partial class LevelNode : ColorRect
         tween.TweenCallback(
             Callable.From(() =>
             {
-                IsAnimate = false;
                 Ghost.Scale = Vector2.One;
                 Ghost.Modulate = new Color(1, 1, 1, 0);
             })
         );
         return tween;
-    }
-
-    private void TweenHoverScale(Vector2 targetScale, float duration)
-    {
-        _hoverScaleTween?.Kill();
-        _hoverScaleTween = CreateTween();
-        _hoverScaleTween
-            .TweenProperty(this, "scale", targetScale, duration)
-            .SetTrans(Tween.TransitionType.Quad)
-            .SetEase(Tween.EaseType.Out);
     }
 
     public static void RandomPosition<T>(List<T> list, int RandomNum)

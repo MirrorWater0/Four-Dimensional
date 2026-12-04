@@ -123,7 +123,7 @@ public partial class BattlePreviewTutorialOverlay : CanvasLayer
     {
         AddFormationFrame(_preview.PlayerFormation, true);
         AddFormationFrame(_preview.EnemyFormation, false);
-        AddReadyButtonHighlight();
+        AddPartyStatusHighlight();
         PositionMessageCard();
     }
 
@@ -287,13 +287,13 @@ public partial class BattlePreviewTutorialOverlay : CanvasLayer
         _decorations.Add(badgeRoot);
     }
 
-    private void AddReadyButtonHighlight()
+    private void AddPartyStatusHighlight()
     {
-        var readyButton = _preview.GetTree()?.Root.GetNodeOrNull<Control>("/root/Map/UI/ReadyButton");
-        if (readyButton == null || !GodotObject.IsInstanceValid(readyButton))
+        var status = _preview.GetTree()?.Root.GetNodeOrNull<Control>("/root/Map/PlayerResourceState/TransitionEnergyControl");
+        if (status == null || !status.IsVisibleInTree())
             return;
 
-        Rect2 rect = readyButton.GetGlobalRect().Grow(14f);
+        Rect2 rect = status.GetGlobalRect().Grow(14f);
         var frame = CreateOutlinePanel(rect, new Color(0.94f, 0.82f, 0.58f, 0.98f), 28, 3);
         _root.AddChild(frame);
         _decorations.Add(frame);

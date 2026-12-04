@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public readonly struct TalentNodeDefinition(string id, string name, string effect, Buff.BuffName buff) {
+public readonly struct TalentNodeDefinition(string id, string name, string effect, Buff.BuffName? buff = null, int maxRank = 1) {
     public string Id { get; } = id;
     public string DisplayName => I18n.Tr($"talent.{Id}.name", name);
     public string Description => EffectDescription;
     public string EffectDescription => I18n.Tr($"talent.{Id}.effect", effect);
-    public Buff.BuffName BuffName { get; } = buff;
+    public int MaxRank { get; } = maxRank;
+    public Buff.BuffName? BuffName { get; } = buff;
 }
 
 public static class TalentTree {
@@ -37,7 +38,15 @@ public static class TalentTree {
             new("Nightingale.TeamAfterimage", "夜幕残影", "战斗开始时，己方全阵获得1层残影。", Buff.BuffName.TalentTeamAfterimage),
         ],
     };
-    public static IReadOnlyList<TalentNodeDefinition> GetNodes(string name) => Pools.TryGetValue(ResolveCharacterKey(name), out var nodes) ? nodes : [];
+    private const string Training = "Attribute.Training";
+    private const string Vitality = "Attribute.Vitality";
+    private static readonly TalentNodeDefinition[] Attributes = [
+        new(Training, "综合训练", "力量 +1，生存 +1。"),
+        new(Vitality, "生命强化", "生命上限 +5，不恢复当前生命。", maxRank: 2),
+    ];
+    private static readonly Dictionary<string, TalentNodeDefinition[]> Loadouts = Pools.ToDictionary(
+        pair => pair.Key, pair => Attributes.Concat(pair.Value).ToArray(), StringComparer.OrdinalIgnoreCase);
+    public static IReadOnlyList<TalentNodeDefinition> GetNodes(string name) => Loadouts.TryGetValue(ResolveCharacterKey(name), out var nodes) ? nodes : [];
     public static IReadOnlyList<TalentNodeDefinition> GetNodes(PlayerInfoStructure info) => GetNodes(ResolveCharacterKey(info));
     public static IEnumerable<TalentNodeDefinition> AllTalents => Pools.Values.SelectMany(nodes => nodes);
     public static bool IsTalentBuff(Buff.BuffName name) => AllTalents.Any(node => node.BuffName == name);
@@ -48,24 +57,21 @@ public static class TalentTree {
     }
     private static string ResolveCharacterKey(string name) => Pools.Keys.FirstOrDefault(key => string.Equals(key, name?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? name?.Trim() ?? "";
     public static bool HasUnlocked(PlayerInfoStructure info, string id) => info.UnlockedTalents?.Contains(id) == true;
-    public static bool CanGainChoice(PlayerInfoStructure info) => GetNodes(info).Count >
-        GetNodes(info).Count(node => HasUnlocked(info, node.Id)) + Math.Max(0, info.TalentPoints);
+    public static int Rank(PlayerInfoStructure info, string id) => info.UnlockedTalents?.Count(value => value == id) ?? 0;
+    public static int Capacity(PlayerInfoStructure info) => GetNodes(info).Sum(node => node.MaxRank);
+    public static bool CanGainTalentPoint(PlayerInfoStructure info) => Capacity(info) > (info.UnlockedTalents?.Count ?? 0) + info.TalentPoints;
     public static void Normalize(ref PlayerInfoStructure info) {
         if (ResolveCharacterKey(info) == "Nightingale") {
             info.UnlockedTalents = info.UnlockedTalents?.Select(MigrateNightingaleTalentId).ToList();
-            info.TalentOffer = info.TalentOffer?.Select(MigrateNightingaleTalentId).ToList();
         }
-        var valid = GetNodes(info).Select(node => node.Id).ToHashSet();
-        int legacyCount = info.UnlockedTalents?.Count(id => !valid.Contains(id)) ?? 0;
+        var valid = GetNodes(info).ToDictionary(node => node.Id, node => node.MaxRank);
+        int legacyCount = info.UnlockedTalents?.Count(id => !valid.ContainsKey(id)) ?? 0;
         info.LifeMax = Math.Max(1, info.LifeMax - Math.Max(0, info.AppliedTalentMaxLifeBonus));
         info.Life = Math.Min(info.Life, info.LifeMax);
         info.AppliedTalentMaxLifeBonus = 0;
-        info.UnlockedTalents = (info.UnlockedTalents ?? []).Where(valid.Contains).Distinct().ToList();
+        info.UnlockedTalents = (info.UnlockedTalents ?? []).Where(valid.ContainsKey).GroupBy(id => id).SelectMany(group => group.Take(valid[group.Key])).ToList();
         info.TalentPoints += legacyCount;
-        info.TalentPoints = Math.Clamp(info.TalentPoints, 0, valid.Count - info.UnlockedTalents.Count);
-        var unlocked = info.UnlockedTalents;
-        info.TalentOffer = (info.TalentOffer ?? []).Where(id => valid.Contains(id) && !unlocked.Contains(id)).Distinct().Take(2).ToList();
-        if (info.TalentPoints == 0) info.TalentOffer.Clear();
+        info.TalentPoints = Math.Clamp(info.TalentPoints, 0, valid.Values.Sum() - info.UnlockedTalents.Count);
     }
     private static string MigrateNightingaleTalentId(string id) => id switch {
         "Nightingale.OpeningStealth" => "Nightingale.StealthPower",
@@ -74,43 +80,22 @@ public static class TalentTree {
         "Nightingale.FirstDraw" => "Nightingale.TeamAfterimage",
         _ => id,
     };
-    public static IReadOnlyList<TalentNodeDefinition> GetChoices(ref PlayerInfoStructure info) {
+    public static bool TryPurchase(ref PlayerInfoStructure info, string id, out string message) {
         Normalize(ref info);
-        if (info.TalentPoints <= 0) return [];
-        var unlocked = info.UnlockedTalents;
-        var available = GetNodes(info).Where(node => !unlocked.Contains(node.Id)).ToList();
-        if (info.TalentOffer.Count == 0) {
-            int salt = ResolveCharacterKey(info).Aggregate(7919, (hash, c) => unchecked(hash * 31 + c));
-            var rng = GameInfo.CreateRunRng(null, unchecked(salt + unlocked.Count * 104729));
-            while (info.TalentOffer.Count < 2 && available.Count > 0) {
-                int index = rng.Next(available.Count);
-                info.TalentOffer.Add(available[index].Id);
-                available.RemoveAt(index);
-            }
-        }
-        var pool = GetNodes(info);
-        return info.TalentOffer.Select(id => pool.First(node => node.Id == id)).ToArray();
-    }
-    public static bool CanUnlock(PlayerInfoStructure info, TalentNodeDefinition node, out string reason) {
-        bool allowed = info.TalentPoints > 0 && info.TalentOffer?.Contains(node.Id) == true && !HasUnlocked(info, node.Id);
-        reason = allowed ? "选择此天赋" : HasUnlocked(info, node.Id) ? "已获得" : "不在本次候选中";
-        return allowed;
-    }
-    public static bool TryUnlock(ref PlayerInfoStructure info, string id, out string message) {
-        GetChoices(ref info);
         var node = GetNodes(info).FirstOrDefault(node => node.Id == id);
-        if (string.IsNullOrEmpty(node.Id) || !CanUnlock(info, node, out message)) { message = "无法选择此天赋"; return false; }
+        if (string.IsNullOrEmpty(node.Id)) { message = "该角色没有此天赋"; return false; }
+        if (Rank(info, id) >= node.MaxRank) { message = "天赋已满级"; return false; }
+        if (info.TalentPoints <= 0) { message = "没有可分配的天赋点"; return false; }
+        if (id == Training) { info.Power++; info.Survivability++; }
+        if (id == Vitality) info.LifeMax += 5;
         info.UnlockedTalents.Add(id);
         info.TalentPoints--;
-        info.TalentOffer.Clear();
-        message = $"获得天赋：{node.DisplayName}";
+        message = $"启用天赋：{node.DisplayName}";
         return true;
     }
-    // TalentPoints now stores pending selections, preserving save/reward serialization.
     public static void AddTalentPoints(ref PlayerInfoStructure info, int amount) {
         Normalize(ref info);
-        info.TalentPoints = Math.Clamp(info.TalentPoints + amount, 0, GetNodes(info).Count - info.UnlockedTalents.Count);
-        GetChoices(ref info);
+        info.TalentPoints = Math.Clamp(info.TalentPoints + amount, 0, Capacity(info) - info.UnlockedTalents.Count);
     }
     public static void ApplyMaxLifeBonus(ref PlayerInfoStructure info) => Normalize(ref info);
     public static int GetEffectivePower(PlayerInfoStructure info) => info.Power;

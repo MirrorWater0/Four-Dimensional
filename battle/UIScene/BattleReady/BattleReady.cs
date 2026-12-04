@@ -189,7 +189,7 @@ public partial class BattleReady : Control
         }
     }
 
-    private SkillCard CreateSkillCard(
+    private static SkillCard CreateSkillCard(
         SkillDisplayEntry entry,
         PlayerInfoStructure character,
         int characterIndex
@@ -230,11 +230,11 @@ public partial class BattleReady : Control
         if (players == null || characterIndex < 0 || characterIndex >= players.Length)
             return;
         var info = players[characterIndex];
-        var choices = TalentTree.GetChoices(ref info);
+        TalentTree.Normalize(ref info);
         players[characterIndex] = info;
         if (TalentPointLabel != null)
-            TalentPointLabel.Text = I18n.Format("ui.common.remaining_talent_points", "待选天赋 {value}", ("value", info.TalentPoints));
-        TalentChoiceView.Populate(TalentTreeRoot, info, choices, id => OnTalentNodePressed(characterIndex, id));
+            TalentPointLabel.Text = I18n.Format("ui.common.remaining_talent_points", "可用点数 {value}", ("value", info.TalentPoints));
+        TalentChoiceView.Populate(TalentTreeRoot, info, id => OnTalentNodePressed(characterIndex, id));
     }
 
     private async Task RefreshTalentTreeAnimatedAsync(int characterIndex)
@@ -304,7 +304,7 @@ public partial class BattleReady : Control
         if (players == null || characterIndex < 0 || characterIndex >= players.Length)
             return;
         var info = players[characterIndex];
-        if (TalentTree.TryUnlock(ref info, talentId, out string message)) {
+        if (TalentTree.TryPurchase(ref info, talentId, out string message)) {
             players[characterIndex] = info;
             _skillPreviewCharacterIndex = -1;
             RefreshChrome();

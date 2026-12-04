@@ -152,7 +152,9 @@ public partial class HollowBulwarkSpecial : Skill
 
                     return Task.CompletedTask;
                 },
-                _ => ["格挡翻倍."]
+                _ => ["格挡翻倍."],
+                s => s.OwnerCharater is { Block: > 0 } owner
+                    ? [PreviewEffectEntry.Block(owner, owner.Block, owner)] : []
             )
         );
     }
