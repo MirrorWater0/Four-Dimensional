@@ -4,7 +4,6 @@
 [ext_resource type="Script" uid="uid://dqjsxaywlhdj6" path="res://character/PlayerCharacter/Mariya/Mariya.cs" id="2_8xg4l"]
 [ext_resource type="Shader" uid="uid://g6impjte5rnh" path="res://shader/Charater.gdshader" id="3_cu3r1"]
 [ext_resource type="Shader" uid="uid://bmp8mhtmpwx70" path="res://shader/Icon/TerminateSkill.gdshader" id="4_2j4gl"]
-[ext_resource type="Texture2D" uid="uid://buwln2vgwau50" path="res://asset/PlayerCharater/Mariya/MariyaPortrait.png" id="5_6t4k0"]
 [ext_resource type="Texture2D" uid="uid://ctlktihn2db3v" path="res://asset/PlayerCharater/Mariya/Mariya.png" id="5_11557"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_11557"]
@@ -33,7 +32,7 @@ shader_parameter/tip_softness = 1.5
 
 [node name="Mariya" unique_id=1123852148 instance=ExtResource("1_0n3xk")]
 script = ExtResource("2_8xg4l")
-Portrait = ExtResource("5_6t4k0")
+Portrait = ExtResource("5_11557")
 
 [node name="Sprite" parent="." index="6" unique_id=968479023]
 material = SubResource("ShaderMaterial_11557")

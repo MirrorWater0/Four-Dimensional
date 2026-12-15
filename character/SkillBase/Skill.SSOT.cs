@@ -35,7 +35,7 @@ using Godot;
 // - TransformCardsStep: 从指定牌区手选或随机选牌，变化为同角色随机牌或 replacementSkillId 指定牌。
 // - AddCardsStep: 向指定牌区加入卡牌（SkillID.None/random 生成随机所属角色卡牌；cardOwner 指定归属）。
 // - AddCardsToHandStep: AddCardsStep 的手牌快捷版本。
-// - PlayDrawPileCardStep: 从共享抽牌堆免费打出一张指定类型卡牌。
+// - PlayDrawPileCardStep: 从共享抽牌堆依次免费打出 count 张指定类型卡牌（默认 1 张）。
 // - TriggerInstalledCardsStep: 从右到左额外触发目标的安装牌，可在触发后卸下、回手或消耗。
 // - SwapPositionFriendlyStep: 交换两个相对位友方角色的位置，并同步出手顺序。
 // - WhileStep: 循环执行 loopSteps；传 times/setTimes 时按外部次数状态循环，否则按本技能已支付能量循环。
@@ -114,10 +114,12 @@ public partial class Skill
             PropertyType? propertyType,
             Buff.BuffName? buffName,
             string targetSummary,
-            string text
+            string text,
+            bool isDirectDamage = false
         )
         {
             Target = target;
+            IsDirectDamage = isDirectDamage;
             Kind = kind;
             Value = value;
             HitCount = Math.Max(1, hitCount);
@@ -139,6 +141,7 @@ public partial class Skill
         public Buff.BuffName? BuffName { get; }
         public string TargetSummary { get; }
         public string Text { get; }
+        public bool IsDirectDamage { get; }
 
         public static PreviewEffectEntry Damage(
             Character target,
@@ -146,7 +149,8 @@ public partial class Skill
             int hitCount,
             int powerMultiplier,
             Character source,
-            string targetSummary = null
+            string targetSummary = null,
+            bool isDirectDamage = false
         ) =>
             new(
                 target,
@@ -158,7 +162,8 @@ public partial class Skill
                 null,
                 null,
                 targetSummary,
-                null
+                null,
+                isDirectDamage
             );
 
         public static PreviewEffectEntry Block(Character target, int block, Character source) =>
@@ -238,15 +243,10 @@ public partial class Skill
 
             if (_includeTargetVulnerable && target != null)
             {
-                bool hasVulnerable =
-                    target
-                        .HurtBuffs?.Any(x =>
-                            x != null
-                            && x.ThisBuffName == Buff.BuffName.Vulnerable
-                            && x.Stack > 0
-                        ) == true;
-                if (hasVulnerable)
-                    damage = Math.Max((int)MathF.Floor(damage * (target.BattleNode?.GetTalentVulnerableMultiplier(target) ?? 1.5f)), 0);
+                int stacks = target.HurtBuffs?.FirstOrDefault(buff =>
+                    buff != null && buff.ThisBuffName == Buff.BuffName.Vulnerable && buff.Stack > 0
+                )?.Stack ?? 0;
+                damage = Math.Max((int)Buff.ApplyVulnerableDamage(damage, target, _attacker, stacks), 0);
             }
 
             return damage;
@@ -1762,7 +1762,8 @@ public partial class Skill
                         current.HitCount + entry.HitCount,
                         Math.Max(current.PowerMultiplier, entry.PowerMultiplier),
                         entry.Source ?? current.Source,
-                        MergePreviewTargetSummary(current.TargetSummary, entry.TargetSummary)
+                        MergePreviewTargetSummary(current.TargetSummary, entry.TargetSummary),
+                        isDirectDamage: entry.IsDirectDamage
                     ),
                     PreviewEffectKind.Block => PreviewEffectEntry.Block(
                         entry.Target,
@@ -1838,6 +1839,7 @@ public partial class Skill
 
                 int detail = entry.Kind switch
                 {
+                    PreviewEffectKind.Damage when entry.IsDirectDamage => 1,
                     PreviewEffectKind.Property when entry.PropertyType.HasValue =>
                         (int)entry.PropertyType.Value,
                     PreviewEffectKind.Buff when entry.BuffName.HasValue =>
@@ -2617,6 +2619,12 @@ public partial class Skill
             TuningProviderFromExpression(damageExpression)
         );
 
+    protected SkillStep HurtHostilesWithBuffStep(
+        Buff.BuffName buff,
+        int damage,
+        [CallerArgumentExpression(nameof(damage))] string damageExpression = null
+    ) => new HurtHostilesWithBuffSkillStep(buff, TuningProviderFromExpression(damageExpression) ?? (_ => damage));
+
     protected SkillStep EnergyStep(
         int delta,
         [CallerArgumentExpression(nameof(delta))] string deltaExpression = null
@@ -2899,7 +2907,8 @@ public partial class Skill
         bool describe,
         string descriptionPrefix,
         bool includeSummonsWhenAll,
-        Func<Skill, int> baseBlockProvider
+        Func<Skill, int> baseBlockProvider,
+        bool onlyTargetedAllies = false
     ) =>
         new BlockFriendlySkillStep(
             target,
@@ -2909,8 +2918,31 @@ public partial class Skill
             describe,
             descriptionPrefix,
             includeSummonsWhenAll,
-            baseBlockProvider
+            baseBlockProvider,
+            onlyTargetedAllies
         );
+
+    protected SkillStep BlockTargetedAlliesStep(
+        int baseBlock,
+        [CallerArgumentExpression(nameof(baseBlock))] string baseBlockExpression = null
+    ) => BlockStepCore(
+        TargetValue(TargetReference.All),
+        baseBlock,
+        multiplier: 1,
+        clampMax: 999,
+        describe: true,
+        descriptionPrefix: null,
+        includeSummonsWhenAll: true,
+        baseBlockProvider: TuningProviderFromExpression(baseBlockExpression),
+        onlyTargetedAllies: true
+    );
+
+    protected SkillStep ShareAllBlockWhileInvisibleStep(
+        int priorBlockGain,
+        [CallerArgumentExpression(nameof(priorBlockGain))] string priorBlockGainExpression = null
+    ) => new ShareAllBlockWhileInvisibleSkillStep(
+        TuningProviderFromExpression(priorBlockGainExpression) ?? (_ => priorBlockGain)
+    );
 
     private SkillStep TriggerInstalledCardsStep(
         TargetSelection target,
@@ -2948,6 +2980,19 @@ public partial class Skill
         Action<int> setTimes = null,
         params SkillStep[] loopSteps
     ) => new EnergyTimesWhileSkillStep(times, setTimes, loopSteps);
+
+    protected SkillStep RepeatPerStep(
+        string repeatCondition,
+        Func<int> times,
+        params SkillStep[] loopSteps
+    ) => RepeatPerStep(repeatCondition, times, 0, loopSteps);
+
+    protected SkillStep RepeatPerStep(
+        string repeatCondition,
+        Func<int> times,
+        int baseTimes,
+        params SkillStep[] loopSteps
+    ) => new EnergyTimesWhileSkillStep(times, null, loopSteps, repeatCondition, baseTimes);
 
     private (Func<int> GetTimes, Action<int> SetTimes) ResolveEnergyTimesMember(
         string memberExpression
@@ -3658,6 +3703,7 @@ public partial class Skill
             case Buff.BuffName.EnergyStorage:
             case Buff.BuffName.Beacon:
             case Buff.BuffName.WeakeningField:
+            case Buff.BuffName.VulnerabilityMastery:
             case Buff.BuffName.ExhaustShield:
             case Buff.BuffName.Foresight:
             case Buff.BuffName.Recycling:
@@ -4590,6 +4636,61 @@ public partial class Skill
         }
     }
 
+    private sealed class HurtHostilesWithBuffSkillStep(Buff.BuffName buff, Func<Skill, int> damage) : SkillStep
+    {
+        public override async Task Execute(Skill skill)
+        {
+            int amount = damage(skill);
+            if (amount <= 0)
+                return;
+
+            foreach (Character target in PreviewTargets(skill).ToArray())
+            {
+                if (ShouldAbortStepExecution(skill))
+                    break;
+                if (GodotObject.IsInstanceValid(target) && target.State != Character.CharacterState.Dying)
+                    await target.GetHurt(amount, skill.OwnerCharater, Character.DamageKind.Other);
+            }
+        }
+
+        public override IEnumerable<string> Describe(Skill skill)
+        {
+            yield return I18n.Format(
+                "skill.step.hurt.enemies_with_buff",
+                "所有拥有{buff}的敌人受到{damage}点伤害。",
+                ("buff", Buff.GetBuffDisplayName(buff)),
+                ("damage", damage(skill))
+            );
+        }
+
+        public override IEnumerable<Character> PreviewTargets(Skill skill)
+        {
+            Character owner = skill?.OwnerCharater;
+            if (owner?.BattleNode is not Battle battle)
+                return Array.Empty<Character>();
+
+            if (skill._actionPreview is ActionPreviewContext simulation)
+                return simulation.HostileTargets(owner, behind: false, taunt: false, invisible: false)
+                    .Where(target => simulation.HasHurtBuff(target, buff));
+
+            return battle.GetTeamCharacters(!owner.IsPlayer, includeSummons: true)
+                .Where(target => target != null && GodotObject.IsInstanceValid(target) && target != battle.dummy
+                    && target.State != Character.CharacterState.Dying && target.Life > 0
+                    && target.HurtBuffs?.Any(active => active != null && active.ThisBuffName == buff
+                        && active.Stack > 0) == true)
+                .OrderBy(target => target.PositionIndex);
+        }
+
+        public override IEnumerable<PreviewDamageEntry> PreviewDamage(Skill skill, PreviewDamageContext context) =>
+            PreviewTargets(skill).Select(target => new PreviewDamageEntry(target, damage(skill), 1, 0));
+
+        public override IEnumerable<PreviewEffectEntry> PreviewEffects(Skill skill, PreviewDamageContext context) =>
+            PreviewDamage(skill, context).Select(entry => PreviewEffectEntry.Damage(
+                entry.Target, entry.Damage, entry.HitCount, entry.PowerMultiplier, skill.OwnerCharater,
+                isDirectDamage: true
+            ));
+    }
+
     private sealed class HurtFriendlySkillStep : SkillStep
     {
         private readonly int _damage;
@@ -5260,6 +5361,73 @@ public partial class Skill
         }
     }
 
+    // Action simulation has already applied the preceding block step; standalone previews have not.
+    protected int PreviewBlockAfterGain(int baseBlock, int multiplier = 1) =>
+        _actionPreview?.CurrentBlock(OwnerCharater)
+        ?? Math.Clamp(OwnerCharater.Block + OwnerCharater.PreviewBlockGain(BlockFromSurvivability(baseBlock, multiplier)), 0, 999);
+
+    private sealed class ShareAllBlockWhileInvisibleSkillStep(Func<Skill, int> priorBlockGain) : SkillStep
+    {
+        public override async Task Execute(Skill skill)
+        {
+            Character owner = skill?.OwnerCharater;
+            if (owner?.BattleNode == null || !owner.HasActiveStartActionBuff(Buff.BuffName.Invisible))
+                return;
+
+            int amount = owner.Block;
+            if (amount <= 0)
+                return;
+
+            owner.UpdataBlock(-amount, source: owner);
+            foreach (Character ally in ResolveOtherAllies(skill))
+            {
+                await ExecuteTargetEffectAsync(skill, ally, () =>
+                {
+                    ally.UpdataBlock(amount, source: owner);
+                    return Task.CompletedTask;
+                });
+            }
+        }
+
+        public override IEnumerable<string> Describe(Skill skill)
+        {
+            yield return I18n.Format(
+                "skill.step.block.share_all_while_invisible",
+                "若自身拥有{buff}，移除自身全部格挡，其他己方角色各获得等量格挡。",
+                ("buff", Buff.GetBuffDisplayName(Buff.BuffName.Invisible))
+            );
+        }
+
+        public override IEnumerable<Character> PreviewTargets(Skill skill) =>
+            skill?.OwnerCharater?.HasActiveStartActionBuff(Buff.BuffName.Invisible) == true
+                ? ResolveOtherAllies(skill)
+                : Array.Empty<Character>();
+
+        public override IEnumerable<PreviewEffectEntry> PreviewEffects(Skill skill, PreviewDamageContext context)
+        {
+            Character owner = skill?.OwnerCharater;
+            if (owner?.BattleNode == null)
+                yield break;
+
+            ActionPreviewContext simulation = skill._actionPreview;
+            if (!(simulation?.IsInvisible(owner) ?? owner.HasActiveStartActionBuff(Buff.BuffName.Invisible)))
+                yield break;
+
+            // The action preview has already applied the preceding BlockStep.
+            int amount = skill.PreviewBlockAfterGain(priorBlockGain(skill));
+            if (amount <= 0)
+                yield break;
+
+            yield return PreviewEffectEntry.Block(owner, -amount, owner);
+            foreach (Character ally in ResolveOtherAllies(skill))
+                yield return PreviewEffectEntry.Block(ally, amount, owner);
+        }
+
+        private static Character[] ResolveOtherAllies(Skill skill) =>
+            skill.ResolveFriendlyTargets(TargetValue(TargetReference.Others), dyingFilter: true,
+                includeSummonsWhenAll: true);
+    }
+
     private sealed class BlockFriendlySkillStep : SkillStep
     {
         private readonly int _relativeIndex;
@@ -5271,6 +5439,7 @@ public partial class Skill
         private readonly bool _describe;
         private readonly string _descriptionPrefix;
         private readonly bool _includeSummonsWhenAll;
+        private readonly bool _onlyTargetedAllies;
 
         public BlockFriendlySkillStep(
             TargetSelection target,
@@ -5280,9 +5449,11 @@ public partial class Skill
             bool describe,
             string descriptionPrefix,
             bool includeSummonsWhenAll,
-            Func<Skill, int> baseBlockProvider
+            Func<Skill, int> baseBlockProvider,
+            bool onlyTargetedAllies
         )
         {
+            _onlyTargetedAllies = onlyTargetedAllies;
             _relativeIndex = target.RelativeIndex;
             _target = target;
             _baseBlock = baseBlock;
@@ -5306,11 +5477,7 @@ public partial class Skill
                 _clampMax
             );
 
-            Character[] targets = skill.ResolveFriendlyTargets(
-                _target,
-                dyingFilter: true,
-                includeSummonsWhenAll: _includeSummonsWhenAll
-            );
+            Character[] targets = ResolveTargets(skill);
             for (int i = 0; i < targets.Length; i++)
             {
                 Character target = targets[i];
@@ -5333,6 +5500,16 @@ public partial class Skill
                 _survivabilityMultiplier,
                 _clampMax
             );
+
+            if (_onlyTargetedAllies)
+            {
+                yield return I18n.Format(
+                    "skill.step.block.enemy_attack_targets",
+                    "所有被敌人攻击锁定的角色各获得{block}点格挡。",
+                    ("block", blockText)
+                );
+                yield break;
+            }
 
             if (!string.IsNullOrWhiteSpace(_descriptionPrefix))
             {
@@ -5379,13 +5556,23 @@ public partial class Skill
                 );
         }
 
-        public override IEnumerable<Character> PreviewTargets(Skill skill)
+        public override IEnumerable<Character> PreviewTargets(Skill skill) => ResolveTargets(skill);
+
+        private Character[] ResolveTargets(Skill skill)
         {
-            return skill.ResolveFriendlyTargets(
+            Character[] targets = skill.ResolveFriendlyTargets(
                 _target,
                 dyingFilter: true,
                 includeSummonsWhenAll: _includeSummonsWhenAll
             );
+
+            if (!_onlyTargetedAllies)
+                return targets;
+
+            ActionPreviewContext simulation = skill._actionPreview;
+            return targets.Where(target => target != null && GodotObject.IsInstanceValid(target)
+                && (simulation?.IsAlive(target) ?? target.Life > 0)
+                && skill.OwnerCharater?.BattleNode?.IsEnemyAttackTarget(target) == true).ToArray();
         }
 
         public override IEnumerable<PreviewEffectEntry> PreviewEffects(
@@ -6822,16 +7009,22 @@ public partial class Skill
         private readonly Func<int> _times;
         private readonly Action<int> _setTimes;
         private readonly SkillStep[] _loopSteps;
+        private readonly string _repeatCondition;
+        private readonly int _baseTimes;
 
         public EnergyTimesWhileSkillStep(
             Func<int> times,
             Action<int> setTimes,
-            SkillStep[] loopSteps
+            SkillStep[] loopSteps,
+            string repeatCondition = null,
+            int baseTimes = 0
         )
         {
-            _times = times;
+            _times = baseTimes > 0 ? () => baseTimes + Math.Max(0, times()) : times;
             _setTimes = setTimes;
             _loopSteps = loopSteps ?? Array.Empty<SkillStep>();
+            _repeatCondition = repeatCondition;
+            _baseTimes = baseTimes;
         }
 
         public override async Task Execute(Skill skill)
@@ -6914,6 +7107,22 @@ public partial class Skill
 
             if (loopLines.Count == 0)
                 yield break;
+
+            if (!string.IsNullOrWhiteSpace(_repeatCondition))
+            {
+                yield return I18n.Format(
+                    _baseTimes > 0 ? "skill.step.loop.repeat_per_with_base" : "skill.step.loop.repeat_per",
+                    _baseTimes > 0
+                        ? "先释放{base}次，{condition}额外释放一次（共{count}次）："
+                        : "{condition}，释放一次({count})：",
+                    ("condition", _repeatCondition),
+                    ("base", _baseTimes),
+                    ("count", loopCount)
+                );
+                foreach (string line in loopLines)
+                    yield return line;
+                yield break;
+            }
 
             yield return I18n.Format(
                 "skill.step.loop.times_prefix",
@@ -7094,6 +7303,7 @@ public partial class Skill
             }
             else
             {
+                Skill.PlayAttackSound(skill.OwnerCharater);
                 skill.SpawnAttackHitEffect(target, slashSequence, i);
             }
 

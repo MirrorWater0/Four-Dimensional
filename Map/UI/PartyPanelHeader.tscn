@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Map/UI/PartyPanelHeader.cs" id="script"]
+[ext_resource type="Font" path="res://battle/UIScene/BattleUiFont.tres" id="font"]
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[sub_resource type="StyleBoxFlat" id="hot"]
+bg_color = Color(0.61, 0.81, 0.88, 0.09)
+
+[sub_resource type="Theme" id="type"]
+default_font = ExtResource("font")
+
+[node name="Header" type="Control"]
+offset_right = 1400.0
+offset_bottom = 76.0
+theme = SubResource("type")
+mouse_filter = 2
+script = ExtResource("script")
+
+[node name="Row" type="HBoxContainer" parent="."]
+offset_left = 18.0
+offset_right = 566.0
+offset_bottom = 68.0
+theme_override_constants/separation = 26
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Row"]
+theme_override_font_sizes/font_size = 38
+theme_override_colors/font_color = Color(0.94, 0.96, 0.97, 1)
+text = "牌堆"
+
+[node name="Owner" type="Label" parent="Row"]
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.65, 0.84, 0.87, 1)
+text = "回声"
+
+[node name="Summary" type="Label" parent="Row"]
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.68, 0.73, 0.76, 1)
+
+[node name="Close" type="Button" parent="."]
+offset_left = 1334.0
+offset_top = 8.0
+offset_right = 1386.0
+offset_bottom = 60.0
+text = "×"
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 34
+theme_override_colors/font_color = Color(0.74, 0.81, 0.85, 1)
+theme_override_styles/normal = SubResource("empty")
+theme_override_styles/hover = SubResource("hot")
+theme_override_styles/pressed = SubResource("hot")
+
+[node name="Rule" type="ColorRect" parent="."]
+offset_left = 18.0
+offset_top = 74.0
+offset_right = 1382.0
+offset_bottom = 75.0
+color = Color(0.75, 0.87, 0.95, 0.22)
+mouse_filter = 2
+
+[node name="Accent" type="ColorRect" parent="Rule"]
+offset_top = -1.0
+offset_right = 56.0
+offset_bottom = 1.0
+color = Color(0.63, 0.86, 0.89, 1)
+mouse_filter = 2

@@ -3,6 +3,11 @@
 [ext_resource type="Shader" path="res://shader/UI/PartyActionGlyph.gdshader" id="ink"]
 [ext_resource type="Script" path="res://Map/UI/PartyActionButton.cs" id="motion"]
 
+[ext_resource type="Theme" path="res://battle/UIScene/LabelTheme1.tres" id="stats"]
+[ext_resource type="PackedScene" path="res://battle/UIScene/EffectPreviewPowerIcon.tscn" id="Power"]
+[ext_resource type="PackedScene" path="res://battle/UIScene/EffectPreviewSurvivabilityIcon.tscn" id="Survival"]
+[ext_resource type="Texture2D" path="res://asset/svg/BuffIcon/ActionCardSlots.svg" id="Slots"]
+
 [sub_resource type="ShaderMaterial" id="deck_ink"]
 resource_local_to_scene = true
 shader = ExtResource("ink")
@@ -15,15 +20,77 @@ shader_parameter/is_core = true
 [sub_resource type="StyleBoxEmpty" id="clear"]
 
 [node name="Actions" type="HBoxContainer"]
-offset_left = 270.0
-offset_top = 11.0
-offset_right = 360.0
-offset_bottom = 49.0
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 3
+
+[node name="PowerIcon" parent="." instance=ExtResource("Power")]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 1
+
+[node name="Power" type="Label" parent="."]
+custom_minimum_size = Vector2(19, 0)
+layout_mode = 2
+mouse_filter = 2
+theme = ExtResource("stats")
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.9, 0.96, 0.97, 1)
+text = "0"
+vertical_alignment = 1
+
+[node name="SurvivalDivider" type="VSeparator" parent="."]
+custom_minimum_size = Vector2(4, 12)
+size_flags_vertical = 4
+mouse_filter = 2
+modulate = Color(0.72, 0.86, 0.92, 0.4)
+
+[node name="SurvivalIcon" parent="." instance=ExtResource("Survival")]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 1
+
+[node name="Survival" type="Label" parent="."]
+custom_minimum_size = Vector2(19, 0)
+layout_mode = 2
+mouse_filter = 2
+theme = ExtResource("stats")
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.9, 0.96, 0.97, 1)
+text = "0"
+vertical_alignment = 1
+
+[node name="SlotsDivider" type="VSeparator" parent="."]
+custom_minimum_size = Vector2(4, 12)
+size_flags_vertical = 4
+mouse_filter = 2
+modulate = Color(0.72, 0.86, 0.92, 0.4)
+
+[node name="SlotsIcon" type="TextureRect" parent="."]
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 1
+texture = ExtResource("Slots")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Slots" type="Label" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme = ExtResource("stats")
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.9, 0.96, 0.97, 1)
+text = "0"
+vertical_alignment = 1
+
+[node name="Space" type="Control" parent="."]
+size_flags_horizontal = 3
+mouse_filter = 2
 
 [node name="Deck" type="Button" parent="."]
-custom_minimum_size = Vector2(40, 38)
+custom_minimum_size = Vector2(40, 36)
 mouse_filter = 0
 mouse_default_cursor_shape = 2
 flat = true
@@ -48,7 +115,7 @@ mouse_filter = 2
 material = SubResource("deck_ink")
 
 [node name="Talents" type="Button" parent="."]
-custom_minimum_size = Vector2(40, 38)
+custom_minimum_size = Vector2(40, 36)
 mouse_filter = 0
 mouse_default_cursor_shape = 2
 flat = true

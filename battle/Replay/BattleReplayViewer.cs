@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Godot;
 
 // The archive stays mounted underneath. Only the replay viewport and its Battle are disposed on exit.
@@ -23,6 +24,39 @@ public partial class BattleReplayViewer : CanvasLayer {
     private Control _previousFocus;
     private bool _closing;
 
+    private readonly List<CanvasItem> _archiveItems = new();
+    private StartInterface _coveredTitle;
+    private ProcessModeEnum _titleProcessMode;
+
+    private void HideCoveredScreens() {
+        // Leave the archive mounted (selection and scroll position survive the replay).
+        if (GetParent() is GameStatistics archive) {
+            foreach (Node child in archive.GetChildren()) {
+                if (child is not CanvasItem { Visible: true } item) continue;
+                _archiveItems.Add(item);
+                item.Hide();
+            }
+        }
+        var scene = GetTree().CurrentScene;
+        var title = scene as StartInterface ?? scene?.GetNodeOrNull<StartInterface>("SceneHolder/StartInterface");
+        if (title?.Visible != true) return;
+        _coveredTitle = title;
+        _titleProcessMode = title.ProcessMode;
+        title.Hide();
+        title.ProcessMode = ProcessModeEnum.Disabled;
+    }
+
+    private void RestoreCoveredScreens() {
+        if (IsInstanceValid(_coveredTitle)) {
+            _coveredTitle.ProcessMode = _titleProcessMode;
+            _coveredTitle.Show();
+            _coveredTitle = null;
+        }
+        foreach (var item in _archiveItems)
+            if (IsInstanceValid(item)) item.Show();
+        _archiveItems.Clear();
+    }
+
     public static void Open(Node parent, RunHistoryRecord run, LevelNodeCompletionRecord selected, Func<LevelNode.LevelType,string> typeLabel) {
         if (run?.NodeRecords == null || selected?.BattleReplayIds?.Count is not > 0 || parent.GetNodeOrNull("BattleReplayViewer") != null) return;
         var entries = run.NodeRecords.Where(n => n?.BattleReplayIds?.Count > 0)
@@ -38,6 +72,7 @@ public partial class BattleReplayViewer : CanvasLayer {
     }
 
     public override void _Ready() {
+        HideCoveredScreens();
         Layer = 250;
         ProcessMode = ProcessModeEnum.Always;
         var surface = new ColorRect { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Stop };
@@ -47,10 +82,6 @@ public partial class BattleReplayViewer : CanvasLayer {
         _stage = new SubViewport { Size = new Vector2I(1920, 1080), Disable3D = true,
             World2D = new World2D(), GuiDisableInput = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         surface.AddChild(_stage);
-        var feedback = GD.Load<PackedScene>("res://ScreenEffectOverlay.tscn").Instantiate<ScreenEffectOverlay>();
-        feedback.Name = "ReplayScreenEffects";
-        feedback.ViewportOnly = true;
-        _stage.AddChild(feedback);
         var screen = new TextureRect { Texture = _stage.GetTexture(), MouseFilter = Control.MouseFilterEnum.Ignore,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
         surface.AddChild(screen);
@@ -96,15 +127,27 @@ public partial class BattleReplayViewer : CanvasLayer {
 
     private void BindReplayTiming() {
         UserSettings.EnsureLoaded();
+        var operations = _transport.GetNode<Button>("%ShowOperations");
+        operations.SetPressedNoSignal(UserSettings.ShowReplayOperations);
+        void Label(bool enabled) => operations.Text = enabled ? "操作过程：开" : "操作过程：关";
+        Label(UserSettings.ShowReplayOperations);
+        operations.Toggled += enabled => {
+            UserSettings.SetShowReplayOperations(enabled); Label(enabled);
+            if (!enabled) _battle?.CharacterControl?.EndReplayPreview();
+        };
+        _transport.GetNode<SpinBox>("%ResultSpeed").ValueChanged += value => { if (_battle != null) _battle.ReplayPace = value; };
         var row = _transport.GetNode<HBoxContainer>("%TimingRow");
         _transport.GetNode<Button>("%TimingToggle").Toggled += visible => row.Visible = visible;
         var first = _transport.GetNode<SpinBox>("%FirstDelay");
         var interval = _transport.GetNode<SpinBox>("%CommandInterval");
-        first.MaxValue = interval.MaxValue = UserSettings.MaxReplayCommandDelay;
+        var pileDelay = _transport.GetNode<SpinBox>("%PileSelectionDelay");
+        first.MaxValue = interval.MaxValue = pileDelay.MaxValue = UserSettings.MaxReplayCommandDelay;
         first.Value = UserSettings.ReplayFirstCommandDelay;
         interval.Value = UserSettings.ReplayCommandInterval;
+        pileDelay.Value = UserSettings.ReplayPileSelectionDelay;
         first.ValueChanged += value => UserSettings.SetReplayTiming(value, interval.Value);
         interval.ValueChanged += value => UserSettings.SetReplayTiming(first.Value, value);
+        pileDelay.ValueChanged += UserSettings.SetReplayPileSelectionDelay;
     }
 
     private bool CanAutoAdvance() => !_closing && !ViewingPile && _autoAdvance && _end.Visible && _battle?.ReplayVerified == true && _current + 1 < _playlist.Length;
@@ -139,7 +182,9 @@ public partial class BattleReplayViewer : CanvasLayer {
             var data = BattleReplayStore.Load(entry.Id);
             var battle = LevelNode.BattleScene.Instantiate<Battle>();
             _battle = battle;
-            battle.OpenCommandReplay(data);
+            battle.OpenBattleReplay(data);
+            battle.ReplayPace = _transport.GetNode<SpinBox>("%ResultSpeed").Value;
+            battle.AddChild(GD.Load<PackedScene>("res://ScreenEffectOverlay.tscn").Instantiate<ScreenEffectOverlay>());
             battle.AddChild(GD.Load<PackedScene>("res://battle/Replay/ReplayInventoryHud.tscn").Instantiate<ReplayInventoryHud>());
             battle.ReplayNotice = text => {
                 if (_closing || _battle != battle) return;
@@ -147,7 +192,7 @@ public partial class BattleReplayViewer : CanvasLayer {
                     battle.ReplayVerified ? entry.Title + " · 结算一致" : text);
                 else _status.Text = text;
             };
-            _status.Text = $"战斗回放 · 共 {data.Commands.Count} 条指令";
+            _status.Text = $"战斗回放 · 共 {data.Actions.Count} 个战斗动作";
             _stage.AddChild(battle);
         } catch (Exception ex) {
             ReleaseBattle();
@@ -183,15 +228,15 @@ public partial class BattleReplayViewer : CanvasLayer {
         if (GodotObject.IsInstanceValid(_advanceDelay)) _advanceDelay.Stop();
         if (_battle != null && GodotObject.IsInstanceValid(_battle)) {
             _battle.CloseHistoryPlayback();
-            if (_battle.IsInsideTree()) _battle.QueueFree();
+            if (_battle.IsInsideTree()) { _battle.GetParent().RemoveChild(_battle); _battle.QueueFree(); }
             else _battle.Free();
         }
         _battle = null;
     }
     private void CloseViewer() {
         if (_closing) return;
-        _closing = true; ReleaseBattle(); QueueFree();
+        _closing = true; ReleaseBattle(); RestoreCoveredScreens(); QueueFree();
         if (_previousFocus != null && GodotObject.IsInstanceValid(_previousFocus) && _previousFocus.IsVisibleInTree()) _previousFocus.GrabFocus();
     }
-    public override void _ExitTree() { _closing = true; ReleaseBattle(); }
+    public override void _ExitTree() { _closing = true; ReleaseBattle(); RestoreCoveredScreens(); }
 }

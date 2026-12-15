@@ -27,7 +27,6 @@ vec4 over(vec4 under, vec3 hue, float alpha) {
     return vec4(hue*alpha,alpha) + under*(1.0-alpha);
 }
 vec4 lens(vec2 p, float aa) {
-    // Press and release affect light only; hover and panel state own the silhouette.
     float open = reveal;
     float flash = sin(PI*strike);
     vec2 shell = turn(p, -open*0.36+engaged*PI/6.0);
@@ -105,9 +104,18 @@ vec4 deck(vec2 p, float aa) {
     return result;
 }
 void fragment() {
-    vec2 p = (UV-0.5)*48.0;
+    // Move only the artwork. The hit area never follows the hover or tap.
+    float tap = sin(PI * strike);
+    float lift = reveal * (1.0 - pressure);
+    float size = 1.0 + 0.055 * lift - 0.115 * pressure + 0.05 * tap;
+    vec2 p = ((UV - 0.5) * 48.0 + vec2(0.0, 1.6 * lift + tap)) / size;
     float aa = clamp(fwidth(p.x)*0.55,0.28,1.25);
     vec4 paint;
     if (is_core) { paint = lens(p,aa); } else { paint = deck(p,aa); }
+    float focus = max(engaged, lift);
+    float halo = exp(-dot(p, p) * 0.006) * (0.15 * focus + 0.18 * tap);
+    vec3 glow = mix(vec3(0.55, 0.87, 1.0), vec3(1.0, 0.76, 0.42), max(tap, engaged));
+    paint.rgb *= 1.0 + 0.22 * lift;
+    paint = over(vec4(glow * halo, halo), paint.rgb / max(paint.a, 0.0001), paint.a);
     COLOR = vec4(paint.rgb/max(paint.a,0.0001),paint.a)*inherited_tint;
 }

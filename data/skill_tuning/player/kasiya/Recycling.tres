@@ -8,6 +8,6 @@ SkillKey = "Recycling"
 DisplayName = "循环利用"
 Values = Dictionary[String, int]({
 "EnemyEnergyCost": 3,
-"EnergyCost": 1,
+"EnergyCost": 2,
 "ExhaustAfterExecutions": 0
 })

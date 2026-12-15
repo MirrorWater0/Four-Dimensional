@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://Map/UI/PartyPanelPaper.tres" id="paper"]
+[ext_resource type="Shader" path="res://shader/UI/PartyPanelBackdrop.gdshader" id="arcs"]
+
+[sub_resource type="ShaderMaterial" id="backdrop"]
+shader = ExtResource("arcs")
+
+[node name="Paper" type="TextureRect"]
+material = SubResource("backdrop")
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("paper")
+expand_mode = 1

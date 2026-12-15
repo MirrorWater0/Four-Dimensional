@@ -27,7 +27,7 @@ size_flags_vertical = 4
 mouse_filter = 2
 
 [node name="Name" type="Label" parent="."]
-custom_minimum_size = Vector2(26, 0)
+custom_minimum_size = Vector2(64, 0)
 layout_mode = 2
 mouse_filter = 2
 theme_override_font_sizes/font_size = 13
@@ -46,13 +46,5 @@ custom_minimum_size = Vector2(34, 0)
 layout_mode = 2
 mouse_filter = 2
 theme_override_font_sizes/font_size = 14
-text = "100%"
-horizontal_alignment = 2
-
-[node name="Delta" type="Label" parent="."]
-custom_minimum_size = Vector2(24, 0)
-layout_mode = 2
-mouse_filter = 1
-theme_override_colors/font_color = Color(0.61, 0.72, 0.8, 1)
-theme_override_font_sizes/font_size = 11
+text = "0 / 0"
 horizontal_alignment = 2

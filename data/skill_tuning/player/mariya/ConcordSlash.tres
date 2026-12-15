@@ -7,7 +7,7 @@ script = ExtResource("1_script")
 SkillKey = "ConcordSlash"
 DisplayName = "弧形轨迹"
 Values = Dictionary[String, int]({
-"BaseDamage": 5,
+"BaseDamage": 7,
 "CalmnessCount": 1,
 "EnemyEnergyCost": 1,
 "EnergyCost": 1,

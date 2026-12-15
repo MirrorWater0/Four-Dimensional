@@ -13,54 +13,43 @@ public partial class Reward : CanvasLayer
         "res://battle/UIScene/Reward/SkillCard.tscn"
     );
     private static readonly PackedScene RewardItemScene = GD.Load<PackedScene>(
-        "res://Equipment/CardSlot.tscn"
+        "res://battle/UIScene/Reward/RewardRow.tscn"
     );
     private static readonly PackedScene TipScene = GD.Load<PackedScene>(
         "res://battle/UIScene/Tip.tscn"
     );
 
     private const int ExpectedSkillSlots = GameInfo.DefaultPlayerPartySize;
-    private const string RuntimeRewardMeta = "reward_runtime";
-
-    private InventoryGrid InventoryGridNode => field ??= GetNode<InventoryGrid>("Panel/Inventory");
-    private Button SkillRewardButton => field ??= GetNodeOrNull<Button>("Panel/Inventory/Button");
-    private HBoxContainer SkillRewardsContainer =>
-        field ??= GetNodeOrNull<HBoxContainer>("HBoxContainer");
-    private ColorRect BG => field ??= GetNode<ColorRect>("BG");
-    private ColorRect SkillMask => field ??= GetNodeOrNull<ColorRect>("SkillMask");
-    private Control PanelNode => field ??= GetNode<Control>("Panel");
-    private ColorRect FrameBG => field ??= GetNodeOrNull<ColorRect>("Panel/FrameBG");
-    private Control DecorNode => field ??= GetNodeOrNull<Control>("Panel/Decor");
-    private Button SkipButton => field ??= GetNodeOrNull<Button>("Panel/Decor/SkipButton");
-    private Button SkillRewardSkipButton =>
-        field ??= GetNodeOrNull<Button>("SkillRewardSkipButton");
-    private Label HeaderTitle =>
-        field ??= GetNodeOrNull<Label>("Panel/Decor/Header/HeaderTitle");
-    private Label HeaderHint => field ??= GetNodeOrNull<Label>("Panel/Decor/HeaderHint");
+    private InventoryGrid InventoryGridNode => field ??= GetNode<InventoryGrid>("Mount/Panel/List/Inventory");
+    private HBoxContainer SkillRewardsContainer => field ??= GetNode<HBoxContainer>("Mount/Selection/Cards");
+    private Control BG => field ??= GetNode<Control>("BG");
+    private Control PanelNode => field ??= GetNode<Control>("Mount/Panel");
+    private Control Selection => field ??= GetNode<Control>("Mount/Selection");
+    private Button FinishButton => field ??= PanelNode.GetNode<Button>("Finish");
+    private Label Message => field ??= PanelNode.GetNode<Label>("Message");
+    private Button BackButton => field ??= Selection.GetNode<Button>("Back");
     private Control TalentOverlay =>
         field ??= GetNodeOrNull<Control>("TalentTreeOverlay");
     private TalentConsole TalentPanel => field ??= GetNode<TalentConsole>("TalentTreeOverlay/Mount/TalentPanel");
-    private Button TalentCloseButton => field ??= TalentPanel.GetNode<Button>("Close");
+    private Button TalentCloseButton => field ??= TalentPanel.GetNode<PartyPanelHeader>("Header").Close;
     public Map MapNode => field ??= GetNode<Map>("/root/Map");
 
     private readonly List<SkillCard> _skillRewardSlots = new();
     private readonly HashSet<SkillCard> _wiredSkillCards = new();
-    private readonly Dictionary<Control, RewardEntry> _rewardEntries = new();
-    private readonly HashSet<Control> _staticRewardControls = new();
+    private readonly Dictionary<RewardRow, RewardEntry> _rewardEntries = new();
     private SkillID?[] _offeredSkillIds = Array.Empty<SkillID?>();
     private int[] _offeredPlayerIndexes = Array.Empty<int>();
     private bool _isSkillRewardOpen;
     private bool _pickedSkill;
     private Control _skillRewardFlyPlaceholder;
-    private Control _activeSkillRewardControl;
+    private RewardRow _activeSkillRewardControl;
     private LevelNode _completeNodeOnClose;
     private Tween _introTween;
     private Tween _outroTween;
-    private Tween _maskTween;
+    private Tween _reflowTween;
     private Tween _talentTreeTween;
     private Task _talentCloseTask;
-    private Vector2 _panelBasePosition;
-    private bool _panelBaseCached;
+    private bool _closing;
     private bool _battleTalentPointRewardGranted;
     private bool _standaloneTalentTreeMode;
     private Action _standaloneTalentCloseCallback;
@@ -70,7 +59,6 @@ public partial class Reward : CanvasLayer
     private bool _isTalentTreeClosing;
     private int _activeTalentCharacterIndex = -1;
     private const float RewardReflowDuration = 0.18f;
-    internal bool AllowsPartyOverlay => !_standaloneTalentTreeMode && !_isTalentTreeOpen;
     public bool AllowRareSkillRewards { get; set; } = true;
 
     private enum RewardKind
@@ -91,8 +79,6 @@ public partial class Reward : CanvasLayer
         public bool AllowRareSkillReward = true;
         public SkillID?[] OfferedSkillIds;
         public int[] OfferedPlayerIndexes;
-        public string TalentPointCharacterName;
-        public int TalentPointAmount;
     }
 
     // Call from anywhere (e.g. Battle) to show the reward UI.
@@ -156,8 +142,10 @@ public partial class Reward : CanvasLayer
 
         var reward = RewardScene.Instantiate<Reward>();
         reward.Name = "RestTalentTree";
-        // Use the same layer as the deck: above the site event, below map controls and party status.
-        reward.Layer = root.GetNode<CanvasLayer>("Map/BattleReadyLayer").Layer;
+        // An event's own talent tree stays below the party backdrop when browsing another hero.
+        reward.Layer = caller is PlayerResourceState
+            ? root.GetNode<CanvasLayer>("Map/BattleReadyLayer").Layer
+            : siteUi.Layer;
         reward._standaloneTalentTreeMode = true;
         reward._standaloneTalentCloseCallback = onClosed;
         siteUi.AddChild(reward);
@@ -170,419 +158,122 @@ public partial class Reward : CanvasLayer
         return reward;
     }
 
-    public void OpenStandaloneTalentTree(string characterName)
-    {
-        Visible = true;
+    public void OpenStandaloneTalentTree(string characterName) {
         _battleTalentPointRewardGranted = true;
-
-        // Standalone talents use their own animated scrim, not a second opaque backdrop.
-        if (BG != null) BG.Visible = false;
-
-        if (PanelNode != null)
-            PanelNode.Visible = false;
-        if (DecorNode != null)
-            DecorNode.Visible = false;
-        if (SkillRewardsContainer != null)
-            SkillRewardsContainer.Visible = false;
-        if (SkillMask != null)
-            SkillMask.Visible = false;
-
+        BG.Hide();
+        PanelNode.Hide();
+        Selection.Hide();
+        Visible = true;
         OpenTalentRewardTree(characterName);
     }
 
-    public override void _Ready()
-    {
+    public override void _Ready() {
         Visible = false;
-        if (SkillRewardsContainer != null)
-            SkillRewardsContainer.Visible = false;
-        if (SkillMask != null)
-            SkillMask.Visible = false;
-        if (SkillRewardSkipButton != null)
-            SkillRewardSkipButton.Visible = false;
-
-        CachePanelTransform();
-        if (PanelNode != null)
-        {
-            PanelNode.ItemRectChanged += UpdatePanelPivot;
-            UpdatePanelPivot();
-        }
-
-        WireStaticRewardControls();
-        if (SkipButton != null)
-            SkipButton.Pressed += SkipRewards;
-        if (SkillRewardSkipButton != null)
-            SkillRewardSkipButton.Pressed += SkipSkillRewardSelection;
-        if (TalentOverlay != null)
-            TalentOverlay.Visible = false;
+        Selection.Hide();
+        BG.Resized += FitRewards;
+        FinishButton.Pressed += SkipRewards;
+        BackButton.Pressed += ReturnToRewards;
+        TalentOverlay.Hide();
         TalentOverlay.Resized += FitTalentPanel;
-        if (TalentCloseButton != null)
-            TalentCloseButton.Pressed += CloseTalentRewardTree;
+        TalentCloseButton.Pressed += CloseTalentRewardTree;
     }
 
-    public void SetCompleteNodeOnClose(LevelNode node)
-    {
+    private void FitRewards() => PartyPanelHeader.Fit(BG, PanelNode);
+
+    public void SetCompleteNodeOnClose(LevelNode node) {
         _completeNodeOnClose = node;
         _battleTalentPointRewardGranted = false;
     }
 
-    /// <summary>Show reward UI. Default to a skill reward entry if none exists.</summary>
-    public void Open()
-    {
-        ResetSkillRewardPanel();
-        bool hasRuntimeEntries = _rewardEntries.Count > 0;
-        if (!hasRuntimeEntries)
-        {
-            ClearRewardItems(clearStatic: false);
-            WireStaticRewardControls();
-            EnsureDefaultSkillRewardEntry();
-        }
-        else if (SkillRewardButton != null)
-        {
-            SkillRewardButton.Visible = false;
-            SkillRewardButton.Disabled = true;
-        }
-        InventoryGridNode?.LayoutCards(force: true);
+    public void Open() {
+        if (_closing) return;
+        if (_rewardEntries.Count == 0) AddSkillRewardEntry();
+        Selection.Hide();
+        PanelNode.Show();
+        BG.Show();
+        FitRewards();
+        LayoutRows();
+        PositionSummary();
+        RefreshCoins();
         Visible = true;
         PlayIntroAnimation();
     }
 
-    /// <summary>Clear reward entries. Static UI nodes can be preserved.</summary>
-    public void ClearRewardItems(bool clearStatic = true)
-    {
-        foreach (var control in _rewardEntries.Keys.ToArray())
-        {
-            if (!clearStatic && IsStaticRewardControl(control))
-            {
-                control.Visible = true;
-                continue;
-            }
-            RemoveRewardControl(control);
+    public void ClearRewardItems() {
+        foreach (var row in _rewardEntries.Keys) {
+            row.Hide();
+            row.QueueFree();
         }
-
-        if (
-            !_rewardEntries.Values.Any(entry =>
-                entry.Kind == RewardKind.Skill && entry.SkillGroupIndex >= 0
-            )
-        )
-        {
-            _nextSkillRewardGroupIndex = 0;
-            _skillRewardOffersGenerated = false;
-        }
-
-        InventoryGridNode?.LayoutCards(force: true);
+        _rewardEntries.Clear();
+        _nextSkillRewardGroupIndex = 0;
+        _skillRewardOffersGenerated = false;
     }
 
-    /// <summary>Add a skill reward entry to the inventory list.</summary>
-    public CardSlot AddSkillRewardEntry(string title = null, bool forceRare = false)
-    {
-        title ??= I18n.Tr("ui.reward.skill_reward", "技能奖励");
-        var entry = new RewardEntry
-        {
+    public CardSlot AddSkillRewardEntry(string title = null, bool forceRare = false) {
+        var entry = new RewardEntry {
             Kind = RewardKind.Skill,
             SkillGroupIndex = _nextSkillRewardGroupIndex++,
             ForceRareSkillReward = forceRare,
             AllowRareSkillReward = AllowRareSkillRewards,
         };
-        var card = CreateRewardCard(title, I18n.Tr("ui.reward.click_expand_skill", "点击展开技能卡"));
-        if (card == null)
-            return null;
-        card.ConfigureSkillRewardStyle();
         _skillRewardOffersGenerated = false;
-        RegisterRewardControl(card, entry, isRuntime: true);
-        return card;
+        title ??= forceRare ? I18n.Tr("ui.reward.rare_skill", "稀有技能奖励") : I18n.Tr("ui.reward.skill_reward", "技能奖励");
+        if (entry.SkillGroupIndex == 1) {
+            var first = _rewardEntries.FirstOrDefault(pair => pair.Value.SkillGroupIndex == 0);
+            first.Key?.NumberGroup(1);
+        }
+        var row = CreateRow(entry, title, null,
+            I18n.Tr("ui.reward.choose", "选牌"));
+        if (entry.SkillGroupIndex > 0) row.NumberGroup(entry.SkillGroupIndex + 1);
+        row.ConfigureSkillRewardStyle();
+        return row;
     }
 
-    /// <summary>Add a relic reward entry to the inventory list.</summary>
-    public CardSlot AddRelicRewardEntry(RelicID relicId, string displayName = null)
-    {
+    public CardSlot AddRelicRewardEntry(RelicID relicId, string displayName = null) {
         var relic = Relic.Create(relicId);
-        string title = displayName
-            ?? I18n.Format("ui.reward.relic_title", "遗物 · {name}", ("name", relic.RelicName));
         var entry = new RewardEntry { Kind = RewardKind.Relic, RelicId = relicId };
-        var card = CreateRewardCard(title, I18n.Tr("ui.reward.click_claim_relic", "点击领取遗物"));
-        if (card == null)
-            return null;
-        card.ConfigureRelicRewardStyle(relicId);
-        RegisterRewardControl(card, entry, isRuntime: true);
-        return card;
+        string title = displayName ?? I18n.Format("ui.reward.relic_title", "遗物 · {name}", ("name", relic.RelicName));
+        var row = CreateRow(entry, title, GlobalFunction.ColorizeNumbers(relic.RelicDescription), I18n.Tr("ui.reward.claim", "领取"));
+        row.ConfigureRelicRewardStyle(relicId);
+        return row;
     }
 
-    /// <summary>Add a consumable item reward entry to the inventory list.</summary>
-    public CardSlot AddItemRewardEntry(ItemID itemId, string displayName = null)
-    {
-        string title = displayName
-            ?? I18n.Format("ui.reward.item_title", "道具 · {name}", ("name", GetItemName(itemId)));
-        string detail = GetItemDescription(itemId);
+    public CardSlot AddItemRewardEntry(ItemID itemId, string displayName = null) {
         var entry = new RewardEntry { Kind = RewardKind.Item, ItemId = itemId };
-        var card = CreateRewardCard(title, detail);
-        if (card == null)
-            return null;
-        card.ConfigureItemRewardStyle(itemId);
-        RegisterRewardControl(card, entry, isRuntime: true);
-        return card;
+        string title = displayName ?? GetItemName(itemId);
+        var row = CreateRow(entry, title, GlobalFunction.ColorizeNumbers(GetItemDescription(itemId)), I18n.Tr("ui.reward.claim", "领取"));
+        row.ConfigureItemRewardStyle(itemId);
+        return row;
     }
 
-    /// <summary>Add a character-bound talent point reward entry to the inventory list.</summary>
-    public CardSlot AddTalentPointRewardEntry(TalentPointRewardResult talentReward)
-    {
-        if (!talentReward.Granted)
-            return null;
-
-        string title = I18n.Tr("ui.reward.talent_points", "天赋点");
-        string detail = talentReward.CharacterName;
-        var entry = new RewardEntry
-        {
-            Kind = RewardKind.TalentPoint,
-            TalentPointCharacterName = talentReward.CharacterName,
-            TalentPointAmount = talentReward.Amount,
-        };
-        var card = CreateRewardCard(title, detail);
-        if (card == null)
-            return null;
-        card.ConfigureTalentPointRewardStyle();
-        RegisterRewardControl(card, entry, isRuntime: true);
-        return card;
-    }
-
-    private void WireStaticRewardControls()
-    {
-        var button = SkillRewardButton;
-        if (button == null)
-            return;
-        if (_rewardEntries.ContainsKey(button))
-            return;
-
-        button.Text = I18n.Tr("ui.reward.skill_reward", "技能奖励");
-        button.Visible = true;
-        button.Text = string.Empty;
-        ConfigureStaticSkillRewardButton(button);
-        button.Disabled = false;
-        button.Modulate = new Color(1, 1, 1, 1);
-        RegisterRewardControl(
-            button,
-            new RewardEntry { Kind = RewardKind.Skill },
-            isRuntime: false
-        );
-    }
-
-    private void EnsureDefaultSkillRewardEntry()
-    {
-        if (_rewardEntries.Values.Any(entry => entry.Kind == RewardKind.Skill))
-            return;
-        AddSkillRewardEntry();
-    }
-
-    private static void ConfigureStaticSkillRewardButton(Button button)
-    {
-        if (button == null)
-            return;
-
-        // This entry is created at runtime, so do not rely on the scene theme here.
-        // Explicitly override every state to prevent an inherited rounded button style
-        // from leaking into the reward list.
-        button.AddThemeStyleboxOverride(
-            "normal",
-            CreateRewardEntryButtonStyle(
-                new Color(0.035f, 0.04f, 0.05f, 0.78f),
-                new Color(0.62f, 0.65f, 0.7f, 0.5f)
-            )
-        );
-        button.AddThemeStyleboxOverride(
-            "hover",
-            CreateRewardEntryButtonStyle(
-                new Color(0.1f, 0.11f, 0.13f, 0.92f),
-                new Color(0.9f, 0.92f, 0.96f, 0.8f)
-            )
-        );
-        button.AddThemeStyleboxOverride(
-            "pressed",
-            CreateRewardEntryButtonStyle(
-                new Color(0.13f, 0.14f, 0.16f, 0.96f),
-                new Color(0.96f, 0.97f, 0.99f, 0.92f)
-            )
-        );
-        button.AddThemeStyleboxOverride(
-            "disabled",
-            CreateRewardEntryButtonStyle(
-                new Color(0.025f, 0.03f, 0.04f, 0.42f),
-                new Color(0.45f, 0.47f, 0.52f, 0.26f)
-            )
-        );
-
-        const string iconName = "SkillRewardIcon";
-        const string labelName = "RewardLabel";
-        var icon = button.GetNodeOrNull<ColorRect>(iconName);
-        if (icon == null)
-        {
-            icon = new ColorRect
-            {
-                Name = iconName,
-                Color = Colors.White,
-                MouseFilter = Control.MouseFilterEnum.Ignore,
-            };
-            button.AddChild(icon);
+    public CardSlot AddTalentPointRewardEntry(TalentPointRewardResult talentReward) {
+        if (!talentReward.Granted) return null;
+        string name = talentReward.CharacterName;
+        if (GameInfo.PlayerCharacters is { } party && (uint)talentReward.CharacterIndex < (uint)party.Length) {
+            string key = TalentTree.ResolveCharacterKey(party[talentReward.CharacterIndex]);
+            name = I18n.Tr($"character.{key.ToLowerInvariant()}.name", name);
         }
-
-        if (icon.Material == null)
-        {
-            var shader = GD.Load<Shader>("res://shader/Effect/SkillRewardIcon.gdshader");
-            if (shader != null)
-            {
-                icon.Material = new ShaderMaterial
-                {
-                    Shader = shader,
-                    ResourceLocalToScene = true,
-                };
-            }
-        }
-
-        icon.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        icon.AnchorTop = 0.5f;
-        icon.AnchorBottom = 0.5f;
-        icon.OffsetLeft = 18f;
-        icon.OffsetTop = -34f;
-        icon.OffsetRight = 86f;
-        icon.OffsetBottom = 34f;
-
-        var label = button.GetNodeOrNull<Label>(labelName);
-        if (label == null)
-        {
-            label = new Label
-            {
-                Name = labelName,
-                MouseFilter = Control.MouseFilterEnum.Ignore,
-            };
-            button.AddChild(label);
-        }
-
-        label.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        label.OffsetLeft = 104f;
-        label.OffsetTop = 6f;
-        label.OffsetRight = -18f;
-        label.OffsetBottom = -6f;
-        label.Text = I18n.Tr("ui.reward.skill_reward_with_hint", "技能奖励\n点击展开技能卡");
-        label.HorizontalAlignment = HorizontalAlignment.Left;
-        label.VerticalAlignment = VerticalAlignment.Center;
-        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        label.ClipText = true;
-        label.AddThemeFontSizeOverride("font_size", 18);
-        label.AddThemeColorOverride("font_color", new Color(0.9f, 0.91f, 0.95f, 1f));
-        label.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.78f));
-        label.AddThemeConstantOverride("shadow_offset_x", 1);
-        label.AddThemeConstantOverride("shadow_offset_y", 1);
+        string title = $"{name}  ·  {I18n.Tr("ui.reward.talent_points", "天赋点")} +{talentReward.Amount}";
+        var row = CreateRow(new RewardEntry { Kind = RewardKind.TalentPoint }, title, null, I18n.Tr("ui.reward.allocate", "分配"));
+        row.ConfigureTalentPointRewardStyle();
+        return row;
     }
 
-    private static StyleBoxFlat CreateRewardEntryButtonStyle(Color background, Color border)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = background,
-            BorderColor = border,
-            BorderWidthLeft = 2,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            CornerRadiusTopLeft = 0,
-            CornerRadiusTopRight = 0,
-            CornerRadiusBottomRight = 0,
-            CornerRadiusBottomLeft = 0,
-        };
+    private RewardRow CreateRow(RewardEntry entry, string title, string detail, string action) {
+        var row = RewardItemScene.Instantiate<RewardRow>();
+        InventoryGridNode.AddChild(row);
+        _rewardEntries.Add(row, entry);
+        row.Bind(title, detail, action, EnsureGlobalTooltip(), entry.ForceRareSkillReward);
+        row.Clicked += () => OnRewardControlClicked(row);
+        return row;
     }
 
-    private CardSlot CreateRewardCard(string title, string detail)
-    {
-        if (RewardItemScene == null)
-        {
-            GD.PushError("Reward item scene is missing: res://Equipment/CardSlot.tscn");
-            return null;
-        }
-
-        var card = RewardItemScene.Instantiate<CardSlot>();
-        if (card == null)
-            return null;
-
-        if (card.label != null)
-        {
-            if (string.IsNullOrWhiteSpace(detail))
-                card.label.Text = title;
-            else
-                card.label.Text = $"{title}\n{detail}";
-        }
-
-        InventoryGridNode?.AddChild(card);
-        return card;
-    }
-
-    private void RegisterRewardControl(Control control, RewardEntry entry, bool isRuntime)
-    {
-        if (control == null)
-            return;
-
-        if (_rewardEntries.ContainsKey(control))
-        {
-            _rewardEntries[control] = entry;
-            return;
-        }
-
-        _rewardEntries[control] = entry;
-        if (!isRuntime)
-            _staticRewardControls.Add(control);
-        else
-            control.SetMeta(RuntimeRewardMeta, true);
-
-        switch (control)
-        {
-            case CardSlot card:
-                card.Clicked += () => OnRewardControlClicked(control);
-                break;
-            case Button button:
-                button.Pressed += () => OnRewardControlClicked(control);
-                break;
-        }
-
-        InventoryGridNode?.LayoutCards(force: true);
-    }
-
-    private bool IsStaticRewardControl(Control control)
-    {
-        return control != null && _staticRewardControls.Contains(control);
-    }
-
-    private bool IsRuntimeRewardControl(Control control)
-    {
-        return control != null
-            && control.HasMeta(RuntimeRewardMeta)
-            && (bool)control.GetMeta(RuntimeRewardMeta);
-    }
-
-    private void RemoveRewardControl(Control control)
-    {
-        if (control == null)
-            return;
-
-        _rewardEntries.Remove(control);
-        _staticRewardControls.Remove(control);
-
-        if (!GodotObject.IsInstanceValid(control))
-            return;
-
-        if (IsRuntimeRewardControl(control))
-            control.QueueFree();
-        else
-            control.Visible = false;
-    }
-
-    private void OnRewardControlClicked(Control control)
-    {
-        if (control == null)
-            return;
-        if (!_rewardEntries.TryGetValue(control, out var entry))
-            return;
-
+    private void OnRewardControlClicked(RewardRow control) {
+        if (_closing || _isTalentTreeOpen || _isSkillRewardOpen || !_rewardEntries.TryGetValue(control, out var entry)) return;
+        Message.Text = string.Empty;
         Vector2 clickPosition = GetViewport()?.GetMousePosition()
             ?? control.GetGlobalRect().GetCenter();
-        if (control is CardSlot card)
-            card.Unselect();
+        control.Unselect();
 
         switch (entry.Kind)
         {
@@ -590,8 +281,7 @@ public partial class Reward : CanvasLayer
                 OpenSkillRewards(control);
                 break;
             case RewardKind.Relic:
-                if (control is CardSlot relicCard)
-                    relicCard.SetInteractable(false);
+                control.SetInteractable(false);
                 GrantRelicReward(entry.RelicId);
                 var relicResourceState = MapNode?.PlayerResourceState;
                 if (relicResourceState != null)
@@ -605,20 +295,20 @@ public partial class Reward : CanvasLayer
             case RewardKind.Item:
                 if (GrantItemReward(entry.ItemId))
                 {
-                    if (control is CardSlot itemCard)
-                        itemCard.SetInteractable(false);
+                    control.SetInteractable(false);
                     var itemResourceState = MapNode?.PlayerResourceState;
                     if (itemResourceState != null)
                         _ = itemResourceState.PlayItemAcquireAnimationAsync(
                             entry.ItemId,
-                            clickPosition
+                            control.RewardIconCenter
                         );
                     RemoveRewardControlWithReflow(control);
                     TryCloseIfDone();
                 }
                 else
                 {
-                    PlayRewardRejected(control);
+                    control.PlayRejectAnimation();
+                    Message.Text = I18n.Tr("ui.reward.item_full", "道具栏已满");
                 }
                 break;
             case RewardKind.TalentPoint:
@@ -629,59 +319,34 @@ public partial class Reward : CanvasLayer
                 }
                 else
                 {
-                    PlayRewardRejected(control);
+                    control.PlayRejectAnimation();
                 }
                 break;
         }
     }
 
-    private void OpenSkillRewards(Control sourceControl)
-    {
-        if (_isSkillRewardOpen)
-            return;
-
-        if (SkillRewardsContainer == null)
-        {
-            GD.PushError("Missing skill reward container: HBoxContainer");
-            return;
-        }
-
+    private void OpenSkillRewards(RewardRow sourceControl) {
+        BG.Modulate = Colors.White;
         _activeSkillRewardControl = sourceControl;
         _pickedSkill = false;
         _isSkillRewardOpen = true;
-        SkillRewardsContainer.Visible = true;
-        SkillRewardsContainer.Alignment = BoxContainer.AlignmentMode.Center;
-        if (SkillRewardSkipButton != null)
-        {
-            SkillRewardSkipButton.Visible = true;
-            SkillRewardSkipButton.Disabled = false;
-        }
-        InventoryGridNode?.SetInputBlocked(true);
-        ShowSkillMask(true);
-
+        InventoryGridNode.SetInputBlocked(true);
+        PanelNode.Hide();
+        Selection.GetNode<Label>("Title").Text = I18n.Tr("ui.reward.pick_one", "选择一张技能卡");
+        BackButton.Text = I18n.Tr("ui.reward.back", "返回奖励");
+        BackButton.Show();
+        RevealPage(Selection);
         EnsureSkillRewardSlots();
         BuildSkillRewards();
-
-        for (int i = 0; i < _skillRewardSlots.Count; i++)
-        {
-            _skillRewardSlots[i].ResetState();
-            if (_skillRewardSlots[i].Visible)
-                _skillRewardSlots[i].StartAnimation(0.035f * i + 0.08f);
+        for (int i = 0; i < _skillRewardSlots.Count; i++) {
+            var slot = _skillRewardSlots[i];
+            slot.ResetState();
+            if (slot.Visible) slot.StartAnimation(.05f + .045f * i);
         }
     }
 
-    private void ResetSkillRewardPanel()
-    {
-        _pickedSkill = false;
-        _isSkillRewardOpen = false;
-        _activeSkillRewardControl = null;
-        ClearSkillRewardFlyPlaceholder();
-        InventoryGridNode?.SetInputBlocked(false);
-        if (SkillRewardsContainer != null)
-            SkillRewardsContainer.Visible = false;
-        if (SkillRewardSkipButton != null)
-            SkillRewardSkipButton.Visible = false;
-        ShowSkillMask(false);
+    private void ReturnToRewards() {
+        if (_isSkillRewardOpen && !_pickedSkill) CloseSkillRewardPanel();
     }
 
     private void EnsureSkillRewardSlots()
@@ -964,7 +629,7 @@ public partial class Reward : CanvasLayer
     /// <summary>Pick the skill reward from a slot and hide the skill cards.</summary>
     private async Task PickSkillRewardAsync(int slotIndex)
     {
-        if (_pickedSkill)
+        if (!_isSkillRewardOpen || _pickedSkill || _closing)
             return;
         if (
             slotIndex < 0
@@ -978,11 +643,7 @@ public partial class Reward : CanvasLayer
         }
 
         _pickedSkill = true;
-        if (SkillRewardSkipButton != null)
-        {
-            SkillRewardSkipButton.Disabled = true;
-            SkillRewardSkipButton.Visible = false;
-        }
+        BackButton.Hide();
 
         var skillId = _offeredSkillIds[slotIndex]!.Value;
         int playerIndex = _offeredPlayerIndexes[slotIndex];
@@ -1018,7 +679,7 @@ public partial class Reward : CanvasLayer
         card.SetCenteredPointerHoverState(false, instant: true);
         card.SetHoverUiEnabled(false);
         Vector2 globalPosition = card.GlobalPosition;
-        Vector2 scale = card.Scale;
+        Vector2 scale = card.Scale * SkillRewardsContainer.GetGlobalTransform().Scale;
         float rotation = card.Rotation;
         Vector2 pivotOffset = card.PivotOffset;
 
@@ -1084,24 +745,17 @@ public partial class Reward : CanvasLayer
         _skillRewardFlyPlaceholder = null;
     }
 
-    private void CloseSkillRewardPanel()
-    {
+    private void CloseSkillRewardPanel() {
+        bool claimed = _pickedSkill;
         _isSkillRewardOpen = false;
         _pickedSkill = false;
         ClearSkillRewardFlyPlaceholder();
-        if (SkillRewardsContainer != null)
-            SkillRewardsContainer.Visible = false;
-        if (SkillRewardSkipButton != null)
-            SkillRewardSkipButton.Visible = false;
-        InventoryGridNode?.SetInputBlocked(false);
-        ShowSkillMask(false);
-
-        if (_activeSkillRewardControl != null)
-        {
+        Selection.Hide();
+        InventoryGridNode.SetInputBlocked(false);
+        if (claimed && _activeSkillRewardControl != null)
             RemoveRewardControlWithReflow(_activeSkillRewardControl);
-            _activeSkillRewardControl = null;
-        }
-
+        _activeSkillRewardControl = null;
+        if (_rewardEntries.Count > 0) RevealPage(PanelNode);
         TryCloseIfDone();
     }
 
@@ -1148,27 +802,7 @@ public partial class Reward : CanvasLayer
         return true;
     }
 
-    private void FitTalentPanel() {
-        var size = TalentOverlay.Size;
-        float left = GetNodeOrNull<PlayerResourceState>("/root/Map/PlayerResourceState")?.PartyPanelLeftInset ?? 24f;
-        float width = Mathf.Max(1f, size.X - left - 32f);
-        float fit = Mathf.Clamp(Mathf.Min(width / TalentPanel.Size.X, (size.Y - 32f) / TalentPanel.Size.Y), 0.01f, 1f);
-        var mount = TalentOverlay.GetNode<Control>("Mount");
-        mount.Position = new Vector2(left + width * 0.5f, size.Y * 0.5f);
-        mount.Scale = Vector2.One * fit;
-    }
-
-    private static void ResetFullScreenOverlayRect(Control control)
-    {
-        if (control == null)
-            return;
-
-        control.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        control.OffsetLeft = 0f;
-        control.OffsetTop = 0f;
-        control.OffsetRight = 0f;
-        control.OffsetBottom = 0f;
-    }
+    private void FitTalentPanel() => PartyPanelHeader.Fit(TalentOverlay, TalentPanel);
 
     private void OpenTalentRewardTree(string characterName)
     {
@@ -1180,20 +814,16 @@ public partial class Reward : CanvasLayer
         _talentCloseTask = null;
         _isTalentTreeOpen = true;
         InventoryGridNode?.SetInputBlocked(true);
-        ResetFullScreenOverlayRect(BG);
         FitTalentPanel();
-        if (_standaloneTalentTreeMode)
-            ShowSkillMask(false);
-        else
-            ShowSkillMask(true);
+        if (!_standaloneTalentTreeMode) {
+            BG.Modulate = Colors.White;
+            PanelNode.Hide();
+            TalentOverlay.GetNode<Control>("Scrim").Hide();
+        }
 
         TalentOverlay.Visible = true;
-        TalentOverlay.Modulate = new Color(1f, 1f, 1f, 0f);
         _talentTreeTween?.Kill();
-        _talentTreeTween = CreateTween().SetParallel(true).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-        TalentPanel.Position = -TalentPanel.Size * 0.5f + new Vector2(-20f, 0f);
-        _talentTreeTween.TweenProperty(TalentOverlay, "modulate:a", 1f, 0.22f);
-        _talentTreeTween.TweenProperty(TalentPanel, "position", -TalentPanel.Size * 0.5f, 0.30f);
+        _talentTreeTween = PartyPanelHeader.Enter(TalentOverlay, TalentPanel);
 
         RefreshTalentRewardTree(characterIndex);
     }
@@ -1204,9 +834,11 @@ public partial class Reward : CanvasLayer
     }
 
     public override void _UnhandledInput(InputEvent inputEvent) {
-        if (!_isTalentTreeOpen || !MobilePlatform.IsCancelPress(inputEvent)) return;
+        if (!Visible || _closing || !MobilePlatform.IsCancelPress(inputEvent)) return;
+        if (_isTalentTreeOpen) CloseTalentRewardTree();
+        else if (_isSkillRewardOpen) ReturnToRewards();
+        else return;
         GetViewport().SetInputAsHandled();
-        CloseTalentRewardTree();
     }
 
     internal event Action TalentPanelClosing;
@@ -1227,17 +859,11 @@ public partial class Reward : CanvasLayer
         _talentTreeTween = null;
 
         HideTalentTooltip();
-        ShowSkillMask(false);
 
         if (TalentOverlay != null && TalentOverlay.Visible)
         {
-            _talentTreeTween = CreateTween();
-            _talentTreeTween.SetParallel(true);
+            _talentTreeTween = PartyPanelHeader.Exit(TalentOverlay, TalentPanel);
             TalentPanel.AppendExit(_talentTreeTween);
-            _talentTreeTween.TweenProperty(TalentPanel, "position", -TalentPanel.Size * 0.5f + new Vector2(-12f, 0f), 0.19f)
-                .SetDelay(0.1f).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
-            _talentTreeTween.TweenProperty(TalentOverlay, "modulate:a", 0f, 0.17f)
-                .SetDelay(0.13f).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Sine);
 
             await ToSignal(_talentTreeTween, Tween.SignalName.Finished);
         }
@@ -1254,8 +880,6 @@ public partial class Reward : CanvasLayer
         if (TalentCloseButton != null)
             TalentCloseButton.Disabled = false;
 
-        ResetFullScreenOverlayRect(BG);
-        ResetFullScreenOverlayRect(SkillMask);
         if (_standaloneTalentTreeMode)
         {
             _standaloneTalentCloseCallback?.Invoke();
@@ -1263,6 +887,7 @@ public partial class Reward : CanvasLayer
             return;
         }
 
+        if (_rewardEntries.Count > 0) RevealPage(PanelNode);
         TryCloseIfDone();
     }
 
@@ -1322,7 +947,7 @@ public partial class Reward : CanvasLayer
         if (layer != null)
             return layer;
 
-        layer = new CanvasLayer { Layer = 6, Name = "TipLayer" };
+        layer = new CanvasLayer { Layer = Tip.TipLayerOrder, Name = Tip.TipLayerName };
         root.AddChild(layer);
         return layer;
     }
@@ -1348,314 +973,100 @@ public partial class Reward : CanvasLayer
         return tip;
     }
 
-    private void PlayRewardRejected(Control control)
-    {
-        if (control == null || !GodotObject.IsInstanceValid(control))
-            return;
-
-        if (control is CardSlot card)
-        {
-            card.PlayRejectAnimation();
-            return;
-        }
-
-        Vector2 basePosition = control.Position;
-        Color baseModulate = control.Modulate;
-        var tween = CreateTween();
-        tween.SetTrans(Tween.TransitionType.Sine);
-        tween.SetEase(Tween.EaseType.Out);
-        tween.TweenProperty(control, "position", basePosition + new Vector2(-10f, 0f), 0.045f);
-        tween.TweenProperty(control, "position", basePosition + new Vector2(10f, 0f), 0.045f);
-        tween.TweenProperty(control, "position", basePosition + new Vector2(-5.5f, 0f), 0.045f);
-        tween.TweenProperty(control, "position", basePosition, 0.045f);
-        control.Modulate = new Color(1f, 0.45f, 0.45f, baseModulate.A);
-        tween.SetParallel(true);
-        tween.TweenProperty(control, "modulate", baseModulate, 0.16f);
-        tween.Finished += () =>
-        {
-            if (control != null && GodotObject.IsInstanceValid(control))
-            {
-                control.Position = basePosition;
-                control.Modulate = baseModulate;
-            }
-        };
+    private void LayoutRows() {
+        var grid = InventoryGridNode;
+        float height = _rewardEntries.Count * (grid.CardHeight + grid.CardSpacing) - grid.CardSpacing;
+        grid.TopPadding = Mathf.Max(0f, Mathf.Round((grid.GetParent<Control>().Size.Y - height) * .5f));
+        grid.LayoutCards(force: true);
     }
 
-    private void RemoveRewardControlWithReflow(Control control)
-    {
-        if (InventoryGridNode == null)
-        {
-            RemoveRewardControl(control);
-            return;
-        }
+    private void RemoveRewardControlWithReflow(RewardRow control) {
+        _reflowTween?.Kill();
+        _rewardEntries.Remove(control);
+        control.Hide();
+        control.QueueFree();
+        RefreshCoins();
+        if (_rewardEntries.Count == 0) return;
 
-        var previousPositions = CaptureRewardPositions();
-        if (control != null && GodotObject.IsInstanceValid(control))
-            control.Visible = false;
-        RemoveRewardControl(control);
-        InventoryGridNode.LayoutCards(force: true);
-        _ = AnimateRewardReflowAsync(previousPositions);
+        var before = _rewardEntries.Keys.ToDictionary(row => row, row => row.Position.Y + InventoryGridNode.Position.Y);
+        LayoutRows();
+        if (!PanelNode.Visible) return;
+        _reflowTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        foreach (var (row, y) in before) {
+            float target = row.Position.Y;
+            row.Position = new Vector2(row.Position.X, y - InventoryGridNode.Position.Y);
+            _reflowTween.TweenProperty(row, "position:y", target, RewardReflowDuration);
+        }
     }
 
-    private Dictionary<Control, Vector2> CaptureRewardPositions()
-    {
-        var positions = new Dictionary<Control, Vector2>();
-        if (InventoryGridNode == null)
-            return positions;
-
-        foreach (var child in InventoryGridNode.GetChildren())
-        {
-            if (child is not Control control)
-                continue;
-            if (!control.Visible)
-                continue;
-            positions[control] = control.Position;
-        }
-
-        return positions;
+    private void PositionSummary() {
+        // Keep Skip outside the original set of rows, even as claimed rewards collapse.
+        var list = InventoryGridNode.GetParent<Control>();
+        float margin = Mathf.Min(InventoryGridNode.TopPadding, 166f);
+        var header = PanelNode.GetNode<Control>("Header");
+        header.Position = new Vector2(header.Position.X, list.Position.Y + margin - 178f);
+        float bottom = list.Position.Y + list.Size.Y - margin;
+        FinishButton.Position = new Vector2(FinishButton.Position.X, bottom + 46f);
+        Message.Position = new Vector2(Message.Position.X, bottom + 6f);
+        Message.Text = string.Empty;
+        header.GetNode<Label>("Victory").Text = I18n.Tr("ui.reward.victory", "战斗胜利");
+        FinishButton.Text = I18n.Tr("ui.reward.skip", "跳过奖励");
     }
 
-    private async System.Threading.Tasks.Task AnimateRewardReflowAsync(
-        Dictionary<Control, Vector2> previousPositions
-    )
-    {
-        if (InventoryGridNode == null || previousPositions == null || previousPositions.Count == 0)
-            return;
-
-        var toAnimate = new List<(Control control, Vector2 from, Vector2 to)>();
-
-        foreach (var pair in previousPositions)
-        {
-            var control = pair.Key;
-            if (!GodotObject.IsInstanceValid(control) || !control.Visible)
-                continue;
-
-            Vector2 target = control.Position;
-            Vector2 from = pair.Value;
-            if (from.DistanceSquaredTo(target) < 0.25f)
-                continue;
-
-            toAnimate.Add((control, from, target));
-        }
-
-        if (toAnimate.Count == 0)
-            return;
-
-        InventoryGridNode.SetLayoutSuppressed(true);
-        foreach (var entry in toAnimate)
-            entry.control.Position = entry.from;
-
-        var tween = CreateTween();
-        tween.SetParallel(true);
-        tween.SetEase(Tween.EaseType.Out);
-        tween.SetTrans(Tween.TransitionType.Cubic);
-
-        foreach (var entry in toAnimate)
-            tween.TweenProperty(entry.control, "position", entry.to, RewardReflowDuration);
-
-        await ToSignal(tween, Tween.SignalName.Finished);
-
-        InventoryGridNode.SetLayoutSuppressed(false);
-        InventoryGridNode.LayoutCards(force: true);
+    private void RefreshCoins() {
+        var node = _completeNodeOnClose;
+        var coins = PanelNode.GetNode<Control>("Header/Coins");
+        coins.Visible = IsInstanceValid(node) && node.IsInsideTree() && node.State != LevelNode.LevelState.Completed;
+        if (!coins.Visible) return;
+        string amount = $"+{GetElectricityCoinReward(node)}";
+        coins.GetNode<Label>("Amount").Text = amount;
+        coins.AccessibilityName = $"{I18n.Tr("ui.statistics.coins", "电力币")} {amount}";
     }
 
-    private void TryCloseIfDone()
-    {
-        if (_isSkillRewardOpen)
-            return;
-        if (_isTalentTreeOpen)
-            return;
-        if (_rewardEntries.Count > 0)
-            return;
+    private void SkipRewards() {
+        if (_closing || _isSkillRewardOpen || _isTalentTreeOpen) return;
         CloseReward();
     }
 
-    private void CloseReward()
-    {
+    private void TryCloseIfDone() {
+        if (!_isSkillRewardOpen && !_isTalentTreeOpen && _rewardEntries.Count == 0) CloseReward();
+    }
+
+    private void CloseReward() {
+        if (_closing) return;
+        _closing = true;
+        FinishButton.Disabled = true;
+        InventoryGridNode.SetInputBlocked(true);
         HideTalentTooltip();
-        PlayOutroAnimation(() =>
-        {
-            if (BG != null)
-                BG.Modulate = new Color(1, 1, 1, 1);
+        _introTween?.Kill();
+        _outroTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        _outroTween.TweenProperty(PanelNode, "position:y", PanelNode.Position.Y + 12f, .14f);
+        _outroTween.TweenProperty(PanelNode, "modulate:a", 0f, .13f);
+        _outroTween.TweenProperty(BG, "modulate:a", 0f, .18f);
+        _outroTween.Finished += () => {
             Visible = false;
             TryCompleteNodeOnClose();
             QueueFree();
-        });
+        };
     }
 
-    private void SkipRewards()
-    {
-        _ = SkipRewardsAsync();
+    private void PlayIntroAnimation() {
+        RevealPage(PanelNode);
+        _introTween.TweenProperty(BG, "modulate:a", 1f, .19f).From(0f);
+        var header = PanelNode.GetNode<Control>("Header");
+        foreach (string side in new[] { "Left", "Right" })
+            _introTween.TweenProperty(header.GetNode<Line2D>(side), "scale:x", 1f, .38f).From(.04f);
+        int index = 0;
+        foreach (var row in _rewardEntries.Keys) row.Enter(.055f + index++ * .042f);
     }
 
-    private async Task SkipRewardsAsync()
-    {
-        if (_isTalentTreeOpen)
-            await CloseTalentRewardTreeAsync();
-        ResetSkillRewardPanel();
-        ClearRewardItems(clearStatic: true);
-        CloseReward();
-    }
-
-    private void SkipSkillRewardSelection()
-    {
-        if (!_isSkillRewardOpen || _pickedSkill)
-            return;
-
-        ResetSkillRewardPanel();
-    }
-
-    private void PlayIntroAnimation()
-    {
-        _outroTween?.Kill();
+    private void RevealPage(Control page) {
         _introTween?.Kill();
-        _maskTween?.Kill();
-
-        CachePanelTransform();
-        ResetFullScreenOverlayRect(BG);
-        ResetFullScreenOverlayRect(SkillMask);
-
-        if (BG != null)
-            BG.Modulate = new Color(1, 1, 1, 0);
-        if (SkillMask != null)
-        {
-            SkillMask.Modulate = new Color(1, 1, 1, 0);
-            SkillMask.Visible = false;
-        }
-
-        if (PanelNode != null)
-        {
-            PanelNode.Modulate = new Color(1, 1, 1, 0);
-            PanelNode.Position = _panelBasePosition + new Vector2(0, 36);
-            PanelNode.Scale = new Vector2(0.96f, 0.96f);
-        }
-
-        if (DecorNode != null)
-        {
-            DecorNode.Modulate = new Color(1, 1, 1, 0);
-            DecorNode.Scale = new Vector2(0.98f, 0.98f);
-        }
-
-        _introTween = CreateTween();
-        _introTween.SetParallel(true);
-
-        if (BG != null)
-            _introTween.TweenProperty(BG, "modulate:a", 1.0f, 0.25f);
-        if (PanelNode != null)
-        {
-            _introTween
-                .TweenProperty(PanelNode, "position", _panelBasePosition, 0.35f)
-                .SetTrans(Tween.TransitionType.Cubic)
-                .SetEase(Tween.EaseType.Out);
-            _introTween
-                .TweenProperty(PanelNode, "scale", Vector2.One, 0.35f)
-                .SetTrans(Tween.TransitionType.Cubic)
-                .SetEase(Tween.EaseType.Out);
-            _introTween
-                .TweenProperty(PanelNode, "modulate:a", 1.0f, 0.25f)
-                .SetEase(Tween.EaseType.Out);
-        }
-
-        _introTween.SetParallel(false);
-        _introTween.TweenInterval(0.08f);
-        _introTween.SetParallel(true);
-        if (DecorNode != null)
-        {
-            _introTween.TweenProperty(DecorNode, "modulate:a", 1.0f, 0.2f);
-            _introTween
-                .TweenProperty(DecorNode, "scale", Vector2.One, 0.2f)
-                .SetTrans(Tween.TransitionType.Sine)
-                .SetEase(Tween.EaseType.Out);
-        }
-    }
-
-    private void PlayOutroAnimation(Action onComplete)
-    {
-        _introTween?.Kill();
-        _outroTween?.Kill();
-        _maskTween?.Kill();
-
-        CachePanelTransform();
-
-        _outroTween = CreateTween();
-        _outroTween.SetParallel(true);
-
-        if (DecorNode != null)
-            _outroTween.TweenProperty(DecorNode, "modulate:a", 0.0f, 0.15f);
-        if (PanelNode != null)
-        {
-            _outroTween
-                .TweenProperty(PanelNode, "scale", new Vector2(0.96f, 0.96f), 0.2f)
-                .SetTrans(Tween.TransitionType.Sine)
-                .SetEase(Tween.EaseType.In);
-            _outroTween
-                .TweenProperty(
-                    PanelNode,
-                    "position",
-                    _panelBasePosition + new Vector2(0, 20),
-                    0.22f
-                )
-                .SetTrans(Tween.TransitionType.Cubic)
-                .SetEase(Tween.EaseType.In);
-            _outroTween.TweenProperty(PanelNode, "modulate:a", 0.0f, 0.2f);
-        }
-
-        if (BG != null)
-            _outroTween.TweenProperty(BG, "modulate:a", 0.0f, 0.22f);
-        if (SkillMask != null)
-        {
-            SkillMask.Visible = false;
-            SkillMask.Modulate = new Color(1, 1, 1, 0);
-        }
-
-        _outroTween.SetParallel(false);
-        _outroTween.TweenCallback(Callable.From(() => onComplete?.Invoke()));
-    }
-
-    private void ShowSkillMask(bool show)
-    {
-        if (SkillMask == null)
-            return;
-
-        _maskTween?.Kill();
-        if (show)
-        {
-            SkillMask.Visible = true;
-            SkillMask.Modulate = new Color(1, 1, 1, 0);
-            _maskTween = CreateTween();
-            _maskTween
-                .TweenProperty(SkillMask, "modulate:a", 1.0f, 0.18f)
-                .SetEase(Tween.EaseType.Out)
-                .SetTrans(Tween.TransitionType.Sine);
-        }
-        else
-        {
-            _maskTween = CreateTween();
-            _maskTween
-                .TweenProperty(SkillMask, "modulate:a", 0.0f, 0.16f)
-                .SetEase(Tween.EaseType.In)
-                .SetTrans(Tween.TransitionType.Sine);
-            _maskTween.TweenCallback(Callable.From(() => SkillMask.Visible = false));
-        }
-    }
-
-    private void CachePanelTransform()
-    {
-        if (_panelBaseCached || PanelNode == null)
-            return;
-
-        _panelBasePosition = PanelNode.Position;
-        _panelBaseCached = true;
-    }
-
-    private void UpdatePanelPivot()
-    {
-        if (PanelNode == null)
-            return;
-        PanelNode.PivotOffset = PanelNode.Size * 0.5f;
-        // Keep the HSR frame shader's pixel-space size in sync with the panel.
-        if (FrameBG?.Material is ShaderMaterial frameMaterial)
-            frameMaterial.SetShaderParameter("rect_size", PanelNode.Size);
+        page.Show();
+        var target = -page.Size * .5f;
+        _introTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Quart).SetEase(Tween.EaseType.Out);
+        _introTween.TweenProperty(page, "modulate:a", 1f, .17f).From(0f);
+        _introTween.TweenProperty(page, "position", target, .26f).From(target + new Vector2(0, 16));
     }
 
     private void TryCompleteNodeOnClose()
@@ -1749,7 +1160,7 @@ public partial class Reward : CanvasLayer
 
     private static string GetItemDescription(ItemID itemId)
     {
-        return ConsumeItem.GetItemDescription(itemId, I18n.Tr("ui.reward.item_use_select_character", "点击后选择角色"));
+        return ConsumeItem.GetItemDescription(itemId, I18n.Tr("ui.reward.item_use_select_character", "使用时选择角色"));
     }
 
     private static string ExtractCharacterKeyFromScenePath(string path)

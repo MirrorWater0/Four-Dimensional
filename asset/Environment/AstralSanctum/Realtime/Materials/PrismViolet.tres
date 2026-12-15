@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://cubd4wnbnflf5"]
+
+[ext_resource type="Shader" path="res://asset/Environment/AstralSanctum/Realtime/SacredMarble.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://asset/Environment/AstralSanctum/Realtime/Fields/marble_fields.res" id="2_relief"]
+
+[resource]
+resource_name = "PrismViolet"
+shader = ExtResource("1")
+shader_parameter/stone_relief = ExtResource("2_relief")
+shader_parameter/body = Vector3(0.23, 0.29, 0.4)
+shader_parameter/polish = 0.36

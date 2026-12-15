@@ -121,12 +121,11 @@ public partial class ActionCardRegression : Node {
         _battle.UpdataPlayerEnergySilently(20);
         var attack = Card(SkillID.BasicAttack);
         var defense = Card(SkillID.BasicDefense);
-        var guard = Card(SkillID.BasicGuard, 1);
-        guard.SetManualFriendlyTarget(_players[2]);
+        var secondDefense = Card(SkillID.BasicDefense, 1);
         int life = _enemy.Life, block = _players[0].Block, energy = _battle.PlayerEnergy, uses = _battle.UsedSkills.Count;
-        await attack.Effect(); await defense.Effect(); await guard.Effect();
+        await attack.Effect(); await defense.Effect(); await secondDefense.Effect();
         Require(_enemy.Life == life && _players[0].Block == block, "installation never executes damage or block");
-        Require(_battle.PlayerEnergy == energy - attack.CardEnergyCost - defense.CardEnergyCost - guard.CardEnergyCost,
+        Require(_battle.PlayerEnergy == energy - attack.CardEnergyCost - defense.CardEnergyCost - secondDefense.CardEnergyCost,
             "installation pays energy exactly once");
         Require(_battle.UsedSkills.Count == uses + 3, "installation records card-use events");
         ulong instance = attack.BattleCardInstanceId;
@@ -138,22 +137,15 @@ public partial class ActionCardRegression : Node {
         _battle.ActionCardTriggered += Trigger;
         uses = _battle.UsedSkills.Count; energy = _battle.PlayerEnergy;
         for (int round = 0; round < 2; round++) {
-            int before = _enemy.Life, beforeBlock = _players[0].Block, guardBlock = _players[2].Block;
+            int before = _enemy.Life, beforeBlock = _players[0].Block, guardBlock = _players[1].Block;
             await _battle.ResolveInstalledActionCardsAsync(CancellationToken.None);
             Require(before - _enemy.Life == 2 && _players[0].Block - beforeBlock == 5
-                && _players[2].Block - guardBlock == 3, "recurrent damage, block and chosen guard target");
+                && _players[1].Block - guardBlock == _players[0].Block - beforeBlock, "recurrent damage and self block on both owners");
         }
         Require(order.SequenceEqual(new[] { (_players[0], 0), (_players[0], 1), (_players[1], 0),
             (_players[0], 0), (_players[0], 1), (_players[1], 0) }), "formation and slot order");
         _battle.ActionCardTriggered -= Trigger;
         Require(_battle.PlayerEnergy == energy && _battle.UsedSkills.Count == uses, "recurrent execution has no payment or use events");
-        _players[2].State = Character.CharacterState.Dying;
-        _players[0].Life = 1;
-        int fallbackBlock = _players[0].Block;
-        await _battle.ResolveInstalledActionCardsAsync(CancellationToken.None);
-        Require(_players[0].Block == fallbackBlock + 8, "invalid guard target falls back to weakest living ally");
-        _players[2].State = Character.CharacterState.Normal;
-        _players[0].Life = _players[0].BattleMaxLife;
         _players[0].State = Character.CharacterState.Dying;
         life = _enemy.Life;
         await _battle.ResolveInstalledActionCardsAsync(CancellationToken.None);
@@ -298,7 +290,7 @@ public partial class ActionCardRegression : Node {
                     .Invoke(_battle.CharacterControl, new object[] { slot }));
                 int before = _enemy.Life;
                 typeof(CharacterControl).GetMethod("QueueCardPlay", BindingFlags.NonPublic | BindingFlags.Instance)
-                    .Invoke(_battle.CharacterControl, new object[] { slot, action, false });
+                    .Invoke(_battle.CharacterControl, new object[] { slot, action, false, false });
                 await Until(() => _battle.IsActionCardInstalled(action) && !ControlFlag("_isProcessingCardQueue"));
                 await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
                 var installedCard = _battle.ActionCardsUi.GetRack((PlayerCharacter)action.OwnerCharater)
@@ -313,7 +305,7 @@ public partial class ActionCardRegression : Node {
                         var ownerRack = _battle.ActionCardsUi.GetRack(_players[owner]);
                         int oldCount = ownerRack?.CardCount ?? 0;
                         Vector2 oldPosition = oldCount > 0 ? ownerRack.GetNode<Control>("Cards/Card0").Position : Vector2.Zero;
-                        await Card(_battle.GetInstalledActionCards(_players[owner]).Length == 1 ? SkillID.BasicDefense : SkillID.BasicGuard, owner)
+                        await Card(SkillID.BasicDefense, owner)
                             .Effect();
                         if (oldCount > 0)
                             Require(ownerRack.GetNode<Control>("Cards/Card0").Position.IsEqualApprox(oldPosition),
@@ -338,7 +330,7 @@ public partial class ActionCardRegression : Node {
                     .Invoke(_battle.CharacterControl, new object[] { incomingSlot }));
                 int energy = _battle.PlayerEnergy;
                 typeof(CharacterControl).GetMethod("QueueCardPlay", BindingFlags.NonPublic | BindingFlags.Instance)
-                    .Invoke(_battle.CharacterControl, new object[] { incomingSlot, incoming, false });
+                    .Invoke(_battle.CharacterControl, new object[] { incomingSlot, incoming, false, false });
                 await Until(() => _battle.ActionCardsUi.IsChoosingReplacement);
                 await Capture("03_replace.png");
                 PressEscape();

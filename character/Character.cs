@@ -57,6 +57,7 @@ public partial class Character : Node2D
             if (changed)
             {
                 RefreshDamageImmuneShield();
+                RefreshFormAuras();
                 BattleNode?.RefreshTurnOrderPreview();
             }
         }
@@ -109,10 +110,7 @@ public partial class Character : Node2D
         field ??= GetNodeOrNull<Control>("LifeBar/Block/SurvivabilityIcon");
     public ProgressBar LifeBar => field ??= GetNode<ProgressBar>("LifeBar");
     public ProgressBar BufferBar => field ??= GetNode<ProgressBar>("LifeBar/BufferBar");
-    private Control ActionDamagePreview => field ??= GetNodeOrNull<Control>("LifeBar/ActionDamagePreview");
-    private Label ActionDamagePreviewValue => field ??= GetNodeOrNull<Label>("LifeBar/ActionDamagePreview/Value");
     private Label ActionBlockPreview => field ??= GetNodeOrNull<Label>("LifeBar/ActionBlockPreview");
-    private ColorRect ActionDamagePreviewFill => field ??= GetNodeOrNull<ColorRect>("LifeBar/ActionDamagePreviewFill");
     public Label PowerIconLabel => field ??= GetNode<Label>("State/PowerIcon/Label");
     public Label SurvivabilityIconLabel =>
         field ??= GetNode<Label>("State/SurvivabilityIcon/Label");
@@ -122,6 +120,7 @@ public partial class Character : Node2D
     private ColorRect TurnOrderPreviewCircle =>
         field ??= GetNodeOrNull<ColorRect>("TurnOrderPreview/Circle");
     public Label TurnOrderPreviewLabel => field ??= GetNodeOrNull<Label>("TurnOrderPreview/Value");
+    [Export] public PackedScene MagicAttackEffect { get; set; }
     public TextureRect Hoverframe => field ??= GetNode<TextureRect>("Hoverframe");
     public CharacterShadow CharacterShadow => field ??= GetNodeOrNull<CharacterShadow>("CharacterShadow");
     public AnimatedSprite2D absorb => field ??= GetNode<AnimatedSprite2D>("Effect/absorb");
@@ -129,6 +128,9 @@ public partial class Character : Node2D
 
     [Export]
     public Node2D Sprite;
+
+    // Local offset from the old flat projection anchor to the actual art contact point.
+    [Export] public Vector2 StageFootOffset { get; set; } = new(0f, -44f);
     public AnimationPlayer TrailAnimation => field ??= GetNode<AnimationPlayer>("TrailAnimation");
     public Node2D trail => field ??= GetNode<Node2D>("Path2D");
     private Path2D TrailPath => trail as Path2D;
@@ -205,9 +207,7 @@ public partial class Character : Node2D
     private Tip _localSkillTooltip;
     public Vector2 OriginalPosition;
     private Tween _hurtMoveTween;
-    private Tween _spriteImpactTween;
-    private Vector2 _spriteRestScale;
-    private bool _spriteRestScaleCached;
+    private Tween _spriteFlashTween;
     private bool _dyingResolutionWasDeferred;
     private Tween _bufferBarTween;
     private Tween _lifeBarTween;
@@ -382,6 +382,8 @@ public partial class Character : Node2D
     public override void _Ready()
     {
         SetProcess(false);
+        if (ActionBlockPreview != null)
+            ActionBlockPreview.Draw += DrawBlockPreviewLeader;
 
         if (WarmupMode)
         {
@@ -396,6 +398,7 @@ public partial class Character : Node2D
         }
 
         RefreshDamageImmuneShield();
+        RefreshFormAuras();
         Hoverframe.MouseEntered += OnHoverEntered;
         Hoverframe.MouseExited += OnHoverExited;
         Hoverframe.GuiInput += OnHoverframeGuiInput;
@@ -871,10 +874,12 @@ public partial class Character : Node2D
     internal void RefreshBuffDrivenVisualState()
     {
         RefreshDamageImmuneShield();
-        if (Sprite == null || !GodotObject.IsInstanceValid(Sprite))
-            return;
+        RefreshFormAuras();
+        SetInvisibleVisual(HasActiveStartActionBuff(Buff.BuffName.Invisible));
+    }
 
-        bool hasInvisible = HasActiveStartActionBuff(Buff.BuffName.Invisible);
+    internal void SetInvisibleVisual(bool hasInvisible) {
+        if (!GodotObject.IsInstanceValid(Sprite)) return;
         if (_buffDrivenVisualInitialized && _hasInvisibleBuffVisual == hasInvisible)
             return;
 
@@ -1068,9 +1073,12 @@ public partial class Character : Node2D
             ResolveTurnStartPhase();
 
         OnActionStart();
+        PlayActionTrail(!(IsPlayer && BattleNode?.IsResolvingPlayerTeamActionPhase == true));
+    }
+
+    internal void PlayActionTrail(bool showActionTrail) {
         _customTrailPreviewVisible = false;
         RefreshCurvedTrailPreviewLine();
-        bool showActionTrail = !(IsPlayer && BattleNode?.IsResolvingPlayerTeamActionPhase == true);
         if (showActionTrail)
             TrailAnimation.Play("trail");
         _nextActionPreviewVisible = false;
@@ -1290,14 +1298,7 @@ public partial class Character : Node2D
         if (!ClearsBlockOnActionStart)
             return;
 
-        int blockLoss = Math.Max(0, Block);
-        if (StartActionBuffs != null)
-        {
-            foreach (var buff in StartActionBuffs.Where(x => x != null && x.Stack > 0))
-                blockLoss = buff.ModifyTurnStartBlockLoss(blockLoss);
-        }
-
-        Block -= blockLoss;
+        Block -= StartActionBuff.TurnStartBlockLoss(this);
         UpdataBlock(0);
 
         ClearOwnedSummonsBlock();
@@ -1315,7 +1316,7 @@ public partial class Character : Node2D
             .ToArray();
         for (int i = 0; i < ownedSummons.Length; i++)
         {
-            ownedSummons[i].Block = 0;
+            ownedSummons[i].Block -= StartActionBuff.TurnStartBlockLoss(ownedSummons[i]);
             ownedSummons[i].UpdataBlock(0);
         }
     }
@@ -1328,8 +1329,16 @@ public partial class Character : Node2D
             return;
 
         await battleNode.EndEmitS(this);
-        CreateTween().TweenProperty(trail, "modulate", new Color(1, 0, 0, 0), 0.2f);
+        FadeActionTrail();
         await ToSignal(GetTree().CreateTimer(0.2f), "timeout");
+        if (GodotObject.IsInstanceValid(this) && IsInsideTree()) StopActionTrail();
+    }
+
+    internal void FadeActionTrail() {
+        CreateTween().TweenProperty(trail, "modulate", new Color(1, 0, 0, 0), 0.2f);
+    }
+
+    internal void StopActionTrail() {
         TrailAnimation.Stop();
     }
 
@@ -1409,13 +1418,7 @@ public partial class Character : Node2D
             UpdataBlock(0);
         }
 
-        if (actualDamage > 0)
-            AudioManager.PlayHurt(this);
-        else if (blockedDamage > 0)
-            AudioManager.PlayBlockImpact(this);
-        SpawnDamageResultNumbers(incomingDamage, actualDamage, blockedDamage);
-        PlayHurtImpactTween(actualDamage, blockedDamage);
-        BattleNode?.PlayHitEffect(actualDamage, blockedDamage);
+        PlayDamageFeedback(incomingDamage, actualDamage, blockedDamage);
         if (actualDamage > 0)
             AnimateLifeBarsAfterDamage();
         else
@@ -1424,8 +1427,6 @@ public partial class Character : Node2D
         BattleNode?.RecordDamage(this, actualDamage, blockedDamage, source);
         if (actualDamage > 0)
             source?.OnDealUnblockedDamage(this, actualDamage, damageKind);
-
-        PlayHurtMoveTween(actualDamage, blockedDamage);
 
         if (Life == 0)
         {
@@ -1472,23 +1473,13 @@ public partial class Character : Node2D
             ? new Color(1.75f, 1.32f, 1.22f, 1f)
             : new Color(1.24f, 1.62f, 1.85f, 1f);
 
-        PlaySpriteImpactTween(
-            flashColor,
-            1.0f + 0.055f * impact,
-            1.0f - 0.045f * impact,
-            0.16f + 0.025f * impact
-        );
+        PlaySpriteFlash(flashColor, 0.16f + 0.025f * impact);
     }
 
     private void PlayPositiveImpactTween(Color flashColor, float strength = 1f)
     {
         float impact = Mathf.Clamp(strength, 0.65f, 1.35f);
-        PlaySpriteImpactTween(
-            flashColor,
-            1.0f - 0.028f * impact,
-            1.0f + 0.055f * impact,
-            0.18f + 0.03f * impact
-        );
+        PlaySpriteFlash(flashColor, 0.18f + 0.03f * impact);
     }
 
     public void PlayAbilityCardActivationPulse()
@@ -1505,10 +1496,8 @@ public partial class Character : Node2D
             return;
 
         float impact = Mathf.Clamp(strength, 0.75f, 1.5f);
-        PlaySpriteImpactTween(
+        PlaySpriteFlash(
             flashColor ?? new Color(1.55f, 1.48f, 0.78f, 1f),
-            1.0f + 0.025f * impact,
-            1.0f + 0.055f * impact,
             0.17f + 0.025f * impact
         );
 
@@ -1537,59 +1526,29 @@ public partial class Character : Node2D
         tween.TweenCallback(Callable.From(RefreshHoverframeVisual));
     }
 
-    private void PlaySpriteImpactTween(
-        Color flashColor,
-        float targetScaleX,
-        float targetScaleY,
-        float duration
-    )
+    private void PlaySpriteFlash(Color flashColor, float duration)
     {
         if (Sprite == null || !GodotObject.IsInstanceValid(Sprite))
             return;
 
-        Vector2 baseScale = GetSpriteRestScale();
-        Vector2 impactScale = new(baseScale.X * targetScaleX, baseScale.Y * targetScaleY);
-
-        _spriteImpactTween?.Kill();
+        _spriteFlashTween?.Kill();
         Sprite.Modulate = flashColor;
-        Sprite.Scale = baseScale;
-        Sprite.Scale = impactScale;
-        _spriteImpactTween = CreateTween();
-        _spriteImpactTween.SetParallel(true);
-        _spriteImpactTween
-            .TweenProperty(Sprite, "scale", baseScale, duration)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        _spriteImpactTween
+        Tween activeTween = CreateTween();
+        _spriteFlashTween = activeTween;
+        activeTween
             .TweenProperty(Sprite, "modulate", Colors.White, Math.Max(0.1f, duration * 0.82f))
             .SetTrans(Tween.TransitionType.Cubic)
             .SetEase(Tween.EaseType.Out);
-        Tween activeTween = _spriteImpactTween;
-        _spriteImpactTween.Finished += () =>
+        activeTween.Finished += () =>
         {
-            if (_spriteImpactTween != activeTween)
+            if (_spriteFlashTween != activeTween)
                 return;
 
             if (Sprite != null && GodotObject.IsInstanceValid(Sprite))
-            {
-                Sprite.Scale = baseScale;
                 Sprite.Modulate = Colors.White;
-            }
 
-            _spriteImpactTween = null;
+            _spriteFlashTween = null;
         };
-    }
-
-    private Vector2 GetSpriteRestScale()
-    {
-        if (!_spriteRestScaleCached)
-        {
-            Vector2 currentScale = Sprite?.Scale ?? Vector2.One;
-            _spriteRestScale = currentScale == Vector2.Zero ? Vector2.One : currentScale;
-            _spriteRestScaleCached = true;
-        }
-
-        return _spriteRestScale;
     }
 
     private static float ResolveLocalHitImpact(int actualDamage, int blockedDamage)
@@ -1694,21 +1653,14 @@ public partial class Character : Node2D
         BattleNode?.SyncPlayerLifeToGameInfo();
         if (actualHeal > 0)
         {
-            ScreenEffectOverlay.PlayHeal(this, actualHeal);
-            global::Number.Spawn(
-                this,
-                actualHeal.ToString("+0"),
-                new Color(0.36f, 1f, 0.48f, 1f),
-                Mathf.Clamp(0.86f + actualHeal / 48f, 0.86f, 1.18f)
-            );
-            PlayPositiveImpactTween(new Color(0.72f, 1.55f, 0.92f, 1f), actualHeal / 18f);
+            PlayHealGainVisual(actualHeal);
         }
 
         var effect = CharacterEffect.Spawn(this, "recover");
         if (State == CharacterState.Dying && canRevive && Life > 0)
         {
             State = CharacterState.Normal;
-            CreateTween().TweenProperty(this, "modulate", new Color(1, 1, 1, 1), 0.4f);
+            PlayLifePresence(true);
             BattleNode?.NotifyHandPreviewContextChanged();
         }
 
@@ -1729,7 +1681,7 @@ public partial class Character : Node2D
         if (BattleNode != null)
             await BattleNode.EmitCharacterDying(this, source);
 
-        CreateTween().TweenProperty(this, "modulate", new Color(1, 1, 1, 0), 0.4f);
+        PlayLifePresence(false);
         if (DyingBuffs != null)
             // Dying buffs can remove themselves from the list when triggered (Stack reaches 0).
             // Iterate over a snapshot to avoid skipping subsequent buffs.
@@ -1864,7 +1816,6 @@ public partial class Character : Node2D
         if (num > 0)
         {
             CharacterEffect.Spawn(this, "shield");
-            AudioManager.PlayBlockGain(this);
         }
         Block = Math.Clamp(Block + num, 0, 999);
         RefreshBlockDisplay();
@@ -1873,13 +1824,7 @@ public partial class Character : Node2D
 
         if (num > 0)
         {
-            global::Number.Spawn(
-                this,
-                "+" + num.ToString(),
-                new Color(180, 220, 255, 255) / 255,
-                Mathf.Clamp(0.82f + num / 56f, 0.82f, 1.12f)
-            );
-            PlayPositiveImpactTween(new Color(0.64f, 1.08f, 1.65f, 1f), num / 18f);
+            PlayBlockGainVisual(num);
             if (record)
                 BattleNode?.RecordBlockGain(this, num, source);
 
@@ -2047,7 +1992,7 @@ public partial class Character : Node2D
         await ToSignal(GetTree().CreateTimer(0.01f), "timeout");
     }
 
-    private void TryPlayIncreasePropertyEffect()
+    internal void TryPlayIncreasePropertyEffect()
     {
         ulong now = Time.GetTicksMsec();
         if (
@@ -2111,6 +2056,48 @@ public partial class Character : Node2D
         tween = null;
     }
 
+    private Tween _lifePresenceTween;
+    internal void PlayLifePresence(bool alive) {
+        StopTween(ref _lifePresenceTween);
+        _lifePresenceTween = CreateTween();
+        _lifePresenceTween.TweenProperty(this, "modulate", new Color(1, 1, 1, alive ? 1 : 0), 0.4f);
+    }
+
+
+
+    internal void PlayHealGainVisual(int actualHeal) {
+        ScreenEffectOverlay.PlayHeal(this, actualHeal);
+        global::Number.Spawn(
+            this,
+            actualHeal.ToString("+0"),
+            new Color(0.36f, 1f, 0.48f, 1f),
+            Mathf.Clamp(0.86f + actualHeal / 48f, 0.86f, 1.18f)
+        );
+        PlayPositiveImpactTween(new Color(0.72f, 1.55f, 0.92f, 1f), actualHeal / 18f);
+    }
+
+    internal void PlayBlockGainVisual(int num) {
+        AudioManager.PlayBlockGain(this);
+        global::Number.Spawn(
+            this,
+            "+" + num.ToString(),
+            new Color(180, 220, 255, 255) / 255,
+            Mathf.Clamp(0.82f + num / 56f, 0.82f, 1.12f)
+        );
+        PlayPositiveImpactTween(new Color(0.64f, 1.08f, 1.65f, 1f), num / 18f);
+    }
+
+    internal void PlayDamageFeedback(int incomingDamage, int actualDamage, int blockedDamage) {
+        if (actualDamage > 0)
+            AudioManager.PlayHurt(this);
+        else if (blockedDamage > 0)
+            AudioManager.PlayBlockImpact(this);
+        SpawnDamageResultNumbers(incomingDamage, actualDamage, blockedDamage);
+        PlayHurtImpactTween(actualDamage, blockedDamage);
+        BattleNode?.PlayHitEffect(actualDamage, blockedDamage);
+        PlayHurtMoveTween(actualDamage, blockedDamage);
+    }
+
     protected void SyncLifeBarsToCurrent(bool syncBufferValue)
     {
         if (LifeBar == null || BufferBar == null)
@@ -2155,55 +2142,37 @@ public partial class Character : Node2D
         RestoreProgressBarFillStyle(BufferBar, _defaultBufferBarFillStyle);
     }
 
-    internal void ShowActionOutcomePreview(int damage, int hits, int absorbedBlock, int blockGained,
-        bool approximate, bool truncated)
+    internal float GetBlockPreviewRight(int gain)
     {
-        bool alive = State == CharacterState.Normal && Life > 0;
-        string qualifier = truncated ? "（部分预览）" : approximate ? "（估算）" : "";
-        if (ActionDamagePreview != null)
-        {
-            bool showDamage = alive && !IsPlayer && hits > 0;
-            if (showDamage)
-            {
-                if (ActionDamagePreviewValue != null)
-                    ActionDamagePreviewValue.Text = Math.Max(0, damage).ToString();
-                ActionDamagePreview.TooltipText = $"本轮行动牌预计造成 {damage} 点生命伤害{qualifier}"
-                    + (absorbedBlock > 0 ? $"\n格挡吸收 {absorbedBlock} 点伤害" : "");
-            }
-            SetCombatReadoutVisible(ActionDamagePreview, showDamage);
-        }
-        if (ActionBlockPreview != null)
-        {
-            // Keep this a sibling of Block: the current-block label is hidden when Block == 0.
-            bool showBlock = alive && IsPlayer && blockGained > 0;
-            if (showBlock)
-            {
-                ActionBlockPreview.Text = $"+{blockGained}";
-                ActionBlockPreview.TooltipText = $"本轮行动牌预计新获得 {blockGained} 点格挡{qualifier}";
-            }
-            SetCombatReadoutVisible(ActionBlockPreview, showBlock);
-        }
-        if (ActionDamagePreviewFill != null)
-        {
-            int loss = Math.Clamp(damage, 0, Life);
-            bool showFill = alive && !IsPlayer && loss > 0 && BattleMaxLife > 0;
-            if (showFill)
-            {
-                float currentRatio = Mathf.Clamp((float)Life / BattleMaxLife, 0f, 1f);
-                float remainingRatio = Mathf.Clamp((float)(Life - loss) / BattleMaxLife, 0f, 1f);
-                // Overlay only the health predicted to be lost; leave the real health/buffer values intact.
-                ActionDamagePreviewFill.Position = new Vector2(LifeBar.Size.X * remainingRatio, 0f);
-                ActionDamagePreviewFill.Size = new Vector2(LifeBar.Size.X * (currentRatio - remainingRatio), LifeBar.Size.Y);
-            }
-            SetCombatReadoutVisible(ActionDamagePreviewFill, showFill);
-        }
+        // Forecast refresh runs before the label receives its new text.
+        if (gain <= 0 || ActionBlockPreview is not Label label) return 0f;
+        Font font = label.GetThemeFont("font");
+        return label.Position.X + font.GetStringSize($"+{gain}", fontSize: label.GetThemeFontSize("font_size")).X
+            + label.GetThemeConstant("outline_size");
+    }
+
+    private void DrawBlockPreviewLeader()
+    {
+        Label label = ActionBlockPreview;
+        Color color = label.GetThemeColor("font_color");
+        Vector2 origin = -label.Position;
+        Vector2 anchor = origin + new Vector2(-9, -8);
+        label.DrawPolyline([anchor, origin + new Vector2(-9, -31), origin + new Vector2(5, -45),
+            origin + new Vector2(17, -45)], new Color(color, 0.85f), 1.1f, true);
+        label.DrawCircle(anchor, 2.5f, color, true, -1, true);
+    }
+
+    internal void ShowActionBlockPreview(int blockGained, string qualifier)
+    {
+        if (ActionBlockPreview == null) return;
+        ActionBlockPreview.Text = $"+{blockGained}";
+        ActionBlockPreview.TooltipText = $"本轮结束前预计新获得 {blockGained} 点格挡{qualifier}";
+        SetCombatReadoutVisible(ActionBlockPreview, State == CharacterState.Normal && Life > 0);
     }
 
     internal void HideActionOutcomePreview(bool immediate = false)
     {
-        SetCombatReadoutVisible(ActionDamagePreview, false, immediate);
         SetCombatReadoutVisible(ActionBlockPreview, false, immediate);
-        SetCombatReadoutVisible(ActionDamagePreviewFill, false, immediate);
     }
 
     private void RefreshBlockDisplay(bool immediate = false)
@@ -2245,19 +2214,21 @@ public partial class Character : Node2D
         if (visible)
         {
             control.Visible = true;
-            control.Scale = animation.BaseScale * BlockDisplayShowScaleFactor;
+            // Keep the block leader anchored and inside its measured space while fading in.
+            control.Scale = control == ActionBlockPreview ? animation.BaseScale : animation.BaseScale * BlockDisplayShowScaleFactor;
             Color transparent = animation.BaseModulate;
             transparent.A = 0f;
             control.Modulate = transparent;
             animation.Tween = control.CreateTween();
             animation.Tween.SetParallel(true);
             animation.Tween.TweenProperty(control, "modulate", animation.BaseModulate, BlockDisplayFadeDuration);
-            animation.Tween.TweenProperty(control, "scale", animation.BaseScale, BlockDisplayFadeDuration)
-                .SetEase(Tween.EaseType.Out);
+            if (control != ActionBlockPreview)
+                animation.Tween.TweenProperty(control, "scale", animation.BaseScale, BlockDisplayFadeDuration)
+                    .SetEase(Tween.EaseType.Out);
             return;
         }
 
-        if (control.Visible)
+        if (control.Visible && control != ActionBlockPreview)
         {
             Buff.GhostExplode(
                 exitVisual ?? control,

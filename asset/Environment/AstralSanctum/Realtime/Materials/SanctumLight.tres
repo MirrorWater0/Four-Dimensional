@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://asset/Environment/AstralSanctum/Realtime/Aether.gdshader" id="1"]
+
+[resource]
+resource_name = "SanctumLight"
+shader = ExtResource("1")
+shader_parameter/radiance = Vector3(3.35, 2.63, 1.78)
+shader_parameter/motion_strength = 0.0

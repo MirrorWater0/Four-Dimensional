@@ -9,6 +9,7 @@ uniform vec4 ring_color : source_color = vec4(0.76, 0.83, 0.87, 1.0);
 uniform float available : hint_range(0.0, 1.0) = 0.0;
 uniform float hover : hint_range(0.0, 1.0) = 0.0;
 uniform float completed : hint_range(0.0, 1.0) = 0.0;
+uniform float glint_phase = 0.0;
 uniform bool echo_only = false;
 uniform bool legend = false;
 
@@ -63,19 +64,20 @@ void fragment() {
     vec2 p = (UV-0.5)*(legend ? 34.0 : 48.0);
     float px = max(fwidth(p.x), fwidth(p.y));
     float aa = max(0.5*px,0.12);
-    float pen = max(1.05+0.25*available+0.25*hover,0.58*px);
-    vec2 body = p/(1.0+0.085*hover-0.035*completed);
+    float revealed = (!legend && !echo_only && symbol != 7) ? 1.0 : available;
+    float pen = max(1.05+0.25*revealed+0.25*hover,0.58*px);
+    vec2 body = p/((symbol == 7 && !legend ? 0.68 : 1.0)+0.085*hover);
     float mark = coverage(glyph(body,symbol,pen),aa);
     if (change < 1.0 && symbol != previous_symbol) {
         float wipe = 1.0-smoothstep(-2.0,2.0,body.x+0.45*body.y-mix(-24.0,24.0,change));
         mark = mix(coverage(glyph(body,previous_symbol,pen),aa),mark,wipe);
     }
-    vec3 ink = mix(ring_color.rgb, vec3(0.89,0.94,0.96),legend ? 0.12 : 0.28+0.20*hover);
+    vec3 ink = mix(ring_color.rgb, vec3(0.89,0.94,0.96),legend ? 0.12 : 0.43+0.16*hover);
     float backing = 0.0;
     float alpha = mark;
     if (!legend && !echo_only) {
-        // Clear just the route under the pictogram; do not enclose every shape in a ring.
-        backing = (1.0-smoothstep(12.0,21.5,length(p)))*0.96;
+        // Composite with the glyph so the nearer icon covers rear strokes without toggling visibility.
+        backing = symbol == 7 ? 1.0-smoothstep(9.0,13.0,length(p)) : 1.0-smoothstep(15.0,21.5,length(p));
         float reach = mix(22.5,18.6,hover);
         vec2 k = abs(p);
         float bracket = min(seg(k,vec2(reach-4.2,reach-5.0),vec2(reach,reach-5.0)),seg(k,vec2(reach,reach-5.0),vec2(reach,reach-9.0)));
@@ -86,11 +88,19 @@ void fragment() {
         vec2 c = p-vec2(13,15);
         float checkmark = min(seg(c,vec2(-4,0),vec2(-1,3)),seg(c,vec2(-1,3),vec2(5,-3)));
         float draw_on = 1.0-smoothstep(-aa,aa,c.x-mix(-6.5,7.0,completed));
-        alpha = max(alpha,coverage(checkmark-1.0,aa)*draw_on*completed);
+        float tick = coverage(checkmark-1.08,aa)*draw_on*smoothstep(0.0,0.24,completed);
+        alpha = max(alpha,tick);
         backing = max(backing,coverage(length(c)-6.2,aa)*completed);
-        ink *= mix(0.78,1.0,max(available, max(completed,hover)));
+        ink *= mix(0.96,1.0,max(revealed,hover));
+        if (completed > 0.0) {
+            float phase = fract(TIME / 5.0 + glint_phase);
+            float sweep = 1.0-smoothstep(0.0,5.0,abs(p.x+0.38*p.y-mix(-26.0,26.0,phase*5.0)));
+            float pulse = sin(completed*3.14159);
+            ink = mix(ink, vec3(0.60,0.97,1.0), tick*0.94);
+            ink += vec3(0.28,0.54,0.62)*(sweep*0.55*completed + pulse);
+        }
     }
     float total = alpha + backing*(1.0-alpha);
-    vec3 rgb = (ink*alpha + vec3(0.12,0.14,0.16)*backing*(1.0-alpha))/max(total,0.0001);
+    vec3 rgb = (ink*alpha + vec3(0.028,0.075,0.165)*backing*(1.0-alpha))/max(total,0.0001);
     COLOR *= vec4(rgb,total*ring_color.a);
 }

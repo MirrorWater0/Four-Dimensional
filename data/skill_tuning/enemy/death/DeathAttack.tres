@@ -13,6 +13,6 @@ Values = Dictionary[String, int]({
 "ExhaustAfterExecutions": 0,
 "HitCount": 2,
 "Multiplier": 1,
-"WeakenStacks": 1,
+"WeakenStacks": 0,
 "statusNum": 0
 })

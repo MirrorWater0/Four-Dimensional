@@ -19,4 +19,13 @@ public partial class CharacterControl
 
         _pileCardHolderPoolPrewarmed = true;
     }
+
+    public override void _ExitTree()
+    {
+        // These holders are detached while pooled, so deleting the Battle cannot free them.
+        while (_pileCardHolderPool.TryPop(out var holder))
+            if (IsInstanceValid(holder)) holder.QueueFree();
+        _pileCardHolderPoolPrewarmed = false;
+        base._ExitTree();
+    }
 }

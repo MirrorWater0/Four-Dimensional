@@ -6,8 +6,8 @@ uniform float thickness : hint_range(0.0, 1.0) = 0.25;        // Width of the ba
 uniform float cross_size : hint_range(0.0, 1.0) = 0.8;        // Length of the bars (keep < 1.0 to avoid touching edges)
 uniform float softness : hint_range(0.0, 0.1) = 0.01;         // Edge smoothing
 
-void fragment() {
-    vec2 uv = UV - 0.5;
+vec4 buff_icon_sample(vec2 icon_uv) {
+    vec2 uv = icon_uv - 0.5;
     vec2 d = abs(uv);
     float aa = max(max(fwidth(d.x), fwidth(d.y)), 0.0015);
     float edge = max(softness, aa);
@@ -30,5 +30,8 @@ void fragment() {
     // Combine them
     float shape = max(vertical_bar, horizontal_bar);
 
-    COLOR *= vec4(color.rgb, shape * color.a);
+    return vec4(color.rgb, shape * color.a);
 }
+
+#define BUFF_SHARED_ART
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

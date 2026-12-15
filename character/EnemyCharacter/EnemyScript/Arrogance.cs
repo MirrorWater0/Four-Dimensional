@@ -33,7 +33,7 @@ public partial class ArroganceRegedit : EnemyRegedit
     {
         CharacterName = "Arrogance";
         PortaitPath = "res://asset/EnemyCharater/Arrogance.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/Arrogance.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/Arrogance.tscn";
         SkillIDs = [SkillID.ArroganceAttack, SkillID.ArroganceSurvive, SkillID.ArroganceSpecial];
         // 眩晕结束后追击蓄势，吞噬铺易伤，再连续两次全阵压制。
         IntentionCycle =

@@ -187,6 +187,8 @@ Godot 配置位于 `project.godot`：
 - Mariya：`character/PlayerCharacter/Mariya/*Skill.cs`
 - Nightingale：`character/PlayerCharacter/Nightingale/*Skill.cs`
 
+玩家角色技能按卡牌的实际类型归类：`*AttackSkill.cs`（攻击）、`*PermanentSkill.cs`（常驻）、`*SpecialSkill.cs`（特殊，含角色专属基础特殊牌）、`*AbilitySkill.cs`（能力）。
+
 新增技能流程：
 
 1. 在对应角色技能文件或无色技能文件中新增 `public class Xxx : Skill` 或 `public class Xxx : ColorlessSkill`。

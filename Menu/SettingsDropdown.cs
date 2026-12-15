@@ -14,6 +14,29 @@ public partial class SettingsDropdown : Button
         public Variant Metadata;
     }
 
+    [Export] public bool SettingsStyle { get; set; }
+    private Tween _popupTween;
+
+    public static bool DismissSettingsPopup() {
+        if (!IsInstanceValid(_openDropdown) || !_openDropdown.SettingsStyle) return false;
+        _openDropdown.ClosePopup();
+        return true;
+    }
+
+    public override void _Draw() {
+        if (!SettingsStyle) return;
+        var center = new Vector2(Size.X - 23f, Size.Y * 0.5f);
+        float sign = _popupPanel?.Visible == true ? -1f : 1f;
+        var ink = IsHovered() || HasFocus() ? Colors.White : VoyagePalette.Silver;
+        DrawLine(center + new Vector2(-6f, -3f * sign), center + Vector2.Down * (3f * sign), ink, 1.6f, true);
+        DrawLine(center + Vector2.Down * (3f * sign), center + new Vector2(6f, -3f * sign), ink, 1.6f, true);
+    }
+
+    public override void _Input(InputEvent input) {
+        if (!SettingsStyle || _popupPanel?.Visible != true || input is not InputEventMouseButton { Pressed: true } click) return;
+        if (!GetGlobalRect().HasPoint(click.Position) && !_popupPanel.GetGlobalRect().HasPoint(click.Position)) ClosePopup();
+    }
+
     private static SettingsDropdown _openDropdown;
 
     private readonly List<DropdownItem> _items = new();
@@ -130,7 +153,9 @@ public partial class SettingsDropdown : Button
         if (_popupPanel == null)
             return;
 
+        _popupTween?.Kill();
         _popupPanel.Visible = false;
+        QueueRedraw();
         if (_openDropdown == this)
             _openDropdown = null;
     }
@@ -153,6 +178,12 @@ public partial class SettingsDropdown : Button
         _openDropdown = this;
         UpdatePopupPosition();
         _popupPanel.Visible = true;
+        if (SettingsStyle) {
+            QueueRedraw();
+            _popupTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            _popupTween.TweenProperty(_popupPanel, "modulate:a", 1f, 0.15).From(0f);
+            _popupTween.TweenProperty(_popupPanel, "scale:y", 1f, 0.20).From(0.9f);
+        }
     }
 
     private void EnsurePopup()
@@ -334,7 +365,7 @@ public partial class SettingsDropdown : Button
     {
         string selectedText =
             _selectedIndex >= 0 && _selectedIndex < _items.Count ? _items[_selectedIndex].Text : string.Empty;
-        Text = string.IsNullOrEmpty(selectedText) ? "▼" : $"{selectedText}  ▼";
+        Text = SettingsStyle ? selectedText : string.IsNullOrEmpty(selectedText) ? "▼" : $"{selectedText}  ▼";
     }
 
     private void RefreshItemButtonTexts()
@@ -369,7 +400,7 @@ public partial class SettingsDropdown : Button
 
     private void OnVisibilityChanged()
     {
-        if (!Visible)
+        if (!IsVisibleInTree())
             ClosePopup();
     }
 }

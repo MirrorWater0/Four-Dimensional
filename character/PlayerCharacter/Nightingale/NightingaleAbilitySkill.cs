@@ -3,7 +3,7 @@ public partial class NightingaleAbilitySkill { }
 public partial class Search : AbilitySkill
 {
     private int SearchStacks => V(nameof(SearchStacks));
-
+    public override SkillRarity Rarity => SkillRarity.Uncommon;
     public override string SkillName { get; set; } = "搜寻";
     protected override SkillPlan BuildPlan()
     {
@@ -89,6 +89,26 @@ public partial class EternalDarkSkill : AbilitySkill
             ApplyBuffFriendly(
                 buffName: Buff.BuffName.EternalDark,
                 stacks: EternalDarkStacks,
+                target: TargetReference.Self
+            )
+        );
+    }
+}
+
+public partial class StarWard : AbilitySkill
+{
+    public override SkillRarity Rarity => SkillRarity.Rare;
+    private int ExtraPowerStacks => V(nameof(ExtraPowerStacks));
+
+    public override string SkillName { get; set; } = "星辉守势";
+
+    protected override SkillPlan BuildPlan()
+    {
+        return new SkillPlan(
+            this,
+            ApplyBuffFriendly(
+                buffName: Buff.BuffName.ExtraPower,
+                stacks: ExtraPowerStacks,
                 target: TargetReference.Self
             )
         );

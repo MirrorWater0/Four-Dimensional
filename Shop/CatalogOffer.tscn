@@ -1,0 +1,74 @@
+[gd_scene format=3]
+
+[sub_resource type="Gradient" id="light"]
+colors = PackedColorArray(0.6, 0.86, 0.94, 0.16, 0.6, 0.86, 0.94, 0)
+
+[sub_resource type="GradientTexture2D" id="fade"]
+gradient = SubResource("light")
+width = 128
+height = 4
+fill_to = Vector2(1, 0)
+
+[node name="Offer" type="Control"]
+custom_minimum_size = Vector2(296, 76)
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+
+[node name="Wash" type="TextureRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+modulate = Color(1, 1, 1, 0)
+mouse_filter = 2
+texture = SubResource("fade")
+expand_mode = 1
+
+[node name="Edge" type="ColorRect" parent="Wash"]
+anchor_bottom = 1.0
+offset_right = 2.0
+mouse_filter = 2
+color = Color(0.65, 0.86, 0.9, 1)
+
+[node name="Icon" type="Control" parent="."]
+offset_left = 8.0
+offset_top = 11.0
+offset_right = 62.0
+offset_bottom = 65.0
+mouse_filter = 2
+
+[node name="Name" type="Label" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 75.0
+offset_right = -96.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 1)
+vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="PriceBox" type="HBoxContainer" parent="."]
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -90.0
+offset_top = -16.0
+offset_right = -8.0
+offset_bottom = 16.0
+mouse_filter = 2
+alignment = 2
+theme_override_constants/separation = 5
+
+[node name="Price" type="Label" parent="PriceBox"]
+mouse_filter = 2
+theme_override_font_sizes/font_size = 19
+vertical_alignment = 1
+
+[node name="Rule" type="ColorRect" parent="."]
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -1.0
+mouse_filter = 2
+color = Color(0.65, 0.84, 0.9, 0.14)

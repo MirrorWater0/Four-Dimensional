@@ -27,8 +27,7 @@ public partial class Skill {
 
         // One windup for the entire attack. Impact visuals never wait for another
         // target's damage, death callbacks, or frame budget to finish.
-        CharacterEffect.Spawn(OwnerCharater, "explode");
-        await Task.Delay(300);
+        await PlayAttackWindupAsync();
         if (!CanResolveAreaAttack())
             return;
         var prepared = new bool[targetSnapshot.Length];
@@ -43,7 +42,7 @@ public partial class Skill {
                 Character[] liveTargets = targetSnapshot.Where(IsLiveAreaAttackTarget).Distinct().ToArray();
                 if (liveTargets.Length == 0)
                     return;
-                AudioManager.PlayAttack(OwnerCharater);
+                PlayAttackSound(OwnerCharater);
                 foreach (Character target in liveTargets)
                     SpawnAttackHitEffect(target, slashSequence, hit);
 

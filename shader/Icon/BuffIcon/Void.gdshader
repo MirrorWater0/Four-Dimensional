@@ -24,9 +24,9 @@ float ring_mask(float dist, float radius, float width)
     return smoothstep(width + aa, 0.0, abs(dist - radius));
 }
 
-void fragment()
+vec4 buff_icon_sample(vec2 icon_uv)
 {
-    vec2 uv = UV - 0.5;
+    vec2 uv = icon_uv - 0.5;
     float time = TIME * animation_speed;
     float dist = length(uv);
     float angle = atan(uv.y, uv.x);
@@ -57,5 +57,7 @@ void fragment()
     color += rim_color.rgb * (outer_ring * 0.8 + runes * 0.6);
     color += star_color.rgb * (stars + core * 0.35);
 
-    COLOR *= vec4(color, alpha);
+    return vec4(color, alpha);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

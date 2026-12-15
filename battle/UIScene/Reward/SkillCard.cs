@@ -121,7 +121,6 @@ public partial class SkillCard : Control
     private Vector2? _battleMotionTargetPosition;
     private Vector2? _battleMotionTargetScale;
     private int _baseDescriptionFontSize;
-    private int _textAdjustVersion;
     private Vector2 _baseScale = Vector2.One;
     // Selection can enlarge VisualTransform while the SkillCard root stays in its hand slot.
     // Pointer hover multiplies this baseline instead of replacing it.
@@ -136,6 +135,8 @@ public partial class SkillCard : Control
     private ColorRect _playableHighlight;
     private float _playableHighlightWidth = 0.2f;
     private bool _playableHighlightEnabled;
+    private Battle _highlightBattle;
+    private bool _enemyTargeted;
     private CanvasItem _cardEffectMaterialTarget;
     private Character[] _previewHostileTargets = Array.Empty<Character>();
     private Character[] _previewFriendlyTargets = Array.Empty<Character>();
@@ -151,7 +152,6 @@ public partial class SkillCard : Control
     private const int KeywordTooltipHoverDelayMs = 70;
     private static readonly Dictionary<Skill.SkillTypes, Texture2D> TypeIconCache = new();
     private static readonly Dictionary<SkillID, Texture2D> SkillIconCache = new();
-    private static readonly Dictionary<string, Texture2D> SkillPictureCache = new();
     private static readonly HashSet<string> MissingSkillPicturePaths = new(StringComparer.Ordinal);
     private static readonly string[] SkillPictureExtensions = [".png", ".jpg", ".jpeg", ".webp"];
     private const string DefaultSkillPicturePath = "res://asset/CardPicture/Colorless/Blade.jpg";
@@ -204,6 +204,12 @@ public partial class SkillCard : Control
     private Tip KeywordTooltip => _keywordTooltip ??= EnsureGlobalTooltip();
     private SkillRelatedCardPreview RelatedCardPreview =>
         _relatedCardPreview ??= EnsureRelatedCardPreview();
+
+    public override void _EnterTree()
+    {
+        if (_playableHighlightEnabled)
+            BindHighlightBattle(true);
+    }
 
     public override void _Ready()
     {
@@ -463,6 +469,8 @@ public partial class SkillCard : Control
         }
 
         CurrentSkill = skill;
+        if (_playableHighlightEnabled)
+            BindHighlightBattle(true);
         InvalidateHoverPreviewCache();
         ApplySkillToUi();
     }
@@ -526,7 +534,7 @@ public partial class SkillCard : Control
 
         CurrentSkill.UpdateDescription();
         string displayName = DisplayNameOverride ?? CurrentSkill.SkillName ?? string.Empty;
-        string descriptionText = CurrentSkill.Description ?? string.Empty;
+        string descriptionText = CardDescriptionText(CurrentSkill);
         string centeredEnergyText = BuildEnergyCostText(CurrentSkill, _energyCostAffordable);
         bool textChanged = false;
         if (NameLabel.Text != displayName)
@@ -550,6 +558,7 @@ public partial class SkillCard : Control
     {
         if (!IsInsideTree())
             return;
+        UpdateHandHeader(CurrentSkill);
 
         if (CurrentSkill == null)
         {
@@ -594,7 +603,7 @@ public partial class SkillCard : Control
         string skillTypeText = isStatusCard
             ? I18n.Tr("ui.encyclopedia.skill_type.status", "状态")
             : CurrentSkill.SkillType.GetDescription();
-        string descriptionText = CurrentSkill.Description ?? string.Empty;
+        string descriptionText = CardDescriptionText(CurrentSkill);
         string centeredEnergyText = BuildEnergyCostText(CurrentSkill, _energyCostAffordable);
         ApplyCardAccentColors(CurrentSkill);
         bool textChanged = false;
@@ -663,6 +672,7 @@ public partial class SkillCard : Control
 
         ApplyAccentModulate(CharacterAccent, characterColor);
         ApplyAccentFontColor(CharacterName, characterColor.Lerp(Colors.White, 0.38f));
+        OwnerPlate.BorderColor = new Color(characterColor, 0.85f);
         ApplyAccentModulate(OrnateFrame, GetOrnateFrameColor(rarityColor));
         ApplyAccentModulate(RarityPlate, rarityColor);
         ApplyAccentModulate(EnergyPlate, GetMutedAccentColor(characterColor, 0.52f));
@@ -729,6 +739,7 @@ public partial class SkillCard : Control
 
     public void SetEnergyCostText(string text)
     {
+        SetHandBadge(string.IsNullOrWhiteSpace(text));
         EnergyCost.Text = string.IsNullOrWhiteSpace(text)
             ? string.Empty
             : $"[center]{text}[/center]";
@@ -738,9 +749,8 @@ public partial class SkillCard : Control
     {
         string coloredCost =
             $"[font_size={EnergyCostNumberFontSize}][b][color=#{EnergyCostNumberTint.ToHtml()}]{costText}[/color][/b][/font_size]";
-        SetEnergyCostText(
-            I18n.Format("ui.reward.energy_cost", "耗能:{cost}", ("cost", coloredCost))
-        );
+        SetHandBadge(true);
+        EnergyCost.Text = $"[center]{coloredCost}[/center]";
     }
 
     public void SetEnergyCostAffordable(bool affordable)
@@ -763,9 +773,8 @@ public partial class SkillCard : Control
         if (skill.CanBePlayed)
         {
             string color = (affordable ? EnergyCostNumberTint : EnergyCostInsufficientNumberTint).ToHtml();
-            string coloredCost =
+            energyText =
                 $"[font_size={EnergyCostNumberFontSize}][b][color=#{color}]{skill.CardEnergyCostText}[/color][/b][/font_size]";
-            energyText = I18n.Format("ui.reward.energy_cost", "耗能:{cost}", ("cost", coloredCost));
         }
         else
         {
@@ -834,12 +843,38 @@ public partial class SkillCard : Control
         };
     }
 
+    private void BindHighlightBattle(bool enabled)
+    {
+        Battle battle = enabled && IsInsideTree() && CurrentSkill?.OwnerCharater is PlayerCharacter player
+            && IsInstanceValid(player) && CurrentSkill.IsActionCard ? player.BattleNode : null;
+        if (_highlightBattle != battle)
+        {
+            if (_highlightBattle != null)
+                _highlightBattle.EnemyAttackTargetsChanged -= RefreshHighlightColor;
+            _highlightBattle = battle;
+            if (battle != null)
+                battle.EnemyAttackTargetsChanged += RefreshHighlightColor;
+        }
+        // Keep the previous tint while the existing highlight fades out.
+        if (enabled)
+            RefreshHighlightColor();
+    }
+
+    private void RefreshHighlightColor()
+    {
+        bool targeted = _highlightBattle?.IsEnemyAttackTarget(CurrentSkill?.OwnerCharater) == true;
+        if (_enemyTargeted == targeted) return;
+        _enemyTargeted = targeted;
+        _playableHighlightMaterial.SetShaderParameter("enemy_targeted", targeted);
+    }
+
     public void SetPlayableHighlight(bool enabled, bool instant = false)
     {
         ColorRect highlight = EnsurePlayableHighlight();
         if (highlight == null || _playableHighlightMaterial == null)
             return;
 
+        BindHighlightBattle(enabled);
         float target = enabled ? _playableHighlightWidth : 0f;
         if (_playableHighlightEnabled == enabled && !instant)
         {
@@ -903,6 +938,7 @@ public partial class SkillCard : Control
 
         _playableHighlightTween?.Kill();
         _playableHighlightEnabled = source._playableHighlightEnabled;
+        BindHighlightBattle(_playableHighlightEnabled);
         highlight.Visible = sourceHighlight.Visible;
         _playableHighlightMaterial.SetShaderParameter(
             "width",
@@ -1379,7 +1415,7 @@ public partial class SkillCard : Control
         }
 
         if (hasCardPreviews && !SuppressRelatedCardPreview)
-            RelatedCardPreview?.ShowPreviews(relatedSkillIds, CurrentSkill, this);
+            RelatedCardPreview?.ShowPreviews(relatedSkillIds, CurrentSkill, this, hasText ? tip : null);
         else
             _relatedCardPreview?.HidePreviews();
     }
@@ -1409,7 +1445,7 @@ public partial class SkillCard : Control
 
     public void RefreshTextSizeFromSettings()
     {
-        ApplyDescriptionFontSizing(force: true);
+        ApplyDescriptionFontSizing();
         _keywordTooltip?.RefreshTextSizeFromSettings();
     }
 
@@ -1508,7 +1544,7 @@ public partial class SkillCard : Control
         };
     }
 
-    private void ApplyBattleMotionProgress(
+    internal void ApplyBattleMotionProgress(
         Vector2 startPosition,
         Vector2 targetPosition,
         Vector2 startScale,
@@ -1979,6 +2015,18 @@ public partial class SkillCard : Control
         shader?.SetShaderParameter("progress", 0f);
     }
 
+    // One batch can span both the hand and staggered overlay tweens.
+    public sealed class ExhaustBatch
+    {
+        private bool _started;
+
+        public void Play(SkillCard card, float duration)
+        {
+            card.PlayExhaustEffect(duration, card, playSound: !_started);
+            _started = true;
+        }
+    }
+
     public void PlayExhaustEffect(float duration = 0.8f)
     {
         PlayExhaustEffect(duration, this);
@@ -1988,15 +2036,16 @@ public partial class SkillCard : Control
     /// Plays the exhaust effect on the rendered card layer while the card root stays in its
     /// original layout slot. This preserves the card's on-screen position during the effect.
     /// </summary>
-    public void PlayExhaustEffectAtCurrentVisualTransform(float duration = 0.8f)
+    public void PlayExhaustEffectAtCurrentVisualTransform(float duration = 0.8f, bool playSound = true)
     {
-        PlayExhaustEffect(duration, CardVisualScaleHost);
+        PlayExhaustEffect(duration, CardVisualScaleHost, playSound);
     }
 
-    private void PlayExhaustEffect(float duration, Control visualTarget)
+    private void PlayExhaustEffect(float duration, Control visualTarget, bool playSound = true)
     {
         visualTarget ??= this;
-        AudioManager.PlayCardExhaust(this);
+        if (playSound)
+            AudioManager.PlayCardExhaust(this);
         ExhaustVfx.SpawnAt(visualTarget, GetExhaustVfxScale(visualTarget), duration);
 
         _progressTween?.Kill();
@@ -2222,7 +2271,6 @@ public partial class SkillCard : Control
     {
         TypeIconCache.Clear();
         SkillIconCache.Clear();
-        SkillPictureCache.Clear();
         MissingSkillPicturePaths.Clear();
         _defaultSkillIcon = null;
         _cardExhaustNoiseTexture = null;
@@ -2273,6 +2321,7 @@ public partial class SkillCard : Control
 
     public override void _ExitTree()
     {
+        BindHighlightBattle(false);
         if (_preserveSkillPreviewOnNextExitTree)
         {
             _preserveSkillPreviewOnNextExitTree = false;
@@ -2343,18 +2392,6 @@ public partial class SkillCard : Control
             if (MissingSkillPicturePaths.Contains(path))
                 continue;
 
-            if (
-                SkillPictureCache.TryGetValue(path, out Texture2D cachedTexture)
-                && cachedTexture != null
-            )
-                return cachedTexture;
-
-            if (!ResourceLoader.Exists(path))
-            {
-                MissingSkillPicturePaths.Add(path);
-                continue;
-            }
-
             Texture2D texture = PreloadeScene.GetTexture(path);
             if (texture == null)
             {
@@ -2362,7 +2399,6 @@ public partial class SkillCard : Control
                 continue;
             }
 
-            SkillPictureCache[path] = texture;
             return texture;
         }
 
@@ -2759,31 +2795,10 @@ public partial class SkillCard : Control
             _baseDescriptionFontSize = DefaultDescriptionFontSize;
     }
 
-    private async void QueueAdjustTextSizes()
+    private void ApplyDescriptionFontSizing()
     {
-        int version = ++_textAdjustVersion;
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-
-        if (!IsInsideTree() || version != _textAdjustVersion)
-            return;
-
-        AdjustDescriptionFont();
-    }
-
-    private void ApplyDescriptionFontSizing(bool force = false)
-    {
-        if (!AutoAdjustDescriptionTextSize)
-        {
-            _textAdjustVersion++;
-            ApplyPreferredDescriptionFontSize();
-            return;
-        }
-
         ApplyPreferredDescriptionFontSize();
-        if (force)
-            _textAdjustVersion++;
-
-        QueueAdjustTextSizes();
+        FitHandDescription();
     }
 
     private void ApplyPreferredDescriptionFontSize()

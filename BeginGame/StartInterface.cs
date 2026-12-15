@@ -103,7 +103,8 @@ public partial class StartInterface : CanvasLayer
     private Tween _fieldEmphasisTween;
     private Vector2 _parallaxOffset;
     private float _menuTime;
-    private bool _isCharacterSelectionTransitioning;
+    private Control TitleLayout => field ??= GetNode<Control>("Layout");
+    private Control FlowCurves => field ??= GetNode<Control>("FlowCurves");
     private bool _isContinuingGame;
     private bool _isExitingGame;
     private bool _menuHasAutosave;
@@ -387,52 +388,31 @@ public partial class StartInterface : CanvasLayer
 
     private void OpenCharacterSelection()
     {
-        _ = OpenCharacterSelectionAsync();
-    }
-
-    private async Task OpenCharacterSelectionAsync()
-    {
-        if (_isCharacterSelectionTransitioning || CharacterSelection != null)
+        if (CharacterSelection != null)
             return;
 
-        _isCharacterSelectionTransitioning = true;
-        PlayDeparture();
-        SceneTransitionLayer transitionLayer = SceneTransitionLayer.Ensure(this);
-
-        try
-        {
-            if (transitionLayer != null)
-                await transitionLayer.FadeToBlackAsync(CharacterSelectionTransitionDuration);
-
-            var overlay = CreateCharacterSelectionOverlay();
-            if (overlay == null)
-            {
-                if (transitionLayer != null)
-                    await transitionLayer.FadeFromBlackAsync(CharacterSelectionTransitionDuration);
-                return;
-            }
-
+        var overlay = CreateCharacterSelectionOverlay();
+        if (overlay == null)
+            return;
+        try {
             AddChild(overlay);
-            overlay.Open(
-                BuildDefaultRoster(),
-                RequiredCharacterSelectionCount,
-                BeginNewRunFromSelection,
-                playEnterAnimation: transitionLayer == null
-            );
+            overlay.Open(BuildDefaultRoster(), RequiredCharacterSelectionCount, BeginNewRunFromSelection);
+        } catch (Exception e) {
+            overlay.QueueFree();
+            GD.PushError($"Open character selection failed: {e}");
+        }
+    }
 
-            if (transitionLayer != null)
-                await transitionLayer.FadeFromBlackAsync(CharacterSelectionTransitionDuration);
-        }
-        catch (Exception e)
-        {
-            GD.PushError($"Open character selection transition failed: {e}");
-            if (transitionLayer != null)
-                await transitionLayer.FadeFromBlackAsync(CharacterSelectionTransitionDuration);
-        }
-        finally
-        {
-            _isCharacterSelectionTransitioning = false;
-        }
+    internal void SetRosterTravel(float progress) {
+        TitleLayout.Modulate = Colors.White with { A = 1f - Mathf.SmoothStep(0f, 0.56f, progress) };
+        float scale = Mathf.Lerp(1f, 0.84f, progress);
+        SetCrystalTravel(DimensionField, scale);
+        SetCrystalTravel(FlowCurves, scale);
+    }
+
+    private static void SetCrystalTravel(Control layer, float scale) {
+        layer.PivotOffset = layer.Size * new Vector2(0.96f, 0.38f);
+        layer.Scale = Vector2.One * scale;
     }
 
     private CharacterSelectionOverlay CreateCharacterSelectionOverlay()
@@ -599,7 +579,7 @@ public partial class StartInterface : CanvasLayer
     {
         string title = I18n.Tr("ui.start.title", "FOUR-DIMENSIONAL");
         if (TitleLabel != null)
-            TitleLabel.Text = title.Replace("-", "\n");
+            TitleLabel.Text = title;
         if (EyebrowLabel != null)
             EyebrowLabel.Text = I18n.Tr("ui.start.eyebrow", "STRATEGIC COMMAND / 战术指挥");
         if (ArchiveHeadTitle != null)

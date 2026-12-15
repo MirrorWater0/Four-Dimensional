@@ -34,10 +34,10 @@ public partial class ActionCardSlotsIcon : TextureRect {
         CountLabel.Text = capacity.ToString();
         TooltipText = I18n.Format(
             "battle.action_card_slots.tooltip",
-            "行动卡槽\n已安装：{installed}/{capacity}\n槽位上限：{maximum}\n满槽时打出行动牌可选择替换。",
+            "常驻卡槽\n已安装：{installed}/{capacity}\n槽位上限：{maximum}\n槽位已满时，新牌会替换最早安装的牌。",
             ("installed", installed),
             ("capacity", capacity),
-            ("maximum", Battle.MaxActionCardSlotsPerCharacter)
+            ("maximum", hasBattle ? battle.EffectiveMaxActionCardSlotsPerCharacter : Battle.MaxActionCardSlotsPerCharacter)
         );
     }
 }

@@ -28,9 +28,9 @@ float draw_line(float dist, float thickness, float smoothing) {
     return smoothstep(thickness + edge, thickness - edge, abs(dist));
 }
 
-void fragment() {
+vec4 buff_icon_sample(vec2 icon_uv) {
     // 归一化 UV 到 -0.5 ~ 0.5
-    vec2 uv = UV - 0.5;
+    vec2 uv = icon_uv - 0.5;
     float s = size * 0.5;
     float smoothing = max(0.025, fwidth(length(uv))); // 抗锯齿平滑度
 
@@ -65,5 +65,7 @@ void fragment() {
     vec3 final_rgb = magic_color.rgb;
     float final_alpha = clamp(final_shape + glow, 0.0, 1.0) * magic_color.a;
 
-    COLOR *= vec4(final_rgb, final_alpha);
+    return vec4(final_rgb, final_alpha);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

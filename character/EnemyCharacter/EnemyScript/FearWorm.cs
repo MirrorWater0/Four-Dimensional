@@ -38,7 +38,7 @@ public partial class FearWormRegedit : EnemyRegedit
     {
         CharacterName = "FearWorm";
         PortaitPath = "res://asset/EnemyCharater/FearWorm.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/FearWorm.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/FearWorm.tscn";
         HasAttackVulnerableIntention = true;
         SkillIDs = [SkillID.FearWormAttack, SkillID.FearWormTermin];
         // 梦魇起手，咬噬施加易伤，潜伏蓄势后进入随机段。

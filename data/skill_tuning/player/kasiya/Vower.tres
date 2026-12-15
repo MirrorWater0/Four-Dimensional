@@ -7,7 +7,7 @@ script = ExtResource("1_script")
 SkillKey = "Vower"
 DisplayName = "誓约者"
 Values = Dictionary[String, int]({
-"BaseDamage": 4,
+"BaseDamage": 7,
 "EnemyEnergyCost": 0,
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 0,

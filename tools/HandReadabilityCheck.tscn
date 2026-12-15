@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://battle/Diagnostics/HandReadabilityCheck.cs" id="1"]
+[ext_resource type="Theme" path="res://battle/UIScene/BattleUiTheme.tres" id="2"]
+
+[node name="HandReadabilityCheck" type="Control"]
+theme = ExtResource("2")
+script = ExtResource("1")

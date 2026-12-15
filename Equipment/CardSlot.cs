@@ -224,6 +224,10 @@ public partial class CardSlot : Control
         ConfigureIconOnlyReward(icon, RewardIconSize);
     }
 
+    internal Vector2 RewardIconCenter => IsInstanceValid(_rewardIcon)
+        ? _rewardIcon.GetGlobalTransformWithCanvas() * (_rewardIcon.Size * .5f)
+        : GetGlobalRect().GetCenter();
+
     public void ConfigureItemRewardStyle(ItemID itemId)
     {
         var icon = ConsumeItem.IconSence?.Instantiate<ColorRect>();

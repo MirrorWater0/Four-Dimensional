@@ -1,70 +1,103 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
 public partial class PartyDeckView : CanvasLayer {
-    private Control _shade;
-    private Control _panel;
+    private Control _shade, _panel;
     private ScrollContainer _scroll;
     private GridContainer _grid;
-    private Button _close;
-    private Tween _motion;
+    private PartyPanelHeader _header;
+    private readonly List<(Control Holder, Skill.SkillTypes Type, int Count)> _cards = [];
+    private Tween _motion, _reveal;
     private Task _closing;
-    private float _panelTop;
     internal event Action PanelClosing;
     internal bool IsClosing => _closing != null;
 
     public override void _Ready() {
         _shade = GetNode<Control>("Shade");
-        _panel = GetNode<Control>("Shade/Panel");
-        _panelTop = _panel.OffsetTop;
-        _close = GetNode<Button>("Shade/Panel/Body/Header/Close");
-        _scroll = GetNode<ScrollContainer>("Shade/Panel/Body/Scroll");
-        _grid = _scroll.GetNode<GridContainer>("Margin/Grid");
-        _close.Text = I18n.Tr("ui.party.close", "关闭");
-        _close.Pressed += () => { _ = CloseAsync(); };
+        _panel = _shade.GetNode<Control>("Mount/Panel");
+        _header = _panel.GetNode<PartyPanelHeader>("Header");
+        _scroll = _panel.GetNode<ScrollContainer>("Scroll");
+        _grid = _scroll.GetNode<GridContainer>("Grid");
+        _header.Close.Pressed += () => { _ = CloseAsync(); };
         _shade.Resized += FitPanel;
         FitPanel();
-        _scroll.Resized += FitColumns;
-        FitColumns();
     }
 
-    private void FitPanel() {
-        var hud = GetNodeOrNull<PlayerResourceState>("/root/Map/PlayerResourceState");
-        if (hud != null) _panel.OffsetLeft = hud.PartyPanelLeftInset;
-    }
-
-    private void FitColumns() {
-        var margin = _scroll.GetNode<MarginContainer>("Margin");
-        float width = _scroll.Size.X - margin.GetThemeConstant("margin_left") - margin.GetThemeConstant("margin_right")
-            - _scroll.GetVScrollBar().GetCombinedMinimumSize().X;
-        int gap = _grid.GetThemeConstant("h_separation");
-        _grid.Columns = Math.Clamp((int)((width + gap) / (CardPileOverlayUi.CardHolderSize.X + gap)), 1, CardPileOverlayUi.GridColumns);
-    }
+    private void FitPanel() => PartyPanelHeader.Fit(_shade, _panel);
 
     public void ShowCharacter(int index) {
         var info = GameInfo.PlayerCharacters[index];
-        var cards = info.GainedSkills;
-        GetNode<Label>("Shade/Panel/Body/Header/Title").Text = I18n.Format("ui.party.deck_title", "{name} · 牌堆（{count} 张）",
-            ("name", info.CharacterName), ("count", cards?.Count ?? 0));
-        _shade.Modulate = Colors.White with { A = 0f };
-        _panel.OffsetTop = _panelTop + CardPileOverlayUi.ContentSlideOffset;
-        _motion = CreateTween().SetParallel(true).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-        _motion.TweenProperty(_shade, "modulate:a", 1f, 0.22f);
-        _motion.TweenProperty(_panel, "offset_top", _panelTop, CardPileOverlayUi.ContentMoveDuration);
-        if (cards == null) return;
-        int ordinal = 0;
-        foreach (var group in cards.GroupBy(id => id)) {
+        string key = TalentTree.ResolveCharacterKey(info);
+        int power = TalentTree.GetEffectivePower(info), survival = TalentTree.GetEffectiveSurvivability(info);
+        foreach (var group in (info.GainedSkills ?? []).GroupBy(id => id)) {
             var holder = CardPileOverlayUi.CreateCardHolder(out var card);
             _grid.AddChild(holder);
-            CardPileOverlayUi.ApplyPreviewCard(card, group.Key, info.CharacterName, TalentTree.ResolveCharacterKey(info),
-                TalentTree.GetEffectivePower(info), TalentTree.GetEffectiveSurvivability(info), index);
+            CardPileOverlayUi.ApplyPreviewCard(card, group.Key, info.CharacterName, key, power, survival, index, fitDescription: true);
             if (card.CurrentSkill == null) { holder.QueueFree(); continue; }
             int count = group.Count();
-            if (count > 1) holder.AddChild(CardPileOverlayUi.CreateCountBadge(count));
-            holder.Show();
-            CardPileOverlayUi.PlayCardEntryAnimation(card, ordinal++);
+            if (count > 1) {
+                var badge = CardPileOverlayUi.CreateCountBadge(count);
+                badge.Text = $"×{count}";
+                badge.Position = new Vector2(190f, 351f);
+                badge.AddThemeColorOverride("font_color", new Color("f3d49c"));
+                holder.AddChild(badge);
+            }
+            card.Modulate = SkillButton.EnabledModulate;
+            _cards.Add((holder, card.CurrentSkill.SkillType, count));
+        }
+        int total = _cards.Sum(entry => entry.Count);
+        _header.Bind(info, I18n.Tr("ui.party.deck", "牌堆"), I18n.Format("ui.party.deck_summary", "{count} 张  /  {unique} 种",
+            ("count", total), ("unique", _cards.Count)));
+        _motion = PartyPanelHeader.Enter(_shade, _panel);
+        if (_cards.Count == 0) {
+            var empty = _panel.GetNode<Label>("Empty");
+            empty.Text = I18n.Tr("ui.party.deck_empty", "暂无卡牌");
+            empty.Show();
+            return;
+        }
+        var types = _cards.GroupBy(entry => entry.Type).OrderBy(group => group.Key).ToArray();
+        if (types.Length > 1) {
+            var tabs = new ButtonGroup();
+            AddFilter(tabs, null, I18n.Tr("ui.common.all", "全部"), total);
+            foreach (var group in types) {
+                string label = group.Key == Skill.SkillTypes.Status
+                    ? I18n.Tr("ui.encyclopedia.skill_type.status", "状态") : group.Key.GetDescription();
+                AddFilter(tabs, group.Key, label, group.Sum(entry => entry.Count));
+            }
+        }
+        Filter(null);
+    }
+
+    private void AddFilter(ButtonGroup tabs, Skill.SkillTypes? type, string label, int count) {
+        var tab = new Button {
+            Text = $"{label}  {count}", ToggleMode = true, ButtonGroup = tabs, ButtonPressed = type == null,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand, CustomMinimumSize = new Vector2(74f, 0f)
+        };
+        _panel.GetNode<HBoxContainer>("Filters").AddChild(tab);
+        tab.Toggled += active => { if (active && !IsClosing) Filter(type); };
+    }
+
+    private void Filter(Skill.SkillTypes? type) {
+        _reveal?.Kill();
+        _reveal = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Quart).SetEase(Tween.EaseType.Out);
+        _scroll.ScrollVertical = 0;
+        int ordinal = 0;
+        foreach (var (holder, kind, _) in _cards) {
+            holder.Visible = type == null || kind == type;
+            if (!holder.Visible) continue;
+            // The grid positions holders. Animate their own drawing transform, not the scroll extent.
+            holder.Modulate = Colors.White;
+            holder.Scale = Vector2.One;
+            if (ordinal >= CardPileOverlayUi.GridColumns * 2) continue;
+            float delay = .017f * (ordinal % CardPileOverlayUi.GridColumns) + .042f * (ordinal / CardPileOverlayUi.GridColumns);
+            ordinal++;
+            holder.PivotOffset = new Vector2(holder.Size.X * .5f, holder.Size.Y);
+            holder.Modulate = Colors.Transparent;
+            _reveal.TweenProperty(holder, "modulate:a", 1f, .18f).SetDelay(delay);
+            _reveal.TweenProperty(holder, "scale", Vector2.One, .27f).From(Vector2.One * .94f).SetDelay(delay);
         }
     }
 
@@ -72,21 +105,10 @@ public partial class PartyDeckView : CanvasLayer {
 
     private async Task PlayExitAsync() {
         PanelClosing?.Invoke();
-        _close.Disabled = true;
+        _header.Close.Disabled = true;
         _motion?.Kill();
-        _motion = CreateTween().SetParallel(true).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
-        int ordinal = 0;
-        Rect2 visible = _scroll.GetGlobalRect();
-        for (int i = _grid.GetChildCount() - 1; i >= 0; i--) {
-            var holder = _grid.GetChild<Control>(i);
-            if (!visible.Intersects(holder.GetGlobalRect())) continue;
-            float delay = Math.Min(ordinal++, 8) * 0.012f;
-            holder.PivotOffset = holder.Size * 0.5f;
-            _motion.TweenProperty(holder, "modulate:a", 0f, 0.12f).SetDelay(delay);
-            _motion.TweenProperty(holder, "scale", Vector2.One * 0.93f, 0.14f).SetDelay(delay);
-        }
-        _motion.TweenProperty(_panel, "offset_top", _panelTop + 18f, 0.20f);
-        _motion.TweenProperty(_shade, "modulate:a", 0f, 0.18f).SetDelay(0.055f);
+        _reveal?.Kill();
+        _motion = PartyPanelHeader.Exit(_shade, _panel);
         await ToSignal(_motion, Tween.SignalName.Finished);
         QueueFree();
     }

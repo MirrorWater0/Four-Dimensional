@@ -95,7 +95,7 @@ public partial class EnvyEliteRegedit : EnemyRegedit
     {
         CharacterName = "嫉妒";
         PortaitPath = "res://asset/EnemyCharater/Envy.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/Envy.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/Envy.tscn";
         SkillIDs = [SkillID.EnvyEliteAttack, SkillID.EnvyEliteSurvive, SkillID.EnvyEliteSpecial];
         // 刺击削生存，藏锋虚弱干扰，再夺辉削力量并成长。
         IntentionCycle = [SkillID.EnvyEliteAttack, SkillID.EnvyEliteSurvive, SkillID.EnvyEliteSpecial, random];
@@ -142,8 +142,8 @@ public partial class EnvyEliteSurvive : Skill
         return new SkillPlan(
             this,
             BlockStep(baseBlock: BaseBlock, multiplier: V("Multiplier")),
-            ApplyBuffHostile(Buff.BuffName.Weaken, V("WeakenStacks"), HostileTargetReference.All),
-            AddCardsStep(SkillID.DazeStatus, V("DazeCount"), BattleCardPileTarget.DiscardPileCards)
+            ApplyBuffHostile(Buff.BuffName.Frail, V("Stacks"), HostileTargetReference.All),
+            AddCardsStep(SkillID.DazeStatus, V("DazeCount"), BattleCardPileTarget.DrawPileCards)
         );
     }
 }

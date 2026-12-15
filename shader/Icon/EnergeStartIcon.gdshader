@@ -22,9 +22,9 @@ vec2 rotate(vec2 uv, float angle) {
     return vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
 }
 
-void fragment() {
+vec4 buff_icon_sample(vec2 icon_uv) {
     // 1. Center Coordinates (-1.0 to 1.0)
-    vec2 p = 2.0 * (UV - 0.5);
+    vec2 p = 2.0 * (icon_uv - 0.5);
 
     // 2. Animation
     float time = TIME;
@@ -52,6 +52,10 @@ void fragment() {
     float mask = smoothstep(0.0, edge_softness, dist_to_edge);
 
     // 7. Apply
-    COLOR = final_color;
-    COLOR.a *= glow * mask;
+    final_color.a *= glow * mask;
+    return final_color;
 }
+
+#define BUFF_SHARED_ART
+#define BUFF_UNMODULATED_ART
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

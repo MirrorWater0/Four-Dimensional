@@ -260,7 +260,8 @@ public partial class CharacterControl
     public async Task PlayHandCardExhaustAnimationAsync(
         PlayerCharacter player,
         IReadOnlyCollection<int> indexes,
-        float duration = CardPlayVanishDuration
+        float duration = CardPlayVanishDuration,
+        SkillCard.ExhaustBatch batch = null
     )
     {
         if (
@@ -274,13 +275,13 @@ public partial class CharacterControl
             return;
         }
 
-        if (!PlayHandCardExhaustEffectsAtIndexes(indexes, duration))
+        if (!PlayHandCardExhaustEffectsAtIndexes(indexes, duration, batch ?? new SkillCard.ExhaustBatch()))
             return;
 
         await WaitForHandCardExhaustAnimationAsync(duration);
     }
 
-    private bool TryPlayHandCardExhaustEffectAt(int index, float duration)
+    private bool TryPlayHandCardExhaustEffectAt(int index, float duration, SkillCard.ExhaustBatch batch)
     {
         if (!_uiBuilt || !IsCardIndexValid(index))
             return false;
@@ -290,13 +291,14 @@ public partial class CharacterControl
             return false;
 
         card.Button.Disabled = true;
-        card.PlayExhaustEffect(duration);
+        batch.Play(card, duration);
         return true;
     }
 
     private bool PlayHandCardExhaustEffectsAtIndexes(
         IReadOnlyCollection<int> indexes,
-        float duration
+        float duration,
+        SkillCard.ExhaustBatch batch
     )
     {
         if (indexes == null || indexes.Count == 0)
@@ -305,7 +307,7 @@ public partial class CharacterControl
         bool playedAny = false;
         foreach (int index in indexes)
         {
-            if (TryPlayHandCardExhaustEffectAt(index, duration))
+            if (TryPlayHandCardExhaustEffectAt(index, duration, batch))
                 playedAny = true;
         }
 
@@ -381,6 +383,7 @@ public partial class CharacterControl
             if (cards.Count == 0)
                 return;
 
+            var batch = new SkillCard.ExhaustBatch();
             float stagger = Math.Min(0.035f, 0.16f / Math.Max(1, cards.Count - 1));
             for (int i = 0; i < cards.Count; i++)
             {
@@ -393,7 +396,7 @@ public partial class CharacterControl
 
                 Tween exhaustTween = card.CreateTween();
                 exhaustTween
-                    .TweenCallback(Callable.From(() => card.PlayExhaustEffect(duration)))
+                    .TweenCallback(Callable.From(() => batch.Play(card, duration)))
                     .SetDelay(delay + 0.08f);
             }
 
@@ -416,7 +419,8 @@ public partial class CharacterControl
 
     public async Task PlayOwnedCardExhaustPreviewAnimationAsync(
         IReadOnlyList<StatusCardExhaustAnimationEntry> entries,
-        float duration = CardPlayVanishDuration
+        float duration = CardPlayVanishDuration,
+        SkillCard.ExhaustBatch batch = null
     )
     {
         if (entries == null || entries.Count == 0 || !IsInsideTree())
@@ -472,6 +476,7 @@ public partial class CharacterControl
             if (cards.Count == 0)
                 return;
 
+            batch ??= new SkillCard.ExhaustBatch();
             float stagger = Math.Min(0.04f, 0.18f / Math.Max(1, cards.Count - 1));
             for (int i = 0; i < cards.Count; i++)
             {
@@ -487,7 +492,7 @@ public partial class CharacterControl
 
                 Tween exhaustTween = card.CreateTween();
                 exhaustTween
-                    .TweenCallback(Callable.From(() => card.PlayExhaustEffect(duration)))
+                    .TweenCallback(Callable.From(() => batch.Play(card, duration)))
                     .SetDelay(delay + 0.12f);
             }
 
@@ -579,12 +584,13 @@ public partial class CharacterControl
         for (int i = 0; i < pileEntryCount; i++)
             overlayEntries.Add(entries[i]);
 
+        var batch = new SkillCard.ExhaustBatch();
         bool playedHandAnimation = false;
         int handOrder = 0;
         foreach (int handIndex in handIndexes)
         {
             int entryIndex = pileEntryCount + handOrder;
-            if (TryPlayHandCardExhaustEffectAt(handIndex, duration))
+            if (TryPlayHandCardExhaustEffectAt(handIndex, duration, batch))
             {
                 playedHandAnimation = true;
                 handOrder++;
@@ -603,6 +609,7 @@ public partial class CharacterControl
         if (overlayEntries.Count > 0)
             overlayAnimationTask = PlayDyingOwnedCardExhaustOverlayAnimationAsync(
                 overlayEntries,
+                batch,
                 duration
             );
 
@@ -613,6 +620,7 @@ public partial class CharacterControl
 
     private async Task PlayDyingOwnedCardExhaustOverlayAnimationAsync(
         IReadOnlyList<StatusCardExhaustAnimationEntry> entries,
+        SkillCard.ExhaustBatch batch,
         float duration = CardPlayVanishDuration
     )
     {
@@ -667,7 +675,7 @@ public partial class CharacterControl
                 float delay = stagger * i;
                 Tween exhaustTween = card.CreateTween();
                 exhaustTween
-                    .TweenCallback(Callable.From(() => card.PlayExhaustEffect(duration)))
+                    .TweenCallback(Callable.From(() => batch.Play(card, duration)))
                     .SetDelay(delay);
             }
 

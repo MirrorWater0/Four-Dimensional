@@ -22,8 +22,6 @@ public partial class Encyclopedia : Control
     private static readonly Vector2 EncyclopediaSkillCardDisplaySize = new(240f, 370f);
     private static readonly Vector2 EncyclopediaSkillCardHoverPadding = new(12f, 14f);
     private static readonly Vector2 EncyclopediaRelicButtonSize = new(230f, 74f);
-    private static readonly Vector2 EncyclopediaHomeButtonSize = new(0f, 196f);
-    private const float EncyclopediaRelicDetailWidth = 460f;
 
     private static readonly Dictionary<EncyclopediaModule, string> ModuleIconPaths = new()
     {
@@ -101,6 +99,7 @@ public partial class Encyclopedia : Control
         public PlayerCharacterKey? CharacterKey { get; init; }
         public SkillID? SkillId { get; init; }
         public RelicID? RelicId { get; init; }
+        public ItemID? ItemId { get; init; }
         public Buff.BuffName? BuffName { get; init; }
         public string EnemyKey { get; init; }
         public SkillTypeFilter SkillTypeFilter { get; init; }
@@ -110,7 +109,7 @@ public partial class Encyclopedia : Control
         public bool IsStatusCard { get; init; }
     }
 
-    private static readonly Dictionary<EncyclopediaModule, string> ModuleNames = new()
+    private readonly Dictionary<EncyclopediaModule, string> ModuleNames = new()
     {
         [EncyclopediaModule.Home] = I18n.Tr("ui.encyclopedia.title", "百科"),
         [EncyclopediaModule.Buffs] = I18n.Tr("ui.encyclopedia.module.buffs", "Buff图鉴"),
@@ -120,11 +119,12 @@ public partial class Encyclopedia : Control
         [EncyclopediaModule.Enemies] = I18n.Tr("ui.encyclopedia.module.enemies", "敌人"),
     };
 
-    private static readonly PackedScene SkillCardScene = GD.Load<PackedScene>(
-        "res://battle/UIScene/Reward/SkillCard.tscn"
-    );
+    private static PackedScene SkillCardScene =>
+        field ??= PreloadeScene.GetPackedScene("res://battle/UIScene/Reward/SkillCard.tscn");
 
+    private const ulong BuildBudgetUsec = 4000;
     private readonly Dictionary<EncyclopediaModule, List<EncyclopediaEntry>> _entries = new();
+    private readonly Dictionary<PlayerCharacterKey, List<EncyclopediaEntry>> _skillEntries = new();
     private readonly Dictionary<EncyclopediaModule, Button> _moduleButtons = new();
     private readonly Dictionary<Button, EncyclopediaEntry> _buttonEntries = new();
     private readonly Dictionary<PlayerCharacterKey, Button> _characterFilterButtons = new();
@@ -138,31 +138,28 @@ public partial class Encyclopedia : Control
     private readonly List<ScrollFeelState> _scrollFeelStates = new();
 
     private ColorRect _backdrop;
+    private Control _home;
+    private HBoxContainer _covers;
+    private Control _body;
     private Control _rail;
-    private TextureRect _railDeco;
     private HBoxContainer _header;
-    private VBoxContainer _contentRoot;
+    private HBoxContainer _moduleNavigationPanel;
+    private Label _emptyLabel;
     private HBoxContainer _searchRow;
     private LineEdit _searchBox;
-    private Label _titleLabel;
     private Label _moduleTitle;
     private Label _countLabel;
     private HBoxContainer _characterFilterRow;
     private RichTextLabel _detailLabel;
     private Control _detailPanel;
     private Control _skillGridPanel;
-    private MarginContainer _gridMargin;
-    private Control _frameDecor;
     private ScrollContainer _gridScroll;
     private GridContainer _skillGrid;
     private VBoxContainer _skillFilterPanel;
     private ScrollContainer _filterScroll;
-    private VBoxContainer _moduleNavigationPanel;
     private SettingsDropdown _skillSortOption;
     private Button _allSkillRarityFilterButton;
-    private CenterContainer _detailCardHost;
     private CenterContainer _detailIconHost;
-    private SkillCard _detailSkillCard;
 
     private EncyclopediaModule _currentModule = EncyclopediaModule.Home;
     private PlayerCharacterKey _selectedSkillCharacter = PlayerCharacterKey.Echo;
@@ -173,6 +170,8 @@ public partial class Encyclopedia : Control
     private EncyclopediaEntry _selectedEntry;
     private int _resultRefreshVersion;
     private int _observedSkillTuningRevision;
+    private Task _prepareSkills;
+    private Task _prepareEnemies;
     private Tween _interfaceTween;
     private bool _isClosing;
 
@@ -196,9 +195,8 @@ public partial class Encyclopedia : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
-        BuildCatalog();
         BindUi();
-        BindTuningEditor();
+        _tuningPanel = GetNode<Control>(TuningPanelPath);
         BindEnemyEditor();
         SelectModule(EncyclopediaModule.Home);
         _observedSkillTuningRevision = SkillTuning.Revision;
@@ -211,18 +209,19 @@ public partial class Encyclopedia : Control
     {
         UpdateScrollFeel((float)delta);
 
-        if (EnemyTuning.Revision != _observedEnemyTuningRevision) {
-            _observedEnemyTuningRevision = EnemyTuning.Revision;
-            RefreshEnemyTuningCatalog();
-        }
-
-        if (SkillTuning.Revision == _observedSkillTuningRevision)
-            return;
-
+        bool skillsChanged = SkillTuning.Revision != _observedSkillTuningRevision;
+        bool enemiesChanged = EnemyTuning.Revision != _observedEnemyTuningRevision;
+        // The first lazy load also increments Revision; there is no earlier data to invalidate.
+        bool refreshSkills = skillsChanged && _observedSkillTuningRevision != 0;
+        bool refreshEnemies = enemiesChanged && _observedEnemyTuningRevision != 0;
         _observedSkillTuningRevision = SkillTuning.Revision;
-        RefreshSkillTuningCatalog();
-        RefreshTuningEditorRevision();
-        RefreshEnemyTuningCatalog();
+        _observedEnemyTuningRevision = EnemyTuning.Revision;
+        if (refreshSkills) {
+            RefreshSkillTuningCatalog();
+            RefreshTuningEditorRevision();
+        }
+        if (refreshSkills || refreshEnemies)
+            RefreshEnemyTuningCatalog();
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -236,6 +235,7 @@ public partial class Encyclopedia : Control
 
     public override void _ExitTree()
     {
+        _resultRefreshVersion++;
         _interfaceTween?.Kill();
         _interfaceTween = null;
         _skillSortOption?.ClosePopup();
@@ -245,13 +245,18 @@ public partial class Encyclopedia : Control
     private void BindUi()
     {
         _backdrop = GetNode<ColorRect>("Backdrop");
-        _frameDecor = GetNodeOrNull<Control>("FrameDecor");
         _header = GetNode<HBoxContainer>("ScreenMargin/Root/Header");
-        _rail = GetNode<Control>("ScreenMargin/Root/Body/Rail");
-        _railDeco = GetNodeOrNull<TextureRect>("ScreenMargin/Root/Body/Rail/RailDeco");
-        _contentRoot = GetNode<VBoxContainer>("ScreenMargin/Root/Body/Content");
+        _home = GetNode<Control>("ScreenMargin/Root/Home");
+        _covers = _home.GetNode<HBoxContainer>("Covers");
+        _body = GetNode<Control>("ScreenMargin/Root/Body");
+        _rail = _body.GetNode<Control>("Rail");
+        _header.GetNode<Label>("TitleBlock/Title").Text = ModuleNames[EncyclopediaModule.Home];
+        _moduleNavigationPanel = _header.GetNode<HBoxContainer>("ModuleNavigationPanel");
+        var reset = _rail.GetNode<Button>("RailMargin/RailVBox/ResetFilters");
+        reset.Text = I18n.Tr("ui.encyclopedia.reset", "重置筛选");
+        ApplyButtonTheme(reset);
+        reset.Pressed += ResetSkillFilters;
         _searchRow = GetNode<HBoxContainer>("ScreenMargin/Root/Body/Content/SearchRow");
-        _titleLabel = GetNode<Label>("ScreenMargin/Root/Header/TitleBlock/TitleRow/Title");
         _moduleTitle = GetNode<Label>("ScreenMargin/Root/Body/Content/SearchRow/ModuleTitle");
         _searchBox = GetNode<LineEdit>("ScreenMargin/Root/Body/Content/SearchRow/SearchBox");
         _countLabel = GetNode<Label>("ScreenMargin/Root/Body/Content/SearchRow/CountLabel");
@@ -264,18 +269,14 @@ public partial class Encyclopedia : Control
         _skillFilterPanel = GetNode<VBoxContainer>(
             "ScreenMargin/Root/Body/Rail/RailMargin/RailVBox/FilterScroll/SkillFilterPanel"
         );
-        _moduleNavigationPanel = GetNode<VBoxContainer>(
-            "ScreenMargin/Root/Body/Rail/RailMargin/RailVBox/ModuleNavigationPanel"
-        );
         _skillSortOption = GetNode<SettingsDropdown>(
             "ScreenMargin/Root/Body/Rail/RailMargin/RailVBox/FilterScroll/SkillFilterPanel/SortSection/SkillSortOptionHost/SkillSortOptionHostInner/SkillSortOption"
         );
         _skillGridPanel = GetNode<Control>(
             "ScreenMargin/Root/Body/Content/Split/SkillGridPanel"
         );
-        _gridMargin = GetNodeOrNull<MarginContainer>(
-            "ScreenMargin/Root/Body/Content/Split/SkillGridPanel/GridMargin"
-        );
+        _emptyLabel = _skillGridPanel.GetNode<Label>("Empty");
+        _emptyLabel.Text = I18n.Tr("ui.encyclopedia.no_match", "没有找到匹配条目。");
         _gridScroll = GetNode<ScrollContainer>(
             "ScreenMargin/Root/Body/Content/Split/SkillGridPanel/GridMargin/GridScroll"
         );
@@ -285,9 +286,8 @@ public partial class Encyclopedia : Control
         _detailPanel = GetNode<Control>(
             "ScreenMargin/Root/Body/Content/Split/DetailPanel"
         );
-        _detailCardHost = GetNode<CenterContainer>(
-            "ScreenMargin/Root/Body/Content/Split/DetailPanel/DetailMargin/DetailRoot/DetailCardHost"
-        );
+        _detailPanel.CustomMinimumSize = new Vector2(464, 0);
+        _detailPanel.SizeFlagsHorizontal = SizeFlags.Fill;
         _detailIconHost = GetNode<CenterContainer>(
             "ScreenMargin/Root/Body/Content/Split/DetailPanel/DetailMargin/DetailRoot/DetailIconHost"
         );
@@ -295,24 +295,9 @@ public partial class Encyclopedia : Control
             "ScreenMargin/Root/Body/Content/Split/DetailPanel/DetailMargin/DetailRoot/DetailLabel"
         );
 
-        SetupHsrPanel(GetNodeOrNull<ColorRect>("ScreenMargin/Root/Body/Rail/RailBG"));
-        SetupHsrPanel(
-            GetNodeOrNull<ColorRect>("ScreenMargin/Root/Body/Content/Split/SkillGridPanel/GridBG")
-        );
-        SetupHsrPanel(
-            GetNodeOrNull<ColorRect>("ScreenMargin/Root/Body/Content/Split/DetailPanel/DetailBG")
-        );
         ApplyScrollBarTheme();
         ConfigureScrollFeel(_filterScroll);
         ConfigureScrollFeel(_gridScroll);
-
-        _detailSkillCard = SkillCardScene.Instantiate<SkillCard>();
-        _detailSkillCard.AutoPressEffect = false;
-        _detailSkillCard.UseDefaultHoverEffect = false;
-        _detailSkillCard.Button.Disabled = true;
-        _detailSkillCard.ConfigureDisplayScale(Vector2.One);
-        _detailCardHost.AddChild(_detailSkillCard);
-        _detailSkillCard.CallDeferred(nameof(SkillCard.RestoreDisplayState));
 
         _searchBox.TextChanged += _ => RefreshResults();
         ApplySearchTheme(_searchBox);
@@ -320,16 +305,14 @@ public partial class Encyclopedia : Control
             "default_color",
             new Color(0.84f, 0.88f, 0.94f, 0.96f)
         );
-        _detailLabel.AddThemeColorOverride(
-            "font_color",
-            new Color(0.84f, 0.88f, 0.94f, 0.96f)
-        );
+        _detailLabel.AddThemeConstantOverride("line_separation", 5);
 
         var closeButton = GetNode<Button>("ScreenMargin/Root/Header/CloseButton");
-        ApplyCloseButtonTheme(closeButton);
+        closeButton.Text = I18n.Tr("ui.party.close", "关闭") + "   ×";
+        ApplyTabTheme(closeButton, Colors.White);
         closeButton.Pressed += CloseWithExitAnimation;
 
-        ApplyOptionTheme(_skillSortOption);
+        ApplyButtonTheme(_skillSortOption);
         _skillSortOption.AddItem(
             I18n.Tr("ui.encyclopedia.sort.type", "按类型"),
             (int)SkillSortMode.Type,
@@ -371,15 +354,11 @@ public partial class Encyclopedia : Control
             PlayerCharacterKey.Nightingale,
             "ScreenMargin/Root/Body/Content/CharacterFilterRow/NightingaleButton"
         );
-
-        BuildSkillFilterButtons();
-        RefreshFilterStates();
     }
 
     private void PrepareInterfaceEnterState()
     {
         SetControlAlpha(_backdrop, 0f);
-        SetControlAlpha(_frameDecor, 0f);
         foreach (var item in CreateInterfaceAssemblyItems(entering: true))
             SetControlAlpha(item.Control, 0f);
     }
@@ -404,16 +383,6 @@ public partial class Encyclopedia : Control
             SetControlAlpha(_backdrop, 0f);
             _interfaceTween
                 .TweenProperty(_backdrop, "modulate:a", 1.0f, InterfaceEnterDuration * 0.72f)
-                .SetEase(Tween.EaseType.Out)
-                .SetTrans(Tween.TransitionType.Sine);
-        }
-
-        if (_frameDecor != null)
-        {
-            SetControlAlpha(_frameDecor, 0f);
-            _interfaceTween
-                .TweenProperty(_frameDecor, "modulate:a", 1.0f, InterfaceEnterDuration * 0.72f)
-                .SetDelay(InterfaceEnterStagger * 2f)
                 .SetEase(Tween.EaseType.Out)
                 .SetTrans(Tween.TransitionType.Sine);
         }
@@ -446,6 +415,7 @@ public partial class Encyclopedia : Control
             return;
 
         _isClosing = true;
+        _resultRefreshVersion++;
         _interfaceTween?.Kill();
         _interfaceTween = CreateTween();
         _interfaceTween.SetParallel(true);
@@ -454,14 +424,6 @@ public partial class Encyclopedia : Control
         {
             _interfaceTween
                 .TweenProperty(_backdrop, "modulate:a", 0.0f, InterfaceExitDuration)
-                .SetEase(Tween.EaseType.In)
-                .SetTrans(Tween.TransitionType.Sine);
-        }
-
-        if (_frameDecor != null)
-        {
-            _interfaceTween
-                .TweenProperty(_frameDecor, "modulate:a", 0.0f, InterfaceExitDuration)
                 .SetEase(Tween.EaseType.In)
                 .SetTrans(Tween.TransitionType.Sine);
         }
@@ -496,18 +458,19 @@ public partial class Encyclopedia : Control
             QueueFree();
     }
 
-    private List<AssemblyItem> CreateInterfaceAssemblyItems(bool entering)
-    {
+    private List<AssemblyItem> CreateInterfaceAssemblyItems(bool entering) {
         float stagger = entering ? InterfaceEnterStagger : InterfaceExitStagger;
-        return
-        [
-            new AssemblyItem(_header, new Vector2(0f, -34f), stagger * 0f),
-            new AssemblyItem(_rail, new Vector2(-54f, 26f), stagger * 1f),
-            new AssemblyItem(_searchRow, new Vector2(42f, -14f), stagger * 2f),
-            new AssemblyItem(_characterFilterRow, new Vector2(54f, 0f), stagger * 3f),
-            new AssemblyItem(_skillGridPanel, new Vector2(0f, 42f), stagger * 4f),
-            new AssemblyItem(_detailPanel, new Vector2(46f, 30f), stagger * 5f),
-        ];
+        var items = new List<AssemblyItem> {
+            new(_header, new Vector2(0f, -26f), 0f),
+            new(GetNode<Control>("ScreenMargin/Root/HeaderLine"), Vector2.Zero, 0f),
+        };
+        if (_home.Visible) {
+            foreach (Control cover in _covers.GetChildren())
+                items.Add(new AssemblyItem(cover, new Vector2(0, 38), stagger * (cover.GetIndex() + 1)));
+        } else {
+            items.Add(new AssemblyItem(_body, new Vector2(0, 24), stagger));
+        }
+        return items;
     }
 
     private static void SetControlAlpha(CanvasItem control, float alpha)
@@ -523,7 +486,7 @@ public partial class Encyclopedia : Control
     private void RegisterCharacterButton(PlayerCharacterKey character, string nodePath)
     {
         var button = GetNode<Button>(nodePath);
-        ApplyCharacterTabTheme(button);
+        ApplyTabTheme(button, GetModuleAccent(EncyclopediaModule.Skills));
         button.Text = GetPlayerCharacterDisplayName(character);
         button.Pressed += () => SelectSkillCharacter(character);
         _characterFilterButtons[character] = button;
@@ -598,44 +561,14 @@ public partial class Encyclopedia : Control
         AddSkillCostFilterButton(costFlow, "X", SkillCostFilter.X);
     }
 
-    private void BuildModuleNavigationButtons()
-    {
-        if (_moduleNavigationPanel == null)
-            return;
-
-        AddModuleNavigationButton(
-            EncyclopediaModule.Home,
-            I18n.Tr("ui.encyclopedia.entry.home", "首页")
-        );
-        AddModuleNavigationButton(
-            EncyclopediaModule.Skills,
-            I18n.Tr("ui.encyclopedia.entry.skills", "卡牌图鉴")
-        );
-        AddModuleNavigationButton(
-            EncyclopediaModule.Relics,
-            I18n.Tr("ui.encyclopedia.entry.relics", "遗物图鉴")
-        );
-        AddModuleNavigationButton(
-            EncyclopediaModule.Buffs,
-            I18n.Tr("ui.encyclopedia.entry.buffs", "Buff图鉴")
-        );
-        AddModuleNavigationButton(EncyclopediaModule.Enemies, ModuleNames[EncyclopediaModule.Enemies]);
-    }
-
-    private void SetupHsrPanel(ColorRect bg)
-    {
-        if (bg?.Material is not ShaderMaterial sourceMaterial)
-            return;
-
-        var material = (ShaderMaterial)sourceMaterial.Duplicate();
-        bg.Material = material;
-        void SyncRectSize()
-        {
-            if (GodotObject.IsInstanceValid(bg))
-                material.SetShaderParameter("rect_size", bg.Size);
+    private void BuildModuleNavigationButtons() {
+        AddModuleNavigationButton(EncyclopediaModule.Home, I18n.Tr("ui.encyclopedia.entry.home", "首页"));
+        var coverScene = PreloadeScene.GetPackedScene("res://Menu/EncyclopediaCover.tscn");
+        foreach (var module in new[] { EncyclopediaModule.Skills, EncyclopediaModule.Relics,
+                     EncyclopediaModule.Buffs, EncyclopediaModule.Enemies }) {
+            AddModuleNavigationButton(module, ModuleNames[module]);
+            AddCover(coverScene, module);
         }
-        bg.Resized += SyncRectSize;
-        Callable.From(SyncRectSize).CallDeferred();
     }
 
     private void ApplyScrollBarTheme()
@@ -1061,61 +994,15 @@ public partial class Encyclopedia : Control
         }
     }
 
-    private void AddModuleNavigationButton(EncyclopediaModule module, string text)
-    {
-        if (_moduleNavigationPanel == null)
-            return;
-
-        Color accent = GetModuleAccent(module);
-        Color selectedBg = new Color(0.76f, 0.78f, 0.84f, 0.72f);
-        var button = new Button
-        {
-            Text = text,
-            CustomMinimumSize = new Vector2(0f, 46f),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            ClipText = true,
-            Alignment = HorizontalAlignment.Left,
+    private void AddModuleNavigationButton(EncyclopediaModule module, string text) {
+        var button = new Button {
+            Name = module.ToString(), Text = text, Icon = GetModuleIcon(module), ExpandIcon = true,
+            CustomMinimumSize = new Vector2(156, 54), Alignment = HorizontalAlignment.Left,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
-        button.AddThemeFontSizeOverride("font_size", 17);
-        button.AddThemeStyleboxOverride("normal", CreateNavigationButtonStyle(Colors.Transparent, Colors.Transparent));
-        button.AddThemeStyleboxOverride(
-            "hover",
-            CreateNavigationButtonStyle(
-                new Color(1f, 1f, 1f, 0.06f),
-                new Color(0.62f, 0.65f, 0.72f, 0.35f)
-            )
-        );
-        button.AddThemeStyleboxOverride(
-            "pressed",
-            CreateNavigationButtonStyle(selectedBg, selectedBg)
-        );
-        button.AddThemeStyleboxOverride(
-            "disabled",
-            CreateNavigationButtonStyle(selectedBg, selectedBg)
-        );
-        button.AddThemeStyleboxOverride(
-            "focus",
-            CreateNavigationButtonStyle(Colors.Transparent, Colors.Transparent)
-        );
-        button.AddThemeColorOverride("font_color", new Color(0.74f, 0.76f, 0.81f, 0.95f));
-        button.AddThemeColorOverride("font_hover_color", new Color(0.94f, 0.96f, 1f, 1f));
-        button.AddThemeColorOverride("font_pressed_color", new Color(0.10f, 0.09f, 0.05f, 1f));
-        button.AddThemeColorOverride("font_disabled_color", new Color(0.10f, 0.09f, 0.05f, 1f));
-        button.AddThemeColorOverride("font_focus_color", new Color(0.94f, 0.96f, 1f, 1f));
-        button.AddThemeColorOverride("icon_normal_color", new Color(0.72f, 0.74f, 0.8f, 0.95f));
-        button.AddThemeColorOverride("icon_hover_color", new Color(0.95f, 0.97f, 1f, 1f));
-        button.AddThemeColorOverride("icon_pressed_color", new Color(0.10f, 0.09f, 0.05f, 1f));
-        button.AddThemeColorOverride("icon_disabled_color", new Color(0.10f, 0.09f, 0.05f, 1f));
-
-        Texture2D icon = GetModuleIcon(module);
-        if (icon != null)
-        {
-            button.Icon = icon;
-            button.ExpandIcon = true;
-            button.IconAlignment = HorizontalAlignment.Left;
-            button.AddThemeConstantOverride("icon_max_width", 22);
-        }
+        button.AddThemeConstantOverride("icon_max_width", 25);
+        button.AddThemeConstantOverride("h_separation", 12);
+        ApplyTabTheme(button, GetModuleAccent(module));
         button.Pressed += () => SelectModule(module);
         _moduleNavigationPanel.AddChild(button);
         _moduleButtons[module] = button;
@@ -1127,19 +1014,33 @@ public partial class Encyclopedia : Control
         return _skillFilterPanel?.FindChild(name, recursive: true, owned: false) as T;
     }
 
-    private void BuildCatalog()
-    {
-        _entries[EncyclopediaModule.Buffs] = BuildBuffEntries();
-        _entries[EncyclopediaModule.Skills] = BuildSkillEntries();
-        _entries[EncyclopediaModule.Relics] = BuildRelicEntries();
-        _entries[EncyclopediaModule.Items] = BuildItemEntries();
-        _entries[EncyclopediaModule.Enemies] = BuildEnemyEntries();
-    }
+    // The covers and the detail pages must use the same IDs, including shared basic cards.
+    private static readonly Lazy<Dictionary<PlayerCharacterKey, SkillID[]>> SkillIdsByCharacter = new(() => {
+        var shared = Enum.GetValues<SkillID>()
+            .Where(GameInfo.IsBasicSkill)
+            .Where(id => Skill.IsSkillRegistered(id) && !Skill.TryGetPlayerCharacterKey(id, out _))
+            .ToArray();
+        return Enum.GetValues<PlayerCharacterKey>().ToDictionary(
+            character => character,
+            character => Skill.GetPlayerSkillPool(character).Concat(shared).Distinct().ToArray());
+    });
+
+    private static IEnumerable<Buff.BuffName> CatalogBuffs => Enum.GetValues<Buff.BuffName>()
+        .Where(buff => buff is not (Buff.BuffName.AttackCount or Buff.BuffName.TemporaryAttackCount));
+    private static IEnumerable<RelicID> CatalogRelics => Enum.GetValues<RelicID>().Where(id => id != RelicID.curse);
+
+    private static int GetCoverCount(EncyclopediaModule module) => module switch {
+        EncyclopediaModule.Skills => SkillIdsByCharacter.Value.Values.Sum(ids => ids.Length),
+        EncyclopediaModule.Relics => CatalogRelics.Count(),
+        EncyclopediaModule.Buffs => CatalogBuffs.Count(),
+        EncyclopediaModule.Enemies => EnemyCatalog.Keys.Count(),
+        _ => throw new ArgumentOutOfRangeException(nameof(module)),
+    };
 
     private void RefreshSkillTuningCatalog()
     {
         _previewSkillCache.Clear();
-        _entries[EncyclopediaModule.Skills] = BuildSkillEntries();
+        _skillEntries.Clear();
 
         if (_currentModule == EncyclopediaModule.Skills)
             RefreshResults();
@@ -1149,8 +1050,7 @@ public partial class Encyclopedia : Control
 
     private List<EncyclopediaEntry> BuildBuffEntries()
     {
-        return Enum.GetValues<Buff.BuffName>()
-            .Where(buff => buff is not (Buff.BuffName.AttackCount or Buff.BuffName.TemporaryAttackCount))
+        return CatalogBuffs
             .Select(buff =>
             {
                 string name = Buff.GetBuffDisplayName(buff);
@@ -1158,105 +1058,84 @@ public partial class Encyclopedia : Control
                     ? I18n.Tr("ui.encyclopedia.buff.debuff", "负面状态")
                     : I18n.Tr("ui.encyclopedia.buff.buff", "正面状态");
                 string effect = Buff.GetBuffEffectText(buff);
-                string detail = $"[b]{EscapeBbcode(name)}[/b]\n{nature}\n\n{effect}";
+                string detail = $"[font_size=28]{EscapeBbcode(name)}[/font_size]\n"
+                    + $"[color=#{BuffAccent(buff).ToHtml(false)}]{nature}[/color]\n\n{effect}";
                 return CreateEntry(name, nature, detail, buff.ToString(), buffName: buff);
             })
             .OrderBy(entry => entry.Title)
             .ToList();
     }
 
-    private List<EncyclopediaEntry> BuildSkillEntries()
-    {
-        var entries = new List<EncyclopediaEntry>();
-        // Shared basic cards have no character pool, but belong on every character page.
-        var sharedBasicSkills = Enum.GetValues<SkillID>()
-            .Where(GameInfo.IsBasicSkill)
-            .Where(skillId => !Skill.TryGetPlayerCharacterKey(skillId, out _))
-            .ToArray();
-        foreach (PlayerCharacterKey character in Enum.GetValues<PlayerCharacterKey>())
-        {
-            string characterName = GetPlayerCharacterDisplayName(character);
-            foreach (SkillID skillId in Skill.GetPlayerSkillPool(character).Concat(sharedBasicSkills).Distinct())
-            {
-                Skill skill = Skill.GetSkill(skillId);
-                if (skill == null)
-                    continue;
+    private IEnumerable<EncyclopediaEntry> BuildSkillEntries(PlayerCharacterKey character) {
+        string characterName = GetPlayerCharacterDisplayName(character);
+        foreach (SkillID skillId in SkillIdsByCharacter.Value[character]) {
+            Skill skill = GetPreviewSkill(skillId);
+            if (skill == null)
+                continue;
 
-                skill.SetPreviewStats(0, 0, 1);
-                skill.UpdateDescription();
+            bool isStatusCard = skill.IsStatusCard;
+            SkillTypeFilter typeFilter = ToSkillTypeFilter(skill.SkillType, isStatusCard);
+            Skill.SkillRarity rarity = skill.Rarity;
+            SkillCostFilter costFilter = ToSkillCostFilter(skill);
+            int sortCost = GetSkillCostSortValue(skill);
+            string type = isStatusCard
+                ? I18n.Tr("ui.encyclopedia.skill_type.status", "状态")
+                : skill.SkillType.GetDescription();
+            string rarityText = GetRarityLabel(rarity);
+            string costText = !skill.CanBePlayed
+                ? I18n.Tr("ui.encyclopedia.skill_cost.unplayable", "不可打出")
+                : skill.CardEnergyCostText;
+            string costDisplayText = !skill.CanBePlayed
+                ? EscapeBbcode(costText)
+                : $"[color=#ffd36b]{EscapeBbcode(costText)}[/color]";
+            string description = string.IsNullOrWhiteSpace(skill.Description)
+                ? I18n.Tr("ui.encyclopedia.no_description", "暂无描述。")
+                : skill.Description;
+            string detail =
+                $"[b]{EscapeBbcode(skill.SkillName)}[/b]\n"
+                + $"{EscapeBbcode(characterName)} · {EscapeBbcode(type)} · {EscapeBbcode(rarityText)}\n"
+                + I18n.Format(
+                    "ui.encyclopedia.detail.cost_line",
+                    "费用：{cost}\n",
+                    ("cost", costDisplayText)
+                )
+                + $"ID: {skillId}\n\n"
+                + description;
 
-                bool isStatusCard = skill.IsStatusCard;
-                SkillTypeFilter typeFilter = ToSkillTypeFilter(skill.SkillType, isStatusCard);
-                Skill.SkillRarity rarity = skill.Rarity;
-                SkillCostFilter costFilter = ToSkillCostFilter(skill);
-                int sortCost = GetSkillCostSortValue(skill);
-                string type = isStatusCard
-                    ? I18n.Tr("ui.encyclopedia.skill_type.status", "状态")
-                    : skill.SkillType.GetDescription();
-                string rarityText = GetRarityLabel(rarity);
-                string costText = !skill.CanBePlayed
-                    ? I18n.Tr("ui.encyclopedia.skill_cost.unplayable", "不可打出")
-                    : skill.CardEnergyCostText;
-                string costDisplayText = !skill.CanBePlayed
-                    ? EscapeBbcode(costText)
-                    : $"[color=#ffd36b]{EscapeBbcode(costText)}[/color]";
-                string description = string.IsNullOrWhiteSpace(skill.Description)
-                    ? I18n.Tr("ui.encyclopedia.no_description", "暂无描述。")
-                    : skill.Description;
-                string detail =
-                    $"[b]{EscapeBbcode(skill.SkillName)}[/b]\n"
-                    + $"{EscapeBbcode(characterName)} · {EscapeBbcode(type)} · {EscapeBbcode(rarityText)}\n"
-                    + I18n.Format(
-                        "ui.encyclopedia.detail.cost_line",
-                        "费用：{cost}\n",
-                        ("cost", costDisplayText)
-                    )
-                    + $"ID: {skillId}\n\n"
-                    + description;
-
-                entries.Add(
-                    CreateEntry(
-                        skill.SkillName,
-                        I18n.Format(
-                            "ui.encyclopedia.skill.subtitle",
-                            "{type} · {rarity} · 费用 {cost}",
-                            ("type", type),
-                            ("rarity", rarityText),
-                            ("cost", costText)
-                        ),
-                        detail,
-                        $"{skillId} {rarityText} {costText}",
-                        characterName,
-                        character,
-                        skillId,
-                        typeFilter,
-                        rarity,
-                        costFilter,
-                        sortCost,
-                        isStatusCard
-                    )
-                );
-            }
+            yield return CreateEntry(
+                skill.SkillName,
+                I18n.Format(
+                    "ui.encyclopedia.skill.subtitle",
+                    "{type} · {rarity} · 费用 {cost}",
+                    ("type", type),
+                    ("rarity", rarityText),
+                    ("cost", costText)
+                ),
+                detail,
+                $"{skillId} {rarityText} {costText}",
+                characterName,
+                character,
+                skillId,
+                typeFilter,
+                rarity,
+                costFilter,
+                sortCost,
+                isStatusCard
+            );
         }
-
-        return entries
-            .OrderBy(entry => entry.CharacterKey)
-            .ThenBy(entry => GetSkillTypeSortOrder(entry.SkillTypeFilter))
-            .ThenBy(entry => entry.SkillCostSortValue)
-            .ThenBy(entry => entry.Title)
-            .ToList();
     }
 
     private List<EncyclopediaEntry> BuildRelicEntries()
     {
-        return Enum.GetValues<RelicID>()
-            .Where(id => id != RelicID.curse)
+        return CatalogRelics
             .Select(id =>
             {
                 Relic relic = Relic.Create(id);
                 string subtitle = I18n.Tr("ui.encyclopedia.relic.subtitle", "遗物");
                 string detail =
-                    $"[b]{EscapeBbcode(relic.RelicName)}[/b]\n{EscapeBbcode(subtitle)}\nID: {id}\n\n{GlobalFunction.ColorizeNumbers(relic.RelicDescription)}";
+                    $"[font_size=28]{EscapeBbcode(relic.RelicName)}[/font_size]\n"
+                    + $"[color=#e6c48e]{EscapeBbcode(subtitle)}  ·  {id}[/color]\n\n"
+                    + GlobalFunction.ColorizeNumbers(relic.RelicDescription);
                 return CreateEntry(
                     relic.RelicName,
                     subtitle,
@@ -1284,37 +1163,31 @@ public partial class Encyclopedia : Control
                 );
                 string detail =
                     $"[b]{EscapeBbcode(name)}[/b]\n{EscapeBbcode(subtitle)}\nID: {id}\n\n{GlobalFunction.ColorizeNumbers(description)}";
-                return CreateEntry(name, subtitle, detail, id.ToString());
+                return CreateEntry(name, subtitle, detail, id.ToString(), itemId: id);
             })
             .OrderBy(entry => entry.Title)
             .ToList();
     }
 
-    private List<EncyclopediaEntry> BuildEnemyEntries()
-    {
-        return CreateEnemyCatalog()
-            .Select(regedit =>
-            {
-                string title = LocalizationHelper.GetEnemyDisplayName(regedit);
-                string subtitle = I18n.Format(
-                    "ui.encyclopedia.enemy.subtitle",
-                    "生命 {life} · 力量 {power} · 生存 {survivability}",
-                    ("life", regedit.MaxLife),
-                    ("power", regedit.Power),
-                    ("survivability", regedit.Survivability)
-                );
-                string detail =
-                    $"[b]{EscapeBbcode(title)}[/b]\n{EscapeBbcode(subtitle)}\n\n"
-                    + BuildPassiveDetail(regedit)
-                    + BuildEnemySkillDetail(regedit);
-                return CreateEntry(title, subtitle, detail, regedit.GetType().Name,
-                    enemyKey: regedit.TuningKey);
-            })
-            .OrderBy(entry => entry.Title)
-            .ToList();
+    private IEnumerable<EncyclopediaEntry> BuildEnemyEntries() {
+        foreach (string key in EnemyCatalog.Keys) {
+            var regedit = EnemyCatalog.Create(key);
+            string title = LocalizationHelper.GetEnemyDisplayName(regedit);
+            string subtitle = I18n.Format(
+                "ui.encyclopedia.enemy.subtitle",
+                "生命 {life} · 力量 {power} · 生存 {survivability}",
+                ("life", regedit.MaxLife),
+                ("power", regedit.Power),
+                ("survivability", regedit.Survivability)
+            );
+            string detail =
+                $"[b]{EscapeBbcode(title)}[/b]\n{EscapeBbcode(subtitle)}\n\n"
+                + BuildPassiveDetail(regedit)
+                + BuildEnemySkillDetail(regedit);
+            yield return CreateEntry(title, subtitle, detail, regedit.GetType().Name,
+                enemyKey: regedit.TuningKey);
+        }
     }
-
-    private static EnemyRegedit[] CreateEnemyCatalog() => EnemyCatalog.CreateAll();
 
     private static string BuildPassiveDetail(EnemyRegedit regedit)
     {
@@ -1415,17 +1288,14 @@ public partial class Encyclopedia : Control
         }
     }
 
-    private void SelectModule(EncyclopediaModule module)
-    {
+    private void SelectModule(EncyclopediaModule module) {
+        if (_isClosing)
+            return;
+
+        _skillSortOption.ClosePopup();
         _currentModule = module;
         _selectedEntry = null;
-        string moduleName = ModuleNames.GetValueOrDefault(module, module.ToString());
-        if (_titleLabel != null)
-            _titleLabel.Text = moduleName;
-        if (_moduleTitle != null)
-            _moduleTitle.Text = moduleName;
         _searchBox.Text = string.Empty;
-        RefreshModuleButtonStates();
         RefreshCharacterFilter();
         RefreshFilterStates();
         RefreshContentMode();
@@ -1442,36 +1312,96 @@ public partial class Encyclopedia : Control
         RefreshResults();
     }
 
+    private bool IsRefreshCurrent(int version) =>
+        version == _resultRefreshVersion && !_isClosing && IsInsideTree();
+
+    private async Task<List<EncyclopediaEntry>> GetPageEntriesAsync(int version) {
+        var module = _currentModule;
+        var character = _selectedSkillCharacter;
+        if (module == EncyclopediaModule.Skills
+            ? _skillEntries.TryGetValue(character, out var cached)
+            : _entries.TryGetValue(module, out cached))
+            return cached;
+
+        _countLabel.Text = "…";
+        _emptyLabel.Visible = false;
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsRefreshCurrent(version))
+            return null;
+
+        if (module is EncyclopediaModule.Skills or EncyclopediaModule.Enemies) {
+            _prepareSkills ??= SkillTuning.PrepareAsync(GetTree());
+            if (module == EncyclopediaModule.Enemies)
+                await (_prepareEnemies ??= TuningParameterSchema.PrepareEnemiesAsync());
+            await _prepareSkills;
+            if (!IsRefreshCurrent(version))
+                return null;
+        }
+
+        if (module == EncyclopediaModule.Skills && _tuningCardChoice == null) {
+            BuildSkillFilterButtons();
+            RefreshFilterStates();
+            BindTuningEditor();
+        }
+
+        IEnumerable<EncyclopediaEntry> entries = module switch {
+            EncyclopediaModule.Skills => BuildSkillEntries(character),
+            EncyclopediaModule.Enemies => BuildEnemyEntries(),
+            EncyclopediaModule.Buffs => BuildBuffEntries(),
+            EncyclopediaModule.Relics => BuildRelicEntries(),
+            EncyclopediaModule.Items => BuildItemEntries(),
+            _ => throw new ArgumentOutOfRangeException(nameof(module)),
+        };
+
+        // Build on the main thread; only publish a complete page from the current refresh.
+        var page = new List<EncyclopediaEntry>();
+        ulong deadline = Time.GetTicksUsec() + BuildBudgetUsec;
+        foreach (var entry in entries) {
+            page.Add(entry);
+            if (Time.GetTicksUsec() < deadline)
+                continue;
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsRefreshCurrent(version))
+                return null;
+            deadline = Time.GetTicksUsec() + BuildBudgetUsec;
+        }
+
+        if (module == EncyclopediaModule.Skills)
+            _skillEntries[character] = page;
+        else {
+            if (module == EncyclopediaModule.Enemies)
+                page = page.OrderBy(entry => entry.Title).ToList();
+            _entries[module] = page;
+        }
+        return page;
+    }
+
     private async void RefreshResults()
     {
+        if (_isClosing || !IsInsideTree())
+            return;
         int refreshVersion = ++_resultRefreshVersion;
         if (ShouldAnimateSkillCardSwitch())
             await ClearSkillCardResultsAnimatedAsync(refreshVersion);
         else
             ClearResultNodes();
 
-        if (refreshVersion != _resultRefreshVersion || !IsInsideTree())
+        if (!IsRefreshCurrent(refreshVersion))
             return;
 
         ResetScrollFeel(_gridScroll);
 
         if (_currentModule == EncyclopediaModule.Home)
         {
-            AddHomeEntries();
             SelectEntry(null);
             return;
         }
 
+        var source = await GetPageEntriesAsync(refreshVersion);
+        if (source == null || !IsRefreshCurrent(refreshVersion))
+            return;
+
         string query = NormalizeSearch(_searchBox.Text);
-        var source = _entries.TryGetValue(_currentModule, out var entries)
-            ? entries
-            : new List<EncyclopediaEntry>();
-
-        if (_currentModule == EncyclopediaModule.Skills)
-        {
-            source = source.Where(entry => entry.CharacterKey == _selectedSkillCharacter).ToList();
-        }
-
         var filtered = source
             .Where(entry => string.IsNullOrWhiteSpace(query) || entry.SearchText.Contains(query))
             .ToList();
@@ -1483,19 +1413,21 @@ public partial class Encyclopedia : Control
         }
 
         _countLabel.Text = $"{filtered.Count} / {source.Count}";
+        _emptyLabel.Visible = filtered.Count == 0;
+        if (_currentModule is EncyclopediaModule.Relics or EncyclopediaModule.Buffs)
+            _detailPanel.Visible = filtered.Count > 0;
 
         if (_currentModule == EncyclopediaModule.Skills)
-        {
             await AddSkillCardResultsAsync(filtered, refreshVersion);
-            if (refreshVersion != _resultRefreshVersion || !IsInsideTree())
-                return;
-        }
         else
-            AddFlatResults(filtered);
+            await AddFlatResultsAsync(filtered, refreshVersion);
+        if (!IsRefreshCurrent(refreshVersion))
+            return;
 
-        SelectEntry(filtered.FirstOrDefault(entry => _currentModule == EncyclopediaModule.Enemies
-                ? entry.EnemyKey == _selectedEntry?.EnemyKey : entry.SkillId == _selectedEntry?.SkillId)
-            ?? filtered.FirstOrDefault(), syncTuning: false);
+        var selected = filtered.FirstOrDefault(entry => entry == _selectedEntry
+            || (entry.EnemyKey != null && entry.EnemyKey == _selectedEntry?.EnemyKey)
+            || (entry.SkillId.HasValue && entry.SkillId == _selectedEntry?.SkillId));
+        SelectEntry(selected ?? filtered.FirstOrDefault(), syncTuning: false);
     }
 
     private void RefreshCharacterFilter()
@@ -1515,73 +1447,45 @@ public partial class Encyclopedia : Control
         }
     }
 
-    private void RefreshContentMode()
-    {
-        _tuningPanel.Visible = _currentModule == EncyclopediaModule.Skills;
+    private void RefreshContentMode() {
+        bool home = _currentModule == EncyclopediaModule.Home;
+        bool skills = _currentModule == EncyclopediaModule.Skills;
+        _home.Visible = home;
+        _body.Visible = !home;
+        _rail.Visible = skills;
+        _tuningPanel.Visible = skills;
         _enemyPanel.Visible = _currentModule == EncyclopediaModule.Enemies;
-        bool showFlatDetail =
-            _currentModule == EncyclopediaModule.Relics
-            || _currentModule == EncyclopediaModule.Buffs;
-        _skillGridPanel.Visible = true;
-        _searchRow.Visible = _currentModule != EncyclopediaModule.Home;
-        if (_filterScroll != null)
-            _filterScroll.Visible = _currentModule == EncyclopediaModule.Skills;
-        _detailCardHost.Visible = false;
-        if (_detailIconHost != null)
-            _detailIconHost.Visible = false;
-        _detailPanel.Visible = showFlatDetail;
-        _detailPanel.CustomMinimumSize = showFlatDetail
-            ? new Vector2(EncyclopediaRelicDetailWidth, 0f)
-            : Vector2.Zero;
-        _detailPanel.SizeFlagsHorizontal = showFlatDetail ? SizeFlags.Fill : SizeFlags.ShrinkEnd;
-        _skillGridPanel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        SetControlAlpha(_skillGridPanel, 1f);
-
-        if (_searchRow.Visible)
-            SetControlAlpha(_searchRow, 1f);
-
-        if (showFlatDetail)
-        {
-            SetControlAlpha(_detailPanel, 1f);
-            SetControlAlpha(_detailLabel, 1f);
+        _detailPanel.Visible = _currentModule is EncyclopediaModule.Relics or EncyclopediaModule.Buffs;
+        foreach (var (module, button) in _moduleButtons) {
+            button.Visible = !home;
+            button.Disabled = module == _currentModule;
         }
+        if (home)
+            return;
 
-        if (_gridMargin != null)
-        {
-            _gridMargin.AddThemeConstantOverride(
-                "margin_top",
-                _currentModule == EncyclopediaModule.Home ? 64 : 16
-            );
-        }
+        _moduleTitle.Text = ModuleNames[_currentModule];
+        Color accent = GetModuleAccent(_currentModule);
+        _searchRow.GetNode<ColorRect>("Accent").Color = accent;
+        _detailPanel.GetNode<ColorRect>("DetailMargin/DetailRoot/DetailHeading/Accent").Color = accent;
+        _skillGrid.Columns = _currentModule == EncyclopediaModule.Enemies ? 2 : 3;
+        _skillGrid.AddThemeConstantOverride("h_separation", skills ? 20 : 14);
+        _skillGrid.AddThemeConstantOverride("v_separation", skills ? 20 : 12);
+        _searchBox.PlaceholderText = _currentModule switch {
+            EncyclopediaModule.Relics => I18n.Tr("ui.encyclopedia.search.relics", "搜索遗物名称或效果"),
+            EncyclopediaModule.Buffs => I18n.Tr("ui.encyclopedia.search.buffs", "搜索Buff名称或效果"),
+            EncyclopediaModule.Enemies => I18n.Tr("ui.encyclopedia.search.enemies", "搜索敌人名称、被动或技能"),
+            _ => I18n.Tr("ui.encyclopedia.search.skills", "搜索卡牌名称、类型或描述"),
+        };
+    }
 
-        if (_skillGrid != null)
-        {
-            _skillGrid.Columns =
-                _currentModule == EncyclopediaModule.Home ? 1
-                : _currentModule == EncyclopediaModule.Skills ? 3
-                : showFlatDetail ? 2
-                : 2;
-            _skillGrid.AddThemeConstantOverride(
-                "h_separation",
-                showFlatDetail ? 14 : 30
-            );
-            _skillGrid.AddThemeConstantOverride(
-                "v_separation",
-                _currentModule == EncyclopediaModule.Home ? 26 : showFlatDetail ? 12 : 20
-            );
-        }
-
-        if (_searchBox != null)
-        {
-            _searchBox.PlaceholderText =
-                _currentModule == EncyclopediaModule.Relics
-                    ? I18n.Tr("ui.encyclopedia.search.relics", "搜索遗物名称或效果")
-                : _currentModule == EncyclopediaModule.Buffs
-                    ? I18n.Tr("ui.encyclopedia.search.buffs", "搜索Buff名称或效果")
-                : _currentModule == EncyclopediaModule.Enemies
-                    ? I18n.Tr("ui.encyclopedia.search.enemies", "搜索敌人名称、被动或技能")
-                    : I18n.Tr("ui.encyclopedia.search.skills", "搜索卡牌名称、类型或描述");
-        }
+    private void ResetSkillFilters() {
+        _selectedSkillTypeFilter = SkillTypeFilter.All;
+        _selectedSkillRarityFilter = null;
+        _selectedSkillCostFilter = SkillCostFilter.All;
+        _selectedSkillSortMode = SkillSortMode.Type;
+        _searchBox.Text = string.Empty;
+        RefreshFilterStates();
+        RefreshResults();
     }
 
     private void RefreshFilterStates()
@@ -1623,163 +1527,110 @@ public partial class Encyclopedia : Control
         }
     }
 
-    private void AddHomeEntries()
-    {
-        AddHomeEntryButton(EncyclopediaModule.Enemies, ModuleNames[EncyclopediaModule.Enemies],
-            I18n.Tr("ui.encyclopedia.entry.enemies_desc", "查看敌人属性、被动和技能，并编辑数值。"));
-        AddHomeEntryButton(
-            EncyclopediaModule.Skills,
-            I18n.Tr("ui.encyclopedia.entry.skills", "卡牌图鉴"),
-            I18n.Tr("ui.encyclopedia.entry.skills_desc", "查看角色技能、费用、类型和稀有度。")
-        );
-        AddHomeEntryButton(
-            EncyclopediaModule.Relics,
-            I18n.Tr("ui.encyclopedia.entry.relics", "遗物图鉴"),
-            I18n.Tr("ui.encyclopedia.entry.relics_desc", "查看遗物名称和战斗效果。")
-        );
-        AddHomeEntryButton(
-            EncyclopediaModule.Buffs,
-            I18n.Tr("ui.encyclopedia.entry.buffs", "Buff图鉴"),
-            I18n.Tr("ui.encyclopedia.entry.buffs_desc", "查看正面与负面状态的触发规则和效果。")
-        );
+    private async void LoadCoverArt(TextureRect target, string path) {
+        if (!ResourceLoader.HasCached(path) && ResourceLoader.LoadThreadedRequest(path) == Error.Ok) {
+            var tree = GetTree();
+            while (ResourceLoader.LoadThreadedGetStatus(path) == ResourceLoader.ThreadLoadStatus.InProgress)
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            var texture = ResourceLoader.LoadThreadedGet(path) as Texture2D;
+            if (texture == null || !IsInstanceValid(target))
+                return;
+            target.Texture = texture;
+        }
+        target.Texture = PreloadeScene.GetTexture(path);
     }
 
-    private void AddHomeEntryButton(EncyclopediaModule module, string title, string description)
-    {
+    private void AddCover(PackedScene scene, EncyclopediaModule module) {
+        var button = scene.Instantiate<Button>();
+        button.Name = module.ToString();
+        var art = button.GetNode<Control>("Art");
+        var paper = art.GetNode<TextureRect>("Paper");
+        var subject = art.GetNode<TextureRect>("Subject");
+        switch (module) {
+            case EncyclopediaModule.Skills:
+                LoadCoverArt(paper, "res://asset/CardPicture/Echo/FinalResonance.png");
+                paper.OffsetLeft = -138f;
+                break;
+            case EncyclopediaModule.Relics:
+                LoadCoverArt(paper, "res://asset/CardPicture/Status/DazeStatus.jpg");
+                paper.Modulate = new Color(0.47f, 0.38f, 0.29f);
+                subject.Texture = Relic.CreateIconTexture(subject, RelicID.FusionCore, 512);
+                break;
+            case EncyclopediaModule.Buffs:
+                LoadCoverArt(paper, "res://asset/CardPicture/Mariya/HolyOfHolies.jpg");
+                break;
+            case EncyclopediaModule.Enemies:
+                LoadCoverArt(paper, "res://asset/CardPicture/Status/WoundStatus.jpg");
+                paper.Modulate = new Color(0.58f, 0.46f, 0.45f);
+                LoadCoverArt(subject, "res://asset/EnemyCharater/Death.png");
+                subject.OffsetLeft = -90f;
+                subject.OffsetRight = 90f;
+                subject.OffsetTop = 50f;
+                subject.OffsetBottom = 180f;
+                break;
+        }
+
         Color accent = GetModuleAccent(module);
-        Button button = CreateButton(string.Empty, EncyclopediaHomeButtonSize);
-        button.AddThemeStyleboxOverride("normal", CreateHomeCardStyle(accent, 0.11f));
-        button.AddThemeStyleboxOverride("hover", CreateHomeCardStyle(accent, 0.21f));
-        button.AddThemeStyleboxOverride("pressed", CreateHomeCardStyle(accent, 0.08f));
-
-        var margin = new MarginContainer
-        {
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        margin.SetAnchorsPreset(LayoutPreset.FullRect);
-        margin.AddThemeConstantOverride("margin_left", 24);
-        margin.AddThemeConstantOverride("margin_top", 22);
-        margin.AddThemeConstantOverride("margin_right", 20);
-        margin.AddThemeConstantOverride("margin_bottom", 20);
-
-        var row = new HBoxContainer
-        {
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        row.AddThemeConstantOverride("separation", 18);
-
-        var iconBadge = new PanelContainer
-        {
-            CustomMinimumSize = new Vector2(88f, 88f),
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        iconBadge.AddThemeStyleboxOverride("panel", CreateModuleBadgeStyle(accent));
-
-        var icon = new TextureRect
-        {
-            Texture = GetModuleIcon(module),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        iconBadge.AddChild(icon);
-
-        int entryCount = _entries.TryGetValue(module, out var entries) ? entries.Count : 0;
-        var textColumn = new VBoxContainer
-        {
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        textColumn.AddThemeConstantOverride("separation", 3);
-
-        var overline = new Label
-        {
-            Text = I18n.Format(
-                "ui.encyclopedia.entry.count",
-                "ARCHIVE  ·  {count} 条记录",
-                ("count", entryCount.ToString())
-            ),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        overline.AddThemeFontSizeOverride("font_size", 13);
-        overline.AddThemeColorOverride("font_color", accent with { A = 0.9f });
-
-        var titleLabel = new Label
-        {
-            Text = title,
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        titleLabel.AddThemeFontSizeOverride("font_size", 25);
-        titleLabel.AddThemeColorOverride("font_color", new Color(0.96f, 0.95f, 0.90f, 1f));
-
-        var descriptionLabel = new Label
-        {
-            Text = description,
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        };
-        descriptionLabel.AddThemeFontSizeOverride("font_size", 15);
-        descriptionLabel.AddThemeColorOverride(
-            "font_color",
-            new Color(0.70f, 0.70f, 0.68f, 0.92f)
-        );
-
-        var arrow = new Label
-        {
-            Text = "›",
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        arrow.AddThemeFontSizeOverride("font_size", 34);
-        arrow.AddThemeColorOverride("font_color", accent);
-
-        var index = new Label
-        {
-            Text = (_skillGrid.GetChildCount() + 1).ToString("D2"),
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        index.AddThemeFontSizeOverride("font_size", 44);
-        index.AddThemeFontOverride("font", GetSerifFont());
-        index.AddThemeColorOverride("font_color", accent with { A = 0.42f });
-
-        textColumn.AddChild(overline);
-        textColumn.AddChild(titleLabel);
-        textColumn.AddChild(descriptionLabel);
-        row.AddChild(iconBadge);
-        row.AddChild(textColumn);
-        row.AddChild(index);
-        row.AddChild(arrow);
-        margin.AddChild(row);
-        button.AddChild(margin);
+        button.GetNode<Label>("Folio/Number").Text = (_covers.GetChildCount() + 1).ToString("D2");
+        button.GetNode<TextureRect>("Folio/Icon").Texture = GetModuleIcon(module);
+        button.GetNode<Label>("Caption/Row/Title").Text = ModuleNames[module];
+        var count = button.GetNode<Label>("Caption/Count");
+        count.Text = I18n.Format("ui.encyclopedia.entry.count", "ARCHIVE  ·  {count} 条记录",
+            ("count", GetCoverCount(module).ToString()));
+        count.AddThemeColorOverride("font_color", accent);
+        button.GetNode<ColorRect>("Stripe").Color = accent;
+        var arrow = button.GetNode<Line2D>("Caption/Row/ArrowHost/Arrow");
+        arrow.DefaultColor = accent;
+        button.AccessibilityName = ModuleNames[module];
         button.Pressed += () => SelectModule(module);
-        _skillGrid.AddChild(button);
+        _covers.AddChild(button);
+
+        Tween hover = null;
+        void Highlight() {
+            bool active = button.IsHovered() || button.HasFocus();
+            hover?.Kill();
+            art.PivotOffset = art.Size * 0.5f;
+            hover = button.CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic)
+                .SetEase(Tween.EaseType.Out);
+            hover.TweenProperty(art, "scale", Vector2.One * (active ? 1.055f : 1f), 0.32f);
+            hover.TweenProperty(art, "modulate", active ? Colors.White : new Color(0.86f, 0.86f, 0.86f), 0.22f);
+            hover.TweenProperty(arrow, "position:x", active ? 46f : 36f, 0.22f);
+        }
+        art.Modulate = new Color(0.86f, 0.86f, 0.86f);
+        button.MouseEntered += Highlight;
+        button.MouseExited += Highlight;
+        button.FocusEntered += Highlight;
+        button.FocusExited += Highlight;
     }
 
-    private void AddFlatResults(IEnumerable<EncyclopediaEntry> entries)
-    {
-        foreach (var entry in entries)
-        {
+    private async Task AddFlatResultsAsync(IEnumerable<EncyclopediaEntry> entries, int refreshVersion) {
+        ulong deadline = Time.GetTicksUsec() + BuildBudgetUsec;
+        foreach (var entry in entries) {
+            if (Time.GetTicksUsec() >= deadline) {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!IsRefreshCurrent(refreshVersion))
+                    return;
+                deadline = Time.GetTicksUsec() + BuildBudgetUsec;
+            }
+
             Button button = CreateButton(
                 entry.BuffName.HasValue ? string.Empty : $"{entry.Title}\n{entry.Subtitle}",
                 EncyclopediaRelicButtonSize
             );
             button.Alignment = HorizontalAlignment.Left;
+            button.ToggleMode = true;
+            button.AccessibilityName = entry.Title;
+            var selected = CreateSelectionStyle(GetModuleAccent(_currentModule));
+            button.AddThemeStyleboxOverride("pressed", selected);
+            button.AddThemeStyleboxOverride("hover_pressed", selected);
             button.AddThemeFontSizeOverride("font_size", 18);
             button.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 
-            if (entry.RelicId.HasValue)
+            if (entry.RelicId.HasValue || entry.ItemId.HasValue)
             {
-                string texturePath = Relic.GetIconTexturePath(entry.RelicId.Value);
-                Texture2D texture = string.IsNullOrWhiteSpace(texturePath)
-                    ? null
-                    : GD.Load<Texture2D>(texturePath);
+                Texture2D texture = entry.ItemId is ItemID item
+                    ? ItemModel.CreateTexture(button, item, 96)
+                    : Relic.CreateIconTexture(button, entry.RelicId.Value);
                 if (texture != null)
                 {
                     button.Icon = texture;
@@ -1806,6 +1657,26 @@ public partial class Encyclopedia : Control
             _buttonEntries[button] = entry;
         }
     }
+
+    private static Control CreateBuffIcon(Buff.BuffName name, float size) {
+        Control icon = Buff.CreateBuffTooltipIcon(name);
+        if (icon == null)
+            return null;
+
+        icon.Name = "BuffIcon";
+        icon.MouseFilter = MouseFilterEnum.Ignore;
+        icon.Modulate = Colors.White;
+        if (icon is ColorRect colorRect && HasTextureIconChild(icon))
+            colorRect.Color = Colors.Transparent;
+        icon.CustomMinimumSize = new Vector2(size, size);
+        icon.Size = icon.CustomMinimumSize;
+        icon.SetAnchorsPreset(LayoutPreset.TopLeft);
+        Buff.RefreshTextureIconOverrideLayout(icon);
+        return icon;
+    }
+
+    private static Color BuffAccent(Buff.BuffName name) =>
+        Buff.IsDebuff(name) ? new Color("edada6") : new Color("9dd3bf");
 
     private static void ConfigureBuffEntryButton(Button button, EncyclopediaEntry entry)
     {
@@ -1837,23 +1708,9 @@ public partial class Encyclopedia : Control
             MouseFilter = MouseFilterEnum.Ignore,
         };
 
-        Control icon = entry.BuffName.HasValue
-            ? Buff.CreateBuffTooltipIcon(entry.BuffName.Value)
-            : null;
+        Control icon = CreateBuffIcon(entry.BuffName.Value, 42f);
         if (icon != null)
-        {
-            const float iconSize = 42f;
-            icon.Name = "BuffIcon";
-            icon.MouseFilter = MouseFilterEnum.Ignore;
-            icon.Modulate = Colors.White;
-            if (icon is ColorRect colorRect && HasTextureIconChild(icon))
-                colorRect.Color = Colors.Transparent;
-            icon.CustomMinimumSize = new Vector2(iconSize, iconSize);
-            icon.Size = new Vector2(iconSize, iconSize);
-            icon.SetAnchorsPreset(LayoutPreset.TopLeft);
-            Buff.RefreshTextureIconOverrideLayout(icon);
             iconHost.AddChild(icon);
-        }
 
         var textColumn = new VBoxContainer
         {
@@ -1883,7 +1740,7 @@ public partial class Encyclopedia : Control
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         subtitle.AddThemeFontSizeOverride("font_size", 17);
-        subtitle.AddThemeColorOverride("font_color", new Color(0.76f, 0.74f, 0.68f, 0.88f));
+        subtitle.AddThemeColorOverride("font_color", BuffAccent(entry.BuffName.Value));
 
         textColumn.AddChild(title);
         textColumn.AddChild(subtitle);
@@ -1915,9 +1772,10 @@ public partial class Encyclopedia : Control
         int refreshVersion
     )
     {
+        ulong deadline = Time.GetTicksUsec() + BuildBudgetUsec;
         for (int i = 0; i < entries.Count; i++)
         {
-            if (refreshVersion != _resultRefreshVersion || !IsInsideTree())
+            if (!IsRefreshCurrent(refreshVersion))
                 return;
 
             var card = AddSkillCard(entries[i]);
@@ -1938,8 +1796,10 @@ public partial class Encyclopedia : Control
                     );
             }
 
-            if ((i + 1) % SkillCardsBuildPerFrame == 0 && i + 1 < entries.Count)
+            if (i + 1 < entries.Count && ((i + 1) % SkillCardsBuildPerFrame == 0 || Time.GetTicksUsec() >= deadline)) {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                deadline = Time.GetTicksUsec() + BuildBudgetUsec;
+            }
         }
     }
 
@@ -2062,42 +1922,12 @@ public partial class Encyclopedia : Control
             SelectTuningCard(SkillTuning.ResolveKey(id));
         if (_currentModule == EncyclopediaModule.Enemies)
             SelectEnemyEntry(entry);
-        _detailLabel.Text =
-            entry?.Detail ?? I18n.Tr("ui.encyclopedia.no_match", "没有找到匹配条目。");
+        _detailLabel.Text = entry?.Detail ?? string.Empty;
         UpdateDetailIcon(entry);
 
-        foreach (var pair in _buttonEntries)
-        {
-            bool selected = pair.Value == _selectedEntry;
-            Color color =
-                selected
-                    ? new Color(0.96f, 0.97f, 1f, 1f)
-                    : new Color(0.82f, 0.86f, 0.92f, 0.92f);
-            pair.Key.AddThemeColorOverride("font_color", color);
-            pair.Key.AddThemeStyleboxOverride(
-                "normal",
-                CreateButtonStyle(
-                    selected
-                        ? new Color(0.18f, 0.19f, 0.22f, 0.98f)
-                        : new Color(0.075f, 0.08f, 0.09f, 0.88f),
-                    selected
-                        ? new Color(0.9f, 0.92f, 0.96f, 0.9f)
-                        : new Color(0.58f, 0.6f, 0.66f, 0.2f)
-                )
-            );
-            pair.Key.AddThemeStyleboxOverride(
-                "hover",
-                CreateButtonStyle(
-                    selected
-                        ? new Color(0.22f, 0.23f, 0.27f, 0.98f)
-                        : new Color(0.13f, 0.14f, 0.16f, 0.95f),
-                    selected
-                        ? new Color(0.96f, 0.97f, 1f, 1f)
-                        : new Color(0.75f, 0.77f, 0.83f, 0.55f)
-                )
-            );
-        }
-
+        _detailLabel.ScrollToLine(0);
+        foreach (var (button, item) in _buttonEntries)
+            button.SetPressedNoSignal(item == entry);
     }
 
     private void UpdateDetailIcon(EncyclopediaEntry entry)
@@ -2109,59 +1939,34 @@ public partial class Encyclopedia : Control
             child.QueueFree();
 
         Control iconContent = null;
-        if (entry?.RelicId != null)
+        if (entry?.RelicId != null || entry?.ItemId != null)
         {
-            string texturePath = Relic.GetIconTexturePath(entry.RelicId.Value);
-            Texture2D texture = string.IsNullOrWhiteSpace(texturePath)
-                ? null
-                : GD.Load<Texture2D>(texturePath);
+            var icon = new TextureRect
+            {
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            Texture2D texture = entry.ItemId is ItemID item
+                ? ItemModel.CreateTexture(icon, item, 320)
+                : Relic.CreateIconTexture(icon, entry.RelicId.Value, 192);
             if (texture != null)
             {
-                var badge = new PanelContainer
-                {
-                    CustomMinimumSize = new Vector2(88f, 88f),
-                    MouseFilter = MouseFilterEnum.Ignore,
-                };
-                badge.AddThemeStyleboxOverride(
-                    "panel",
-                    CreateModuleBadgeStyle(GetModuleAccent(EncyclopediaModule.Relics))
-                );
-                var icon = new TextureRect
-                {
-                    Texture = texture,
-                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                    MouseFilter = MouseFilterEnum.Ignore,
-                };
-                badge.AddChild(icon);
-                iconContent = badge;
+                icon.CustomMinimumSize = new Vector2(164, 164);
+                icon.Texture = texture;
+                iconContent = icon;
             }
+            else
+                icon.Free();
         }
         else if (entry?.BuffName != null)
         {
-            // Buff icons already render inside the list buttons; keep the detail clean.
+            iconContent = CreateBuffIcon(entry.BuffName.Value, 112f);
         }
 
         _detailIconHost.Visible = iconContent != null;
         if (iconContent != null)
             _detailIconHost.AddChild(iconContent);
-    }
-
-    private void RefreshModuleButtonStates()
-    {
-        foreach (var pair in _moduleButtons)
-        {
-            bool selected = pair.Key == _currentModule;
-            pair.Value.Disabled = selected;
-            pair.Value.Modulate = Colors.White;
-        }
-
-        if (_railDeco != null)
-        {
-            _railDeco.Texture = GetModuleIcon(_currentModule);
-            Color accent = GetModuleAccent(_currentModule);
-            _railDeco.Modulate = new Color(accent.R, accent.G, accent.B, 0.06f);
-        }
     }
 
     private void ClearResultNodes()
@@ -2183,8 +1988,7 @@ public partial class Encyclopedia : Control
     private bool ShouldAnimateSkillCardSwitch()
     {
         return _currentModule == EncyclopediaModule.Skills
-            && _skillGrid != null
-            && _skillGrid.GetChildCount() > 0
+            && _skillCardFrames.Count > 0
             && IsInsideTree();
     }
 
@@ -2227,7 +2031,7 @@ public partial class Encyclopedia : Control
             + GetSkillCardExitDelay(animatedCount - 1, animatedCount);
         await ToSignal(GetTree().CreateTimer(waitTime), SceneTreeTimer.SignalName.Timeout);
 
-        if (refreshVersion != _resultRefreshVersion || !IsInsideTree())
+        if (!IsRefreshCurrent(refreshVersion))
             return;
 
         ClearResultNodes();
@@ -2361,7 +2165,7 @@ public partial class Encyclopedia : Control
         SkillTypeFilter filter
     )
     {
-        Button button = CreateFilterButton(text, wide: false);
+        Button button = CreateFilterButton(text);
         button.Pressed += () =>
         {
             _selectedSkillTypeFilter = filter;
@@ -2399,7 +2203,7 @@ public partial class Encyclopedia : Control
         SkillCostFilter filter
     )
     {
-        Button button = CreateFilterButton(text, wide: false);
+        Button button = CreateFilterButton(text);
         button.Pressed += () =>
         {
             _selectedSkillCostFilter = filter;
@@ -2438,7 +2242,8 @@ public partial class Encyclopedia : Control
         bool isStatusCard = false,
         RelicID? relicId = null,
         Buff.BuffName? buffName = null,
-        string enemyKey = null
+        string enemyKey = null,
+        ItemID? itemId = null
     )
     {
         string search = NormalizeSearch(
@@ -2454,6 +2259,7 @@ public partial class Encyclopedia : Control
             CharacterKey = characterKey,
             SkillId = skillId,
             RelicId = relicId,
+            ItemId = itemId,
             BuffName = buffName,
             EnemyKey = enemyKey,
             SkillTypeFilter = skillTypeFilter,
@@ -2592,142 +2398,70 @@ public partial class Encyclopedia : Control
         return (text ?? string.Empty).Replace("[", "[lb]").Replace("]", "[rb]");
     }
 
-    private static Button CreateFilterButton(string text, bool wide = true)
-    {
-        var button = new Button
-        {
-            Text = text,
-            CustomMinimumSize = new Vector2(wide ? 0 : 66, 32),
-            SizeFlagsHorizontal = wide ? SizeFlags.ExpandFill : SizeFlags.Fill,
-            ClipText = true,
-            MouseDefaultCursorShape = CursorShape.PointingHand,
-        };
-        button.AddThemeFontSizeOverride("font_size", 15);
-        button.AddThemeStyleboxOverride(
-            "normal",
-            CreateFilterButtonStyle(
-                new Color(0.35f, 0.45f, 0.62f, 0.07f),
-                new Color(0.55f, 0.65f, 0.82f, 0.16f)
-            )
-        );
-        button.AddThemeStyleboxOverride(
-            "hover",
-            CreateFilterButtonStyle(
-                new Color(0.45f, 0.55f, 0.72f, 0.12f),
-                new Color(0.72f, 0.78f, 0.88f, 0.4f)
-            )
-        );
-        button.AddThemeStyleboxOverride(
-            "pressed",
-            CreateFilterButtonStyle(
-                new Color(0.91f, 0.76f, 0.47f, 0.14f),
-                new Color(0.91f, 0.76f, 0.47f, 0.75f)
-            )
-        );
-        button.AddThemeStyleboxOverride(
-            "disabled",
-            CreateFilterButtonStyle(
-                new Color(0.91f, 0.76f, 0.47f, 0.14f),
-                new Color(0.91f, 0.76f, 0.47f, 0.75f)
-            )
-        );
-        button.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.87f, 0.9f));
-        button.AddThemeColorOverride("font_hover_color", new Color(0.94f, 0.96f, 1f, 1f));
-        button.AddThemeColorOverride("font_disabled_color", new Color(0.96f, 0.85f, 0.60f, 1f));
+    private static Button CreateFilterButton(string text) {
+        var button = CreateButton(text, new Vector2(0, 39));
+        button.AddThemeFontSizeOverride("font_size", 16);
+        button.AddThemeStyleboxOverride("disabled", CreateSelectionStyle(GetModuleAccent(EncyclopediaModule.Skills)));
         return button;
     }
 
-    private static Button CreateButton(string text, Vector2 minSize)
-    {
-        var button = new Button
-        {
+    private static Button CreateButton(string text, Vector2 minSize) {
+        var button = new Button {
             Text = text,
             CustomMinimumSize = minSize,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             ClipText = true,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
         };
         ApplyButtonTheme(button);
         return button;
     }
 
-    private static void ApplyButtonTheme(Button button)
-    {
-        Color normalBorder = new Color(0.55f, 0.65f, 0.82f, 0.16f);
-        Color hoverBorder = new Color(0.88f, 0.72f, 0.46f, 0.55f);
-        button.AddThemeFontSizeOverride("font_size", 20);
-        button.AddThemeStyleboxOverride(
-            "normal",
-            CreateButtonStyle(new Color(0.045f, 0.065f, 0.11f, 0.88f), normalBorder)
-        );
-        button.AddThemeStyleboxOverride(
-            "hover",
-            CreateButtonStyle(new Color(0.08f, 0.105f, 0.16f, 0.95f), hoverBorder)
-        );
-        button.AddThemeStyleboxOverride(
-            "pressed",
-            CreateButtonStyle(new Color(0.155f, 0.115f, 0.045f, 0.95f), hoverBorder)
-        );
-        button.AddThemeStyleboxOverride(
-            "disabled",
-            CreateButtonStyle(
-                new Color(0.155f, 0.115f, 0.045f, 0.95f),
-                new Color(0.91f, 0.76f, 0.47f, 0.9f)
-            )
-        );
-        button.AddThemeColorOverride("font_color", new Color(0.82f, 0.86f, 0.92f, 0.92f));
-        button.AddThemeColorOverride("font_hover_color", new Color(0.95f, 0.97f, 1f, 1f));
-        button.AddThemeColorOverride("font_disabled_color", new Color(0.97f, 0.87f, 0.62f, 1f));
+    private static StyleBoxFlat CreateSelectionStyle(Color accent) => new() {
+        BgColor = accent with { A = 0.16f }, BorderColor = accent, BorderWidthLeft = 3,
+        ContentMarginLeft = 12, ContentMarginRight = 12,
+    };
+
+    private static StyleBoxFlat RuleStyle(Color fill, Color rule, int thickness = 1) => new() {
+        BgColor = fill, BorderColor = rule, BorderWidthBottom = thickness,
+        ContentMarginLeft = 12, ContentMarginRight = 12,
+    };
+
+    private static void ApplyButtonTheme(Button button) {
+        Color silver = new("b3cbd4");
+        button.AddThemeFontSizeOverride("font_size", 17);
+        button.AddThemeConstantOverride("h_separation", 15);
+        button.AddThemeStyleboxOverride("normal", RuleStyle(new Color("10171db0"), new Color("a7bdc736")));
+        button.AddThemeStyleboxOverride("hover", RuleStyle(new Color("37434be0"), silver));
+        button.AddThemeStyleboxOverride("focus", RuleStyle(Colors.Transparent, silver, 2));
+        button.AddThemeStyleboxOverride("pressed", CreateSelectionStyle(silver));
+        button.AddThemeStyleboxOverride("disabled", CreateSelectionStyle(silver));
+        button.AddThemeColorOverride("font_color", new Color("d1dce0"));
+        button.AddThemeColorOverride("font_hover_color", Colors.White);
+        button.AddThemeColorOverride("font_disabled_color", Colors.White);
     }
 
-    private static void ApplyOptionTheme(SettingsDropdown optionButton)
-    {
-        optionButton.AddThemeFontSizeOverride("font_size", 15);
-        optionButton.AddThemeStyleboxOverride(
-            "normal",
-            CreateFilterButtonStyle(
-                new Color(0.35f, 0.45f, 0.62f, 0.07f),
-                new Color(0.55f, 0.65f, 0.82f, 0.16f)
-            )
-        );
-        optionButton.AddThemeStyleboxOverride(
-            "hover",
-            CreateFilterButtonStyle(
-                new Color(0.45f, 0.55f, 0.72f, 0.12f),
-                new Color(0.72f, 0.78f, 0.88f, 0.4f)
-            )
-        );
-        optionButton.AddThemeStyleboxOverride(
-            "pressed",
-            CreateFilterButtonStyle(
-                new Color(0.91f, 0.76f, 0.47f, 0.14f),
-                new Color(0.91f, 0.76f, 0.47f, 0.75f)
-            )
-        );
-        optionButton.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.87f, 0.9f));
-        optionButton.AddThemeColorOverride("font_hover_color", new Color(0.94f, 0.96f, 1f, 1f));
+    private static void ApplyTabTheme(Button button, Color accent) {
+        ApplyButtonTheme(button);
+        button.MouseDefaultCursorShape = CursorShape.PointingHand;
+        button.AddThemeFontSizeOverride("font_size", 19);
+        button.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginLeft = 12, ContentMarginRight = 12 });
+        button.AddThemeStyleboxOverride("hover", RuleStyle(new Color(1, 1, 1, 0.05f), accent));
+        var selected = RuleStyle(accent with { A = 0.10f }, accent, 2);
+        button.AddThemeStyleboxOverride("pressed", selected);
+        button.AddThemeStyleboxOverride("disabled", selected);
+        button.AddThemeColorOverride("icon_normal_color", new Color("bfccd1"));
+        button.AddThemeColorOverride("icon_disabled_color", accent);
+        button.AddThemeColorOverride("font_disabled_color", accent);
     }
 
-    private static void ApplySearchTheme(LineEdit searchBox)
-    {
-        if (searchBox == null)
-            return;
-
+    private static void ApplySearchTheme(LineEdit searchBox) {
         searchBox.ClearButtonEnabled = true;
-        searchBox.AddThemeFontSizeOverride("font_size", 16);
-        searchBox.AddThemeColorOverride(
-            "font_color",
-            new Color(0.92f, 0.95f, 1f, 0.96f)
-        );
-        searchBox.AddThemeColorOverride(
-            "font_placeholder_color",
-            new Color(0.47f, 0.56f, 0.70f, 0.75f)
-        );
-        searchBox.AddThemeColorOverride(
-            "caret_color",
-            new Color(0.91f, 0.76f, 0.47f, 1f)
-        );
-        searchBox.AddThemeStyleboxOverride("normal", CreateSearchBoxStyle(false));
-        searchBox.AddThemeStyleboxOverride("focus", CreateSearchBoxStyle(true));
+        searchBox.AddThemeFontSizeOverride("font_size", 18);
+        searchBox.AddThemeColorOverride("font_placeholder_color", new Color("a5b4bb"));
+        searchBox.AddThemeColorOverride("caret_color", Colors.White);
+        searchBox.AddThemeStyleboxOverride("normal", RuleStyle(new Color("10161b99"), new Color("70858e")));
+        searchBox.AddThemeStyleboxOverride("focus", RuleStyle(new Color("10161bc0"), new Color("ccdde2"), 2));
     }
 
     private int FindSkillSortOptionIndex(int itemId)
@@ -2744,215 +2478,14 @@ public partial class Encyclopedia : Control
         return -1;
     }
 
-    private static StyleBoxFlat CreateFilterButtonStyle(Color color, Color border)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = ToNeutral(color),
-            BorderColor = ToNeutral(border),
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            ContentMarginLeft = 8,
-            ContentMarginRight = 8,
-            ContentMarginTop = 4,
-            ContentMarginBottom = 4,
-        };
-    }
+    private static Texture2D GetModuleIcon(EncyclopediaModule module) =>
+        ModuleIconPaths.TryGetValue(module, out string path) ? PreloadeScene.GetTexture(path) : null;
 
-    private static void ApplyCloseButtonTheme(Button button)
-    {
-        button.AddThemeFontSizeOverride("font_size", 19);
-        button.AddThemeStyleboxOverride(
-            "normal",
-            CreateCircleButtonStyle(
-                new Color(0.075f, 0.08f, 0.09f, 0.82f),
-                new Color(0.58f, 0.6f, 0.66f, 0.5f)
-            )
-        );
-        button.AddThemeStyleboxOverride(
-            "hover",
-            CreateCircleButtonStyle(
-                new Color(0.18f, 0.19f, 0.22f, 0.96f),
-                new Color(0.9f, 0.92f, 0.96f, 0.95f)
-            )
-        );
-        button.AddThemeStyleboxOverride(
-            "pressed",
-            CreateCircleButtonStyle(
-                new Color(0.24f, 0.25f, 0.29f, 0.98f),
-                new Color(0.96f, 0.97f, 1f, 1f)
-            )
-        );
-        button.AddThemeColorOverride("font_color", new Color(0.78f, 0.8f, 0.86f, 1f));
-        button.AddThemeColorOverride("font_hover_color", new Color(0.98f, 0.99f, 1f, 1f));
-        button.AddThemeColorOverride("font_pressed_color", new Color(0.9f, 0.92f, 0.97f, 1f));
-    }
-
-    private static StyleBoxFlat CreateCircleButtonStyle(Color bg, Color border)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = ToNeutral(bg),
-            BorderColor = ToNeutral(border),
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-        };
-    }
-
-    private static void ApplyCharacterTabTheme(Button button)
-    {
-        button.AddThemeFontSizeOverride("font_size", 19);
-        button.AddThemeStyleboxOverride("normal", CreateCharacterTabStyle(Colors.Transparent));
-        button.AddThemeStyleboxOverride(
-            "hover",
-            CreateCharacterTabStyle(new Color(0.72f, 0.74f, 0.8f, 0.35f))
-        );
-        button.AddThemeStyleboxOverride(
-            "pressed",
-            CreateCharacterTabStyle(new Color(0.9f, 0.92f, 0.96f, 1f))
-        );
-        button.AddThemeStyleboxOverride(
-            "disabled",
-            CreateCharacterTabStyle(new Color(0.9f, 0.92f, 0.96f, 1f))
-        );
-        button.AddThemeColorOverride("font_color", new Color(0.66f, 0.68f, 0.74f, 0.9f));
-        button.AddThemeColorOverride("font_hover_color", new Color(0.9f, 0.92f, 0.97f, 1f));
-        button.AddThemeColorOverride("font_pressed_color", new Color(0.96f, 0.97f, 1f, 1f));
-        button.AddThemeColorOverride("font_disabled_color", new Color(0.96f, 0.97f, 1f, 1f));
-    }
-
-    private static StyleBoxFlat CreateCharacterTabStyle(Color underlineColor)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = Colors.Transparent,
-            BorderColor = underlineColor,
-            BorderWidthBottom = 2,
-            ContentMarginLeft = 4,
-            ContentMarginRight = 4,
-            ContentMarginBottom = 7,
-        };
-    }
-
-    private static StyleBoxFlat CreateSearchBoxStyle(bool focused)
-    {
-        Color accent = focused
-            ? new Color(0.9f, 0.92f, 0.96f, 0.8f)
-            : new Color(0.58f, 0.6f, 0.66f, 0.3f);
-        return new StyleBoxFlat
-        {
-            BgColor = focused
-                ? new Color(0.13f, 0.14f, 0.16f, 0.96f)
-                : new Color(0.075f, 0.08f, 0.09f, 0.9f),
-            BorderColor = accent,
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            ContentMarginLeft = 16,
-            ContentMarginRight = 42,
-            ContentMarginTop = 10,
-            ContentMarginBottom = 10,
-        };
-    }
-
-    private static Font _serifFont;
-
-    private static Font GetSerifFont()
-    {
-        return _serifFont ??= GD.Load<FontFile>("res://asset/font/CormorantSC-Bold.ttf");
-    }
-
-    private static Texture2D GetModuleIcon(EncyclopediaModule module)
-    {
-        return ModuleIconPaths.TryGetValue(module, out string path)
-            ? GD.Load<Texture2D>(path)
-            : null;
-    }
-
-    private static Color GetModuleAccent(EncyclopediaModule module)
-    {
-        return new Color(0.78f, 0.8f, 0.86f, 1f);
-    }
-
-    private static StyleBoxFlat CreateModuleBadgeStyle(Color accent)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = new Color(0.12f, 0.13f, 0.15f, 0.96f),
-            BorderColor = new Color(0.62f, 0.65f, 0.72f, 0.48f),
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            ContentMarginLeft = 17,
-            ContentMarginRight = 17,
-            ContentMarginTop = 17,
-            ContentMarginBottom = 17,
-        };
-    }
-
-    private static StyleBoxFlat CreateHomeCardStyle(Color accent, float accentStrength)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = new Color(
-                0.075f + accentStrength * 0.25f,
-                0.08f + accentStrength * 0.25f,
-                0.09f + accentStrength * 0.25f,
-                0.96f
-            ),
-            BorderColor = new Color(0.58f, 0.6f, 0.66f, 0.28f + accentStrength * 1.4f),
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            ContentMarginLeft = 0,
-            ContentMarginRight = 0,
-            ContentMarginTop = 0,
-            ContentMarginBottom = 0,
-        };
-    }
-
-    private static StyleBoxFlat CreateNavigationButtonStyle(Color bg, Color leftBar)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = ToNeutral(bg),
-            BorderColor = ToNeutral(leftBar),
-            BorderWidthLeft = leftBar.A > 0.001f ? 3 : 0,
-            ContentMarginLeft = 14,
-            ContentMarginRight = 12,
-            ContentMarginTop = 8,
-            ContentMarginBottom = 8,
-        };
-    }
-
-    private static StyleBoxFlat CreateButtonStyle(Color color, Color border)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = ToNeutral(color),
-            BorderColor = ToNeutral(border),
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            ContentMarginLeft = 16,
-            ContentMarginRight = 16,
-            ContentMarginTop = 10,
-            ContentMarginBottom = 10,
-        };
-    }
-
-    private static Color ToNeutral(Color color)
-    {
-        float value = color.R * 0.2126f + color.G * 0.7152f + color.B * 0.0722f;
-        return new Color(value, value, value, color.A);
-    }
-
+    private static Color GetModuleAccent(EncyclopediaModule module) => module switch {
+        EncyclopediaModule.Skills => new Color("c7bfea"),
+        EncyclopediaModule.Relics => new Color("e6c48e"),
+        EncyclopediaModule.Buffs => new Color("95d5bf"),
+        EncyclopediaModule.Enemies => new Color("e2a8a1"),
+        _ => new Color("bed2db"),
+    };
 }

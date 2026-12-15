@@ -157,7 +157,6 @@ public partial class CharacterControl
             return;
         }
 
-        BattleNode?.RecordDecision("confirm-pile", indexes: _pileCardSelectionIndexes.ToArray(), detail: $"{_pileCardSelectionKind}:{_pileCardSelectionAction}");
         TaskCompletionSource<int> completion = _pileCardSelectionCompletion;
         bool exhaustSelected = _pileCardSelectionAction == PileCardSelectionAction.Exhaust;
         bool applyKeywordSelected = _pileCardSelectionAction == PileCardSelectionAction.ApplyKeyword;
@@ -169,6 +168,11 @@ public partial class CharacterControl
         List<int> selectedIndexes = CopySortedUniquePileSelectionIndexes();
         BattlePileKind selectedKind = _pileCardSelectionKind;
         PlayerCharacter selectingPlayer = _activePlayer;
+        bool playSelected = _pileCardSelectionAction == PileCardSelectionAction.PlayNonAbility;
+        Battle.BattleCardPileEntry[] displayedPile = _pileCardSelectionOverlayPile;
+        if (BattleNode?.IsRecordingActions == true) {
+            BattleNode.RecordDecision("pile-choice", picks: selectedIndexes.ConvertAll(i => displayedPile[i].InstanceId).ToArray(), detail: $"{selectedKind}:{_pileCardSelectionAction}");
+        }
         if (filterSelected)
             CaptureSelectedDrawPileDiscardAnimationEntries(selectedIndexes);
 
@@ -185,6 +189,20 @@ public partial class CharacterControl
         ClearPileCardSelectionOverlaySnapshot();
         HidePileOverlay();
         RequestTurnUiRefresh(refreshHover: true);
+
+        if (playSelected)
+        {
+            ulong instanceId = displayedPile[selectedIndexes[0]].InstanceId;
+            selectedIndexes.Clear();
+            Skill card = BattleNode?.TakeNonAbilityDrawPileCard(instanceId);
+            if (card != null)
+            {
+                Relic.ApplyDrawPilePlayRelicEffects(card.OwnerCharater);
+                await QueueDrawPileCardAsync(card.OwnerCharater, card);
+            }
+            completion?.TrySetResult(card != null ? 1 : 0);
+            return;
+        }
 
         int selectedCount = filterSelected
             ? await MoveSelectedDrawPileCardsToDiscardWithAnimationAsync(selectedIndexes)

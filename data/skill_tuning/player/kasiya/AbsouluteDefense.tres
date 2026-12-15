@@ -7,7 +7,7 @@ script = ExtResource("1_script")
 SkillKey = "AbsouluteDefense"
 DisplayName = "绝对防御"
 Values = Dictionary[String, int]({
-"BaseBlock": 1,
+"BaseBlock": 2,
 "EnemyEnergyCost": -1,
 "EnergyCost": -1,
 "ExhaustAfterExecutions": 0,

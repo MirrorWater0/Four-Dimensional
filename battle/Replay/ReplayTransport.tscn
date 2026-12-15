@@ -133,7 +133,7 @@ custom_minimum_size = Vector2(36, 36)
 icon = ExtResource("pause")
 icon_alignment = 1
 theme_override_constants/icon_max_width = 20
-tooltip_text = "暂停指令"
+tooltip_text = "暂停回放"
 mouse_default_cursor_shape = 2
 
 [node name="AutoPlay" type="Button" parent="Bar/Header/Row"]
@@ -146,12 +146,22 @@ tooltip_text = "本场正常结束后，自动播放本局的下一场战斗"
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 14
 
+[node name="ShowOperations" type="Button" parent="Bar/Header/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 32)
+toggle_mode = true
+button_pressed = true
+text = "操作过程：开"
+tooltip_text = "显示或跳过拿牌和箭头选目标，不影响出牌后的动画和结算"
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
 [node name="TimingToggle" type="Button" parent="Bar/Header/Row"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(72, 32)
 toggle_mode = true
 text = "播放节奏"
-tooltip_text = "调整首条指令延时与指令间隔"
+tooltip_text = "调整开场停留、播放间隔与牌堆停留时间"
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 14
 
@@ -170,7 +180,7 @@ visible = false
 theme_override_constants/separation = 12
 
 [node name="FirstCaption" type="Label" parent="Bar/Header/TimingRow"]
-text = "首条指令延时"
+text = "开场停留"
 theme_override_font_sizes/font_size = 14
 
 [node name="FirstDelay" type="SpinBox" parent="Bar/Header/TimingRow"]
@@ -178,10 +188,10 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(88, 32)
 step = 0.1
 suffix = "秒"
-tooltip_text = "每场战斗首次可以执行指令后，等待多久再执行"
+tooltip_text = "开场后到第一次播放的等待时间"
 
 [node name="IntervalCaption" type="Label" parent="Bar/Header/TimingRow"]
-text = "指令间隔"
+text = "播放间隔"
 theme_override_font_sizes/font_size = 14
 
 [node name="CommandInterval" type="SpinBox" parent="Bar/Header/TimingRow"]
@@ -189,7 +199,30 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(88, 32)
 step = 0.1
 suffix = "秒"
-tooltip_text = "两次发送指令的最短间隔；0 表示不额外等待"
+tooltip_text = "连续播放步骤之间的间隔；0 表示不额外等待"
+
+[node name="PileCaption" type="Label" parent="Bar/Header/TimingRow"]
+text = "牌堆停留"
+theme_override_font_sizes/font_size = 14
+
+[node name="PileSelectionDelay" type="SpinBox" parent="Bar/Header/TimingRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 32)
+max_value = 10.0
+step = 0.1
+value = 1.0
+suffix = "秒"
+tooltip_text = "牌堆选牌窗口展开并显示内容后至少停留的时间；0 表示不额外停留，不受出牌节奏倍率影响"
+
+[node name="ResultSpeed" type="SpinBox" parent="Bar/Header/TimingRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 32)
+min_value = 0.25
+max_value = 4.0
+step = 0.25
+value = 1.0
+suffix = "×"
+tooltip_text = "出牌节奏倍率（不改变技能动画速度）"
 
 [node name="End" type="ColorRect" parent="."]
 unique_name_in_owner = true
@@ -228,7 +261,7 @@ custom_minimum_size = Vector2(372, 25)
 horizontal_alignment = 1
 autowrap_mode = 3
 theme_override_colors/font_color = Color(1, 1, 1, 0.74)
-text = "区域 1 · #5 普通战斗 · 结算一致"
+text = "战斗结束"
 [node name="Breath" type="Control" parent="End/Center/Stack"]
 custom_minimum_size = Vector2(0, 24)
 mouse_filter = 2

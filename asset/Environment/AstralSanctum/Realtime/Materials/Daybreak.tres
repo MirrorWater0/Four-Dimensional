@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://b2hexlr50701e"]
+
+[ext_resource type="Shader" uid="uid://w3s5qophnv15" path="res://asset/Environment/AstralSanctum/Realtime/Scattering.gdshader" id="1"]
+
+[resource]
+resource_name = "Daybreak"
+render_priority = 3
+shader = ExtResource("1")
+shader_parameter/radiance = Vector3(0.51, 0.48, 0.53)
+shader_parameter/column = false
+shader_parameter/light_level = 1.0
+shader_parameter/motion_strength = 0.0

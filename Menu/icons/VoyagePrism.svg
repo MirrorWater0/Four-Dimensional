@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="440" viewBox="0 0 480 440" fill="none">
+  <defs>
+    <linearGradient id="ice" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ebf7f4"/><stop offset=".44" stop-color="#9cbcc8"/><stop offset="1" stop-color="#3d596e"/></linearGradient>
+    <linearGradient id="slate" x2=".85" y2="1"><stop stop-color="#647d91"/><stop offset="1" stop-color="#1c2938"/></linearGradient>
+  </defs>
+  <!-- Fine survey lines stay behind the solid facets. -->
+  <g stroke="#91a9b7" stroke-width="1">
+    <path opacity=".24" d="M37 221h402M240 21v398" stroke-dasharray="2 7"/>
+    <circle cx="240" cy="220" r="152" opacity=".20"/>
+    <path opacity=".52" d="M89 204a152 152 0 0 1 89-123m103-8a152 152 0 0 1 83 59m27 106a152 152 0 0 1-63 105m-121 25a152 152 0 0 1-82-51"/>
+    <circle cx="240" cy="220" r="157" stroke-dasharray="1 10" opacity=".42"/>
+    <ellipse cx="240" cy="220" rx="191" ry="60" transform="rotate(-32 240 220)" opacity=".64"/>
+    <ellipse cx="240" cy="220" rx="132" ry="43" transform="rotate(56 240 220)" opacity=".31"/>
+    <path d="M64 220h15m322 0h15M240 46v14m0 321v13" opacity=".70"/>
+  </g>
+  <!-- An asymmetric, fractured octahedron rather than a copy of the reference mark. -->
+  <g stroke-linejoin="round" stroke-width=".85">
+    <path d="m251 77-23 151-46-36z" fill="url(#ice)" stroke="#c5d8db"/>
+    <path d="m251 77 29 102-52 49z" fill="url(#slate)" stroke="#9db5c3"/>
+    <path d="m251 77-13 114-10 37z" fill="#e7f2ef" opacity=".83"/>
+    <path d="m182 201 44 38-5 99z" fill="url(#slate)" stroke="#95aeb9"/>
+    <path d="m229 239 52-50-60 149z" fill="url(#ice)" stroke="#b6cfd5"/>
+    <path d="m300 157-7 52-31 43z" fill="#466574" stroke="#a0bfca"/>
+    <path d="m162 208 22 32 10 37z" fill="#687d91"/>
+    <path d="m230 348-9 20 2-15z" fill="#b7cdd0"/>
+    <path d="m275 104 5 12-6 8z" fill="#8da8b3"/>
+  </g>
+  <path d="m230 228 3 7-5 5-2-7z" fill="#e7c798"/>
+  <g fill="#c0cfd1"><circle cx="93" cy="265" r="2"/><circle cx="332" cy="99" r="2.5"/><circle cx="375" cy="278" r="1.8"/><path d="m160 328 1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z"/></g>
+  <path d="m240 41 3.5 5-3.5 5-3.5-5z" fill="#d5bd97"/>
+</svg>

@@ -69,7 +69,7 @@ public partial class MarrowReaverRegedit : EnemyRegedit
     {
         CharacterName = "蚀髓刃虫";
         PortaitPath = "res://asset/EnemyCharater/MarrowReaver.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/MarrowReaver.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/MarrowReaver.tscn";
         SkillIDs = [SkillID.MarrowReaverAttack, SkillID.MarrowReaverSpecial];
         // 第四轮蓄力随机施加脆弱，第五轮全阵裂髓斩保证命中脆弱角色。
         IntentionCycle = [SkillID.MarrowReaverAttack, SkillID.MarrowReaverSpecial, random, SkillID.MarrowReaverSurvive, SkillID.MarrowReaverAttack];

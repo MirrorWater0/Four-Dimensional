@@ -80,12 +80,6 @@ public partial class BuffHintLabel : RichTextLabel
     private int _playVersion;
     private readonly List<Tween> _runningTweens = new();
 
-    public enum Which
-    {
-        vanish,
-        gain,
-    }
-
     public Vector2 TargetPosition { get; set; } = Vector2.Zero;
 
     public static BuffHintLabel Spawn(
@@ -127,17 +121,6 @@ public partial class BuffHintLabel : RichTextLabel
         label.GlobalPosition = targetPosition + new Vector2(0, label.BaseYOffset);
         label.CallDeferred(nameof(BeginDisplay), label._playVersion);
         return label;
-    }
-
-    public void Initialize(Which which, string name)
-    {
-        Text = which switch
-        {
-            Which.vanish => $"{name}[color=yellow]消失[/color]",
-            Which.gain => $"{name}[color=yellow]获得[/color]",
-            _ => name ?? string.Empty,
-        };
-        return;
     }
 
     private async void BeginDisplay(int version)

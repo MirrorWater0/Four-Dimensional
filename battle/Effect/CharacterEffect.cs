@@ -22,7 +22,7 @@ public partial class CharacterEffect : Node2D
     public static CharacterEffect Spawn(
         Node parent,
         string animationName,
-        Vector2? position = null
+        Vector2? position = null, bool partOfCardFlight = false
     )
     {
         if (parent == null || !GodotObject.IsInstanceValid(parent))

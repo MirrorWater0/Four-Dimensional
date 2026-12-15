@@ -10,9 +10,9 @@ uniform float head_width : hint_range(0.1, 1.0) = 0.35;             // 箭头三
 uniform float tail_length : hint_range(0.1, 1.0) = 0.45;            // 尾巴的长度
 uniform float tail_width : hint_range(0.05, 0.5) = 0.15;            // 尾巴的半宽
 
-void fragment() {
+vec4 buff_icon_sample(vec2 icon_uv) {
     // 1. 坐标系转换：UV映射到 (-1 ~ 1)
-    vec2 uv = -(UV - 0.5) * 1.0;
+    vec2 uv = -(icon_uv - 0.5) * 1.0;
 
     // 为了让整个箭头在视觉上完美居中，我们在 X 轴上做一点偏移
     float center_offset = (tail_length - head_length) / 2.0;
@@ -60,5 +60,7 @@ void fragment() {
 
     // 6. 抗锯齿输出
     float alpha = smoothstep(aa, -aa, d_final);
-    COLOR *= vec4(arrow_color.rgb, arrow_color.a * alpha);
+    return vec4(arrow_color.rgb, arrow_color.a * alpha);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

@@ -143,8 +143,10 @@ public partial class CharacterControl
             if (skill != null && card != null && !isLiftedSkill)
                 AssignHandCardToSlot(card, i);
 
-            if (card != null && _turnEndStatusTriggerCardIndexes.Contains(i))
+            if (card != null && _turnEndTriggerSkills.Contains(skill))
             {
+                card.Visible = false;
+                SetCardButtonInputEnabled(card, false);
                 card.SetPlayableHighlight(false, instant: true);
                 continue;
             }
@@ -403,12 +405,9 @@ public partial class CharacterControl
         // Selection effects and dying-card removal must update the hand even during turn-end freeze.
         bool canUpdateHandLayout = restoreSurvivingHand
             || !_freezeHandLayout || _isDiscardSelectionActive || _isPileCardSelectionActive;
-        bool delayHandLayoutForShuffleDraw =
-            !restoreSurvivingHand && updateLayout && canUpdateHandLayout
-                && ShouldDelayHandLayoutForShuffleDraw();
-        if (delayHandLayoutForShuffleDraw)
+        if (updateLayout && canUpdateHandLayout && HasShuffleDelayedDraws())
             ScheduleHandLayoutAfterShuffleDrawDelay();
-        else if (updateLayout && canUpdateHandLayout && !manualTargetSelectionPending)
+        if (updateLayout && canUpdateHandLayout && !manualTargetSelectionPending)
             LayoutActionCards();
         if (
             _isDiscardSelectionActive
@@ -535,10 +534,6 @@ public partial class CharacterControl
 
         Skill previousOccupant = _displayedSkills[newIndex];
 
-        // Entry coroutines capture a slot index. Stop them before that index starts
-        // referring to another card, then resume pending entries at their new slots.
-        PrepareDrawEntryForSlotIdentityMove(previousIndex);
-        PrepareDrawEntryForSlotIdentityMove(newIndex);
         SwapHandSlotArrays(previousIndex, newIndex);
 
         _handSlotsBySkill[skill] = _cardSlots[newIndex];
@@ -553,24 +548,6 @@ public partial class CharacterControl
 
         WireBattleCard(_cards[newIndex], newIndex);
         WireBattleCard(_cards[previousIndex], previousIndex);
-    }
-
-    private void PrepareDrawEntryForSlotIdentityMove(int index)
-    {
-        if (!IsCardDrawEntryBusy(index))
-            return;
-
-        if (_drawEntryPreviewCards.ContainsKey(index))
-        {
-            // A flying card continues from its current position using the layout follower.
-            TryDetachDrawEntryStateForHandReorder(index, out _);
-        }
-        else
-        {
-            // Keep the shuffle delay and entry origin, but invalidate the old timer.
-            // LayoutActionCards will start a new entry coroutine after the slot swap.
-            CancelDrawEntryPreview(index);
-        }
     }
 
     private void SwapHandSlotArrays(int a, int b)
@@ -611,7 +588,6 @@ public partial class CharacterControl
         SwapIndexReference(ref _cardCharacterShadowHoverIndex, a, b);
         SwapIndexReference(ref _cardPreviewHighlightedBuffsIndex, a, b);
         SwapIndexReference(ref _manualTargetArrowCardIndex, a, b);
-        SwapIndexSetMembership(_turnEndStatusTriggerCardIndexes, a, b);
         SwapIndexSetMembership(_pendingHandStatusExhaustIndexes, a, b);
         SwapIndexSetMembership(_discardSelectionReturningHandIndexes, a, b);
         SwapIndexSetMembership(_discardSelectionFlyingReturnHandIndexes, a, b);
@@ -623,6 +599,9 @@ public partial class CharacterControl
         SwapIndexMapValues(_customDrawEntryStartPositions, a, b);
         SwapIndexMapValues(_drawEntryStartCenters, a, b);
         SwapIndexMapValues(_drawEntryPreviewCards, a, b);
+        // Entry callbacks follow the physical slot, including its cancellation version.
+        (_drawEntryAnimationVersions[a], _drawEntryAnimationVersions[b]) =
+            (_drawEntryAnimationVersions[b], _drawEntryAnimationVersions[a]);
         SwapIndexMapValues(_discardSelectionReturningPreviewCards, a, b);
     }
 
@@ -682,7 +661,6 @@ public partial class CharacterControl
         _drawEntryFromPlayedCardOrigin.Remove(index);
         _pendingDrawEntryAnimations.Remove(index);
         CancelDrawEntryPreview(index);
-        _turnEndStatusTriggerCardIndexes.Remove(index);
         _pendingHandStatusExhaustIndexes.Remove(index);
         _discardSelectionReturningHandIndexes.Remove(index);
         _discardSelectionFlyingReturnHandIndexes.Remove(index);
@@ -861,7 +839,6 @@ public partial class CharacterControl
         if (_manualTargetArrowCardIndex == previousIndex)
             _manualTargetArrowCardIndex = newIndex;
 
-        MoveIndexFlag(_turnEndStatusTriggerCardIndexes, previousIndex, newIndex);
         MoveIndexFlag(_pendingHandStatusExhaustIndexes, previousIndex, newIndex);
         MoveIndexFlag(_discardSelectionReturningHandIndexes, previousIndex, newIndex);
         MoveIndexFlag(_discardSelectionFlyingReturnHandIndexes, previousIndex, newIndex);

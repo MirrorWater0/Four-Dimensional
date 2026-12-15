@@ -42,6 +42,8 @@ public partial class SummonCharacter : EnemyCharacter
         Skills = onlySkill == null ? Array.Empty<Skill>() : [onlySkill];
         IsPlayer = Summoner?.IsPlayer ?? IsPlayer;
 
+        if (!IsPlayer && Summoner is EnemyCharacter { Registry: { } owner })
+            Registry?.SetRegionLifeBonus(owner.RegionLifeBonusPercent);
         base.Initialize();
         IntentionIndex = Skills.Length > 0 ? 0 : -1;
     }

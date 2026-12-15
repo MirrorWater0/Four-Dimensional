@@ -58,7 +58,7 @@ public partial class InexorabilityRegedit : EnemyRegedit
     {
         CharacterName = "Inexorability";
         PortaitPath = "res://asset/EnemyCharater/Inexorability.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/Inexorability.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/Inexorability.tscn";
         SkillIDs =
         [
             SkillID.InexorabilityAttack,

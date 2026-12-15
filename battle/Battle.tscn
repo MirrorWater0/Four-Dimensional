@@ -6,62 +6,40 @@
 [ext_resource type="Shader" uid="uid://dl34660sc1hw" path="res://shader/LightSphere.gdshader" id="11_ttuon"]
 [ext_resource type="PackedScene" uid="uid://dcivwl06q4oiv" path="res://character/CharacterTemplate.tscn" id="12_4km6a"]
 [ext_resource type="Texture2D" uid="uid://dr7iijyjgvhe1" path="res://asset/particle/particle1.png" id="13_ttuon"]
-[ext_resource type="Texture2D" uid="uid://d0aqmbp6bb1eb" path="res://asset/third_party/kenney_board_game_icons/Vector/Icons/cards_stack_high.svg" id="15_pileicon"]
+[ext_resource type="Script" path="res://battle/UIScene/BattlePileIcon.cs" id="15_pile_motion"]
 [ext_resource type="Texture2D" uid="uid://bf85s0c4metx3" path="res://asset/UI/UI1.png" id="16_hudframe"]
-[ext_resource type="Shader" uid="uid://cx2ncgfqdukgr" path="res://shader/BattleDimensionalSpace.gdshader" id="17_dimensional_space"]
-[ext_resource type="Texture2D" uid="uid://bygse4xqrcg6a" path="res://asset/third_party/kenney_board_game_icons/Vector/Icons/cards_take.svg" id="19_discardicon"]
-[ext_resource type="Texture2D" uid="uid://b20c6p7fbehcs" path="res://asset/third_party/kenney_board_game_icons/Vector/Icons/cards_skull.svg" id="20_exhausticon"]
+[ext_resource type="PackedScene" uid="uid://c24d8wrok3qu2" path="res://asset/Environment/AstralSanctum/AstralSanctum.tscn" id="17_sanctum"]
+[ext_resource type="Texture2D" path="res://asset/Environment/AstralSanctum/Realtime/battle_plate_anime.res" id="17_cycles_plate"]
+[ext_resource type="ArrayMesh" path="res://asset/Environment/AstralSanctum/Realtime/BattleMasonry.res" id="17_masonry"]
+[ext_resource type="Shader" uid="uid://c5rk0d4c212n0" path="res://shader/BattleAtmosphere.gdshader" id="18_backdrop_grade"]
 [ext_resource type="Shader" uid="uid://cjeq7gbii4ti" path="res://shader/UI/CutCornerPanel.gdshader" id="21_cut_corner"]
+[ext_resource type="Script" uid="uid://bbk01n3f1t351" path="res://Background/BattleStageActors.cs" id="22_stage_actors"]
 [ext_resource type="Script" uid="uid://thpohaijih4f" path="res://Background/BattleAtmosphere.cs" id="23_atmosphere"]
 [ext_resource type="Script" uid="uid://kntwjifbvsja" path="res://battle/BattleHudChrome.cs" id="24_hud_chrome"]
 [ext_resource type="Theme" uid="uid://dum6qj1i6epmd" path="res://UI/ActionButtonTheme.tres" id="90_action_theme"]
 [ext_resource type="PackedScene" path="res://UI/ActionButtonFeedback.tscn" id="91_action_feedback"]
 [ext_resource type="PackedScene" path="res://battle/UIScene/ActionCardRack.tscn" id="ActionCardRack"]
 [ext_resource type="Script" uid="uid://c71tp3hpji65o" path="res://battle/BattleActionCardsUi.cs" id="ActionCardsUiScript"]
-[ext_resource type="Shader" uid="uid://bwklqwweoyku5" path="res://shader/UI/PileCountBadge.gdshader" id="SceneCountShader"]
 [ext_resource type="Shader" uid="uid://dsqck3jfku05y" path="res://shader/UI/BattleCrystalButton.gdshader" id="SceneCrystalShader"]
 [ext_resource type="Shader" uid="uid://cfe5twkpbykuu" path="res://shader/UI/BattleEnergyDial.gdshader" id="SceneEnergyShader"]
-[ext_resource type="PackedScene" path="res://battle/UIScene/BattleHandCard.tscn" id="SceneHandCard"]
+[ext_resource type="PackedScene" path="res://battle/UIScene/Reward/SkillCard.tscn" id="SceneHandCard"]
 [ext_resource type="Script" uid="uid://byfxd5pw7ao66" path="res://battle/BattleHandLayout.cs" id="SceneHandLayout"]
 [ext_resource type="PackedScene" uid="uid://dsc653nnxgi8y" path="res://battle/UIScene/BattlePileOverlay.tscn" id="ScenePileOverlay"]
 [ext_resource type="PackedScene" uid="uid://c0ce4kpxcod6c" path="res://battle/UIScene/ManualTarget/ManualTargetArrowView.tscn" id="SceneTargetArrow"]
 [ext_resource type="Theme" uid="uid://uq4qji5d8gxp" path="res://battle/UIScene/BattleUiTheme.tres" id="SceneUiTheme"]
 
-[sub_resource type="ShaderMaterial" id="SceneDimensionalSpace"]
+[sub_resource type="ShaderMaterial" id="SanctumGrade"]
 resource_local_to_scene = true
-shader = ExtResource("17_dimensional_space")
-shader_parameter/void_color = Color(0.022, 0.030, 0.043, 1)
-shader_parameter/plane_color = Color(0.23, 0.29, 0.34, 1)
-shader_parameter/edge_color = Color(0.48, 0.59, 0.67, 1)
-shader_parameter/space_center = Vector2(0.51, 0.375)
-shader_parameter/floor_y = 0.49
-shader_parameter/floor_color = Color(0.15, 0.205, 0.25, 1)
-shader_parameter/mist_color = Color(0.105, 0.15, 0.20, 1)
-shader_parameter/field_size = Vector2(2560, 1440)
-shader_parameter/field_origin = Vector2(-257, -225)
-shader_parameter/composition_size = Vector2(1920, 1080)
-shader_parameter/plane_strength = 0.86
-shader_parameter/edge_strength = 0.25
-shader_parameter/motion_speed = 0.055
-shader_parameter/perspective = 1.95
-shader_parameter/initial_rotation = Vector3(-0.19, 0.32, 0.1)
-shader_parameter/panel_inset = 0.18
-shader_parameter/space_time = 0.0
+shader = ExtResource("18_backdrop_grade")
+shader_parameter/max_saturation = 0.78
+shader_parameter/atmosphere_time = 0.0
 shader_parameter/focus_amount = 0.0
 shader_parameter/impact_amount = 0.0
-shader_parameter/outer_line_width = 0.65
+shader_parameter/atmosphere_tint = Color(0.2, 0.34, 0.46, 1)
+shader_parameter/pregraded_backdrop = true
 
-[sub_resource type="Gradient" id="SceneAtmosphereGradient"]
-offsets = PackedFloat32Array(0, 0.25, 0.6, 1)
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.6, 1, 1, 1, 0.12, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture2D" id="SceneAtmosphereGlow"]
-gradient = SubResource("SceneAtmosphereGradient")
-width = 128
-height = 128
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(0.5, 1)
+[sub_resource type="ViewportTexture" id="SanctumView"]
+viewport_path = NodePath("bg/SanctumViewport")
 
 [sub_resource type="Animation" id="Animation_4km6a"]
 resource_name = "Incapacitate"
@@ -190,7 +168,7 @@ border_color = Color(0.16, 0.18, 0.2, 0.46)
 resource_local_to_scene = true
 shader = ExtResource("SceneCrystalShader")
 shader_parameter/panel_size = Vector2(228, 82)
-shader_parameter/line_color = Color(0.82, 0.94, 0.93, 1)
+shader_parameter/line_color = Color(0.86, 0.91, 0.95, 1)
 shader_parameter/line_width = 1.0
 shader_parameter/corner_cut = 16.0
 shader_parameter/hover_amount = 0.0
@@ -213,28 +191,30 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[sub_resource type="ShaderMaterial" id="SceneCountMaterial"]
-shader = ExtResource("SceneCountShader")
-shader_parameter/fill_color = Color(0.025, 0.055, 0.1, 0.96)
-shader_parameter/border_color = Color(0.55, 0.9, 1, 0.95)
-shader_parameter/border_width = 0.065
-
 [sub_resource type="ShaderMaterial" id="SceneEnergyMaterial"]
 resource_local_to_scene = true
 shader = ExtResource("SceneEnergyShader")
 shader_parameter/animation_speed = 1.0
 shader_parameter/phase_offset = 0.0
-shader_parameter/line_color = Color(1, 1, 1, 1)
-shader_parameter/core_radius = 0.4
-shader_parameter/orbit_radius = 0.83
-shader_parameter/orbit_tilt = 0.43
-shader_parameter/line_width = 0.0035
-shader_parameter/orbit_opacity = 0.44
-shader_parameter/rotation_speed = 0.46
-shader_parameter/precession_speed = 0.035
-shader_parameter/glow_strength = 0.16
+shader_parameter/line_color = Color(0.87, 0.93, 1, 1)
+shader_parameter/core_radius = 0.535
+shader_parameter/orbit_radius = 0.9
+shader_parameter/orbit_tilt = 0.46
+shader_parameter/line_width = 0.006
+shader_parameter/orbit_opacity = 0.58
+shader_parameter/rotation_speed = 1.4
+shader_parameter/precession_speed = 0.48
 shader_parameter/energy_activity = 1.0
 shader_parameter/change_pulse = 0.0
+
+[sub_resource type="Gradient" id="TopScrimGradient"]
+colors = PackedColorArray(0.012, 0.027, 0.056, 0.8, 0.012, 0.027, 0.056, 0)
+
+[sub_resource type="GradientTexture2D" id="TopScrimTexture"]
+gradient = SubResource("TopScrimGradient")
+width = 2
+height = 128
+fill_to = Vector2(0, 1)
 
 [sub_resource type="Gradient" id="SceneHandFadeGradient"]
 offsets = PackedFloat32Array(0, 0.5, 1)
@@ -307,29 +287,51 @@ RichTextLabel/styles/normal = SubResource("StyleBoxFlat_battle_record")
 
 [node name="Battle" type="Node2D" unique_id=167871935]
 script = ExtResource("1_n3ui2")
-BackgroundSaturation = 0.41
+BackgroundSaturation = 1.0
 StandaloneTestPlayer3 = 2
 
 [node name="bg" type="Control" parent="." unique_id=2102393615]
 z_index = -100
 layout_mode = 3
 anchors_preset = 0
-offset_left = -257.0
-offset_top = -225.0
-offset_right = 2303.0
-offset_bottom = 1215.0
+offset_left = -96.0
+offset_top = -247.5
+offset_right = 2016.0
+offset_bottom = 1127.5
 mouse_filter = 2
-metadata/_edit_lock_ = true
 
-[node name="ColorRect" type="ColorRect" parent="bg" unique_id=2007840566]
-layout_mode = 0
-offset_right = 2560.0
-offset_bottom = 1440.0
-color = Color(0, 0, 0, 1)
-metadata/_edit_lock_ = true
+[node name="SanctumViewport" type="SubViewport" parent="bg" unique_id=207446880]
+own_world_3d = true
+msaa_3d = 0
+screen_space_aa = 2
+gui_disable_input = true
+size = Vector2i(2112, 1375)
 
-[node name="DimensionalSpace" type="ColorRect" parent="bg" unique_id=1855498493]
-material = SubResource("SceneDimensionalSpace")
+[node name="AstralSanctum" parent="bg/SanctumViewport" unique_id=1402161667 instance=ExtResource("17_sanctum")]
+reflection_scale = 0.5
+reflection_fps = 24
+sky_brightness = 0.67
+floor_brightness = 0.51
+cycles_plate = ExtResource("17_cycles_plate")
+baked_city_lighting = true
+battle_masonry = ExtResource("17_masonry")
+plate_reflection_strength = 0.57
+
+[node name="StageCamera" type="Camera3D" parent="bg/SanctumViewport" unique_id=1885784408]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 23.4)
+keep_aspect = 0
+current = true
+fov = 73.7398
+near = 0.075
+far = 360.0
+
+[node name="StageActors" type="Node3D" parent="bg/SanctumViewport" unique_id=242286901]
+process_priority = 100
+script = ExtResource("22_stage_actors")
+
+[node name="BattleAtmosphere" type="TextureRect" parent="bg" unique_id=792042126]
+texture_filter = 2
+material = SubResource("SanctumGrade")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -337,25 +339,10 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(1, 1, 1, 1)
-metadata/_edit_lock_ = true
-
-[node name="BattleAtmosphere" type="Control" parent="bg" unique_id=792042126]
-z_index = 10
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
+texture = SubResource("SanctumView")
+expand_mode = 1
+stretch_mode = 6
 script = ExtResource("23_atmosphere")
-GlowTexture = SubResource("SceneAtmosphereGlow")
-StructureCenter = Vector2(0.51, 0.375)
-StructureSize = 85.0
-OrbitRadius = Vector2(164, 114)
-GlowRadius = Vector2(202, 144)
-AnimateEditorPreview = true
 metadata/_edit_lock_ = true
 
 [node name="IndustrialGuidesLayer" type="CanvasLayer" parent="." unique_id=102311483]
@@ -410,7 +397,7 @@ color = Color(0.96, 0.97, 0.98, 0.2)
 
 [node name="Right" type="Node2D" parent="." unique_id=489797672]
 y_sort_enabled = true
-position = Vector2(1144, 386)
+position = Vector2(1144, 510)
 
 [node name="Slot1" type="Marker2D" parent="Right" unique_id=172703335]
 
@@ -425,18 +412,18 @@ position = Vector2(540, 0)
 
 [node name="Left" type="Node2D" parent="." unique_id=399900633]
 y_sort_enabled = true
-position = Vector2(736, 384)
+position = Vector2(806, 508)
 
 [node name="Slot1" type="Marker2D" parent="Left" unique_id=741562390]
 
 [node name="Slot2" type="Marker2D" parent="Left" unique_id=328108259]
-position = Vector2(-230, 0)
+position = Vector2(-270, 0)
 
 [node name="Slot3" type="Marker2D" parent="Left" unique_id=813154368]
-position = Vector2(-460, 0)
+position = Vector2(-540, 0)
 
 [node name="Slot4" type="Marker2D" parent="Left" unique_id=270177627]
-position = Vector2(-690, 0)
+position = Vector2(-704, 0)
 
 [node name="BattlePlayer" type="AnimationPlayer" parent="." unique_id=1504309812]
 libraries/ = SubResource("AnimationLibrary_od72c")
@@ -786,10 +773,10 @@ patch_margin_bottom = 18
 
 [node name="EndTurnButton" type="Button" parent="CharacterControlLayer/BattleActionButtons" unique_id=1518664472]
 layout_mode = 0
-offset_left = 1708.0
-offset_top = 830.0
-offset_right = 1908.0
-offset_bottom = 912.0
+offset_left = 1680.0
+offset_top = 821.0
+offset_right = 1900.0
+offset_bottom = 899.0
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme = ExtResource("SceneUiTheme")
@@ -816,10 +803,10 @@ mouse_filter = 2
 
 [node name="EndTurnKeyHint" type="Panel" parent="CharacterControlLayer/BattleActionButtons/EndTurnButton" unique_id=726921116]
 layout_mode = 0
-offset_left = 150.0
-offset_top = 30.0
-offset_right = 177.0
-offset_bottom = 57.0
+offset_left = 165.0
+offset_top = 25.0
+offset_right = 193.0
+offset_bottom = 53.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("SceneKeyStyle")
 
@@ -839,10 +826,10 @@ vertical_alignment = 1
 [node name="DrawPileButton" type="Button" parent="CharacterControlLayer/BattleActionButtons" unique_id=1198832786]
 custom_minimum_size = Vector2(60, 60)
 layout_mode = 0
-offset_left = 26.0
-offset_top = 966.0
-offset_right = 102.0
-offset_bottom = 1042.0
+offset_left = 70.0
+offset_top = 948.0
+offset_right = 154.0
+offset_bottom = 1032.0
 pivot_offset_ratio = Vector2(0.5, 0.5)
 tooltip_text = "抽牌堆"
 focus_mode = 0
@@ -860,32 +847,15 @@ disabled = true
 modulate = Color(0.58, 0.66, 0.72, 0.46)
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.24
+anchor_left = 0.04
 anchor_top = 0.24
-anchor_right = 0.76
+anchor_right = 0.56
 anchor_bottom = 0.76
 pivot_offset_ratio = Vector2(0.5, 0.5)
 mouse_filter = 2
-texture = ExtResource("15_pileicon")
+script = ExtResource("15_pile_motion")
 expand_mode = 1
 stretch_mode = 5
-
-[node name="CountBackground" type="ColorRect" parent="CharacterControlLayer/BattleActionButtons/DrawPileButton" unique_id=1647370787]
-z_index = 11
-material = SubResource("SceneCountMaterial")
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -24.0
-offset_top = -24.0
-offset_right = 2.0
-offset_bottom = 2.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
 
 [node name="CountLabel" type="Label" parent="CharacterControlLayer/BattleActionButtons/DrawPileButton" unique_id=219956132]
 z_index = 12
@@ -895,10 +865,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -24.0
-offset_top = -24.0
-offset_right = 2.0
-offset_bottom = 2.0
+offset_left = -38.0
+offset_top = -58.0
+offset_right = 0.0
+offset_bottom = -26.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
@@ -912,10 +882,10 @@ vertical_alignment = 1
 [node name="DiscardPileButton" type="Button" parent="CharacterControlLayer/BattleActionButtons" unique_id=906387459]
 custom_minimum_size = Vector2(60, 60)
 layout_mode = 0
-offset_left = 1699.0
+offset_left = 1692.0
 offset_top = 948.0
-offset_right = 1775.0
-offset_bottom = 1024.0
+offset_right = 1776.0
+offset_bottom = 1032.0
 pivot_offset_ratio = Vector2(0.5, 0.5)
 tooltip_text = "弃牌堆"
 focus_mode = 0
@@ -933,32 +903,16 @@ disabled = true
 modulate = Color(0.58, 0.66, 0.72, 0.46)
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.24
+anchor_left = 0.04
 anchor_top = 0.24
-anchor_right = 0.76
+anchor_right = 0.56
 anchor_bottom = 0.76
 pivot_offset_ratio = Vector2(0.5, 0.5)
 mouse_filter = 2
-texture = ExtResource("19_discardicon")
+script = ExtResource("15_pile_motion")
+Symbol = 1
 expand_mode = 1
 stretch_mode = 5
-
-[node name="CountBackground" type="ColorRect" parent="CharacterControlLayer/BattleActionButtons/DiscardPileButton" unique_id=966960179]
-z_index = 11
-material = SubResource("SceneCountMaterial")
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -24.0
-offset_top = -24.0
-offset_right = 2.0
-offset_bottom = 2.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
 
 [node name="CountLabel" type="Label" parent="CharacterControlLayer/BattleActionButtons/DiscardPileButton" unique_id=928902185]
 z_index = 12
@@ -968,10 +922,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -24.0
-offset_top = -24.0
-offset_right = 2.0
-offset_bottom = 2.0
+offset_left = -38.0
+offset_top = -58.0
+offset_right = 0.0
+offset_bottom = -26.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
@@ -985,10 +939,10 @@ vertical_alignment = 1
 [node name="ExhaustedPileButton" type="Button" parent="CharacterControlLayer/BattleActionButtons" unique_id=1059610785]
 custom_minimum_size = Vector2(60, 60)
 layout_mode = 0
-offset_left = 1811.0
+offset_left = 1804.0
 offset_top = 948.0
-offset_right = 1887.0
-offset_bottom = 1024.0
+offset_right = 1888.0
+offset_bottom = 1032.0
 pivot_offset_ratio = Vector2(0.5, 0.5)
 tooltip_text = "消耗牌堆"
 focus_mode = 0
@@ -1006,32 +960,16 @@ disabled = true
 modulate = Color(0.58, 0.66, 0.72, 0.46)
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.24
+anchor_left = 0.04
 anchor_top = 0.24
-anchor_right = 0.76
+anchor_right = 0.56
 anchor_bottom = 0.76
 pivot_offset_ratio = Vector2(0.5, 0.5)
 mouse_filter = 2
-texture = ExtResource("20_exhausticon")
+script = ExtResource("15_pile_motion")
+Symbol = 2
 expand_mode = 1
 stretch_mode = 5
-
-[node name="CountBackground" type="ColorRect" parent="CharacterControlLayer/BattleActionButtons/ExhaustedPileButton" unique_id=1881520600]
-z_index = 11
-material = SubResource("SceneCountMaterial")
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -24.0
-offset_top = -24.0
-offset_right = 2.0
-offset_bottom = 2.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
 
 [node name="CountLabel" type="Label" parent="CharacterControlLayer/BattleActionButtons/ExhaustedPileButton" unique_id=1815209788]
 z_index = 12
@@ -1041,10 +979,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -24.0
-offset_top = -24.0
-offset_right = 2.0
-offset_bottom = 2.0
+offset_left = -38.0
+offset_top = -58.0
+offset_right = 0.0
+offset_bottom = -26.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
@@ -1057,10 +995,10 @@ vertical_alignment = 1
 
 [node name="EnergyBG" type="ColorRect" parent="CharacterControlLayer" unique_id=301268437]
 material = SubResource("SceneEnergyMaterial")
-offset_left = 14.0
-offset_top = 758.0
-offset_right = 164.0
-offset_bottom = 908.0
+offset_left = 24.0
+offset_top = 772.0
+offset_right = 200.0
+offset_bottom = 948.0
 mouse_filter = 2
 theme = ExtResource("SceneUiTheme")
 
@@ -1072,8 +1010,9 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 50
+theme_override_colors/font_outline_color = Color(0.018, 0.045, 0.08, 0.8)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 43
 text = "5"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -1088,6 +1027,14 @@ mouse_filter = 2
 theme = ExtResource("SceneUiTheme")
 script = ExtResource("24_hud_chrome")
 metadata/_edit_lock_ = true
+
+[node name="TopScrim" type="TextureRect" parent="CharacterControlLayer/BattleHudChrome"]
+layout_mode = 1
+anchor_right = 1.0
+offset_bottom = 116.0
+mouse_filter = 2
+texture = SubResource("TopScrimTexture")
+expand_mode = 1
 
 [node name="HandFade" type="TextureRect" parent="CharacterControlLayer/BattleHudChrome" unique_id=772754887]
 z_index = -1
@@ -1118,19 +1065,19 @@ offset_bottom = 771.0
 mouse_filter = 2
 color = Color(0.6, 0.7, 0.74, 0.16)
 
-[node name="ActionCardsLayer" type="CanvasLayer" parent="." unique_id=158393343]
+[node name="ActionCardsLayer" type="Node2D" parent="." unique_id=158393343]
 
 [node name="ActionCardsUi" type="Control" parent="ActionCardsLayer" unique_id=587583839]
-z_index = 1
 layout_mode = 3
 anchors_preset = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 mouse_filter = 2
 script = ExtResource("ActionCardsUiScript")
-OwnerOffset = Vector2(0, 174)
-CardScale = 0.5
-CardStep = 60.0
+OwnerOffset = Vector2(0, -320)
+RackWidth = 244.0
+CardScale = 0.45
+CardStep = 40.0
 metadata/_edit_lock_ = true
 
 [node name="Rack1" parent="ActionCardsLayer/ActionCardsUi" unique_id=1008346702 instance=ExtResource("ActionCardRack")]
@@ -1334,22 +1281,34 @@ visible = false
 [node name="UI" type="CanvasLayer" parent="." unique_id=209018588]
 layer = 20
 
-[node name="RoundLabel" type="Label" parent="UI"]
+[node name="RoundLabel" type="Label" parent="UI" unique_id=109482176]
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -140.0
-offset_top = 14.0
+offset_top = 6.0
 offset_right = 140.0
-offset_bottom = 64.0
+offset_bottom = 52.0
 grow_horizontal = 2
-mouse_filter = 2
 theme = ExtResource("SceneUiTheme")
-theme_override_font_sizes/font_size = 26
-theme_override_colors/font_color = Color(0.78, 0.88, 0.92, 1)
+theme_override_colors/font_color = Color(0.94, 0.96, 0.99, 1)
 theme_override_colors/font_outline_color = Color(0.025, 0.035, 0.045, 0.9)
 theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 26
 text = "第 1 回合"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Phase" type="Label" parent="UI/RoundLabel"]
+layout_mode = 1
+anchor_right = 1.0
+offset_top = 41.0
+offset_bottom = 65.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_outline_color = Color(0.02, 0.04, 0.07, 1)
+theme_override_constants/outline_size = 3
+text = "我方行动"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -1411,10 +1370,13 @@ scroll_following = true
 metadata/_edit_lock_ = true
 
 [node name="RecordButton" type="Button" parent="UI" unique_id=413180388]
-offset_left = 1800.0
-offset_top = 96.0
-offset_right = 1920.0
-offset_bottom = 140.0
+offset_left = 1660.0
+offset_top = 23.0
+offset_right = 1760.0
+offset_bottom = 65.0
+theme_override_styles/normal = SubResource("SceneEmptyStyle")
+theme_override_styles/hover = SubResource("SceneKeyStyle")
+theme_override_colors/font_color = Color(0.81, 0.91, 0.97, 1)
 tooltip_text = "展开战斗记录"
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -1450,15 +1412,6 @@ color = Color(0, 0, 0, 0.1)
 [node name="Arrow" parent="LiftedCardOverlay/ManualTargetArrowPicker" unique_id=1035102489 instance=ExtResource("SceneTargetArrow")]
 z_index = 1
 layout_mode = 1
-ArrowWidth = 10.5
-ShadowWidth = 18.375
-CurveLift = 118.0
-PointCount = 19
-HeadSize = Vector2(48, 42)
-TailSize = Vector2(30, 20)
-HeadShaftInset = 29.0
-TailShaftInset = 16.0
-TipOutlineWidth = 0.12
 
 [node name="Hint" type="Label" parent="LiftedCardOverlay/ManualTargetArrowPicker" unique_id=107259147]
 z_index = 2

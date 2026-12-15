@@ -4,6 +4,8 @@ render_mode blend_mix;
 
 // Keep width as the visibility control used by SkillCard.SetPlayableHighlight.
 uniform float width : hint_range(0.0, 1.0) = 0.0;
+uniform bool enemy_targeted = false;
+uniform vec4 target_color : source_color = vec4(1.0, 0.48, 0.08, 1.0);
 uniform vec2 card_size = vec2(240.0, 370.0);
 uniform vec2 effect_margin = vec2(96.0, 96.0);
 uniform vec2 ray_length_px = vec2(84.0, 76.0);
@@ -100,6 +102,9 @@ void fragment() {
     float coverage = outer_alpha + inner_alpha;
     vec3 rgb = (outer_color * outer_alpha + inner_color.rgb * inner_alpha)
         / max(coverage, 0.0001);
+    if (enemy_targeted) {
+        rgb = target_color.rgb * max(rgb.r, max(rgb.g, rgb.b));
+    }
 
     // Fade before the ColorRect boundary even when material lengths are enlarged.
     vec2 boundary_fade = vec2(1.0) - smoothstep(half_size + effect_margin - vec2(8.0),

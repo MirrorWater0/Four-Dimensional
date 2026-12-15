@@ -44,7 +44,7 @@ public partial class CharacterControl
             if (slot == null || !GodotObject.IsInstanceValid(slot))
                 continue;
 
-            if (_turnEndStatusTriggerCardIndexes.Contains(i))
+            if (_turnEndTriggerSkills.Contains(_displayedSkills[i]))
                 continue;
 
             bool isDetachedFromHand =
@@ -66,6 +66,10 @@ public partial class CharacterControl
 
             if (isWaitingForDrawEntry)
             {
+                // Only the new draws wait for the shuffle. Survivors still close any gaps.
+                if (!_handLayoutTargetPositionValid[i] && HasShuffleDelayedDraws())
+                    continue;
+
                 // Passives may generate cards before the turn's draw batch is ready.
                 // Keep them hidden until their final hand positions are known; hand
                 // selection effects still need their cards to enter immediately.
@@ -581,11 +585,14 @@ public partial class CharacterControl
         int version
     )
     {
+        // Playing a card can compact the hand during either the stagger or the flight.
+        Control entrySlot = _cardSlots[index];
         float delay = GetDrawEntryDelay(index) + GetPendingShuffleDrawEntryDelay();
         delay = Math.Max(delay, layoutDelay);
         if (delay > 0f && IsInsideTree())
             await ToSignal(GetTree().CreateTimer(delay), SceneTreeTimer.SignalName.Timeout);
 
+        index = FindCardSlotIndex(entrySlot);
         if (!CanStartDrawEntryAnimation(index, version))
             return;
 
@@ -631,7 +638,8 @@ public partial class CharacterControl
         );
         UpdateTrailParticlesRotation(particles, targetCenter - startCenter);
 
-        await WaitForDrawEntrySlotArrivalAsync(index, version, movingCard, particles);
+        await WaitForDrawEntrySlotArrivalAsync(entrySlot, version, movingCard, particles);
+        index = FindCardSlotIndex(entrySlot);
         if (!IsInsideTree() || !CanContinueDrawEntryAnimation(index, version, movingCard))
             return;
 
@@ -709,12 +717,13 @@ public partial class CharacterControl
     }
 
     private async Task WaitForDrawEntrySlotArrivalAsync(
-        int index,
+        Control entrySlot,
         int version,
         SkillCard movingCard,
         GpuParticles2D particles
     )
     {
+        int index = FindCardSlotIndex(entrySlot);
         Vector2 previousCenter =
             movingCard.GetGlobalTransformWithCanvas() * movingCard.PivotOffset;
         while (
@@ -736,6 +745,7 @@ public partial class CharacterControl
             );
             previousCenter = currentCenter;
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            index = FindCardSlotIndex(entrySlot);
         }
     }
 
@@ -973,6 +983,8 @@ public partial class CharacterControl
         return IsCardIndexValid(index)
             && _drawEntryAnimationVersions[index] == version
             && _drawEntrySlotIndexes.Contains(index)
+            && _drawEntryPreviewCards.TryGetValue(index, out SkillCard current)
+            && ReferenceEquals(current, previewCard)
             && previewCard != null
             && GodotObject.IsInstanceValid(previewCard);
     }
@@ -1024,7 +1036,7 @@ public partial class CharacterControl
         return (_shuffleDrawEntryDelayUntilMsec - now) / 1000f;
     }
 
-    private bool ShouldDelayHandLayoutForShuffleDraw()
+    private bool HasShuffleDelayedDraws()
     {
         return _hiddenPendingDrawEntrySlotIndexes.Count > 0
             && GetRemainingShuffleDrawEntryDelay() > 0f;
@@ -1070,12 +1082,15 @@ public partial class CharacterControl
             return 0;
 
         int max = Math.Min(hand.Length, _cards.Length);
+        bool hideShuffleDraws = HasShuffleDelayedDraws();
         int count = 0;
         for (int i = 0; i < max; i++)
         {
+            if (hideShuffleDraws && _hiddenPendingDrawEntrySlotIndexes.Contains(i))
+                continue;
             if (excludeLiftedCard && IsCardDetachedFromHandLayout(i))
                 continue;
-            if (_turnEndStatusTriggerCardIndexes.Contains(i))
+            if (_turnEndTriggerSkills.Contains(hand[i]))
                 continue;
             if (hand[i] != null)
                 buffer[count++] = i;
@@ -1129,7 +1144,7 @@ public partial class CharacterControl
         {
             if (
                 hand[i] == null
-                || _turnEndStatusTriggerCardIndexes.Contains(i)
+                || _turnEndTriggerSkills.Contains(hand[i])
                 || IsCardDetachedFromHandLayout(i)
             )
             {
@@ -1202,88 +1217,6 @@ public partial class CharacterControl
     private bool IsDiscardSelectionReturnSlot(int index) =>
         _discardSelectionReturningHandIndexes.Contains(index)
         || _discardSelectionFlyingReturnHandIndexes.Contains(index);
-
-    private bool TryDetachDrawEntryStateForHandReorder(int index, out Vector2 startPosition)
-    {
-        startPosition = Vector2.Zero;
-        if (
-            !IsCardIndexValid(index)
-            || !IsCardDrawEntryBusy(index)
-            || _cardSlots[index] == null
-            || !GodotObject.IsInstanceValid(_cardSlots[index])
-        )
-        {
-            return false;
-        }
-
-        SkillCard card = _cards[index];
-        bool preserveCardMotion =
-            card != null
-            && GodotObject.IsInstanceValid(card)
-            && card.Visible
-            && card.GetParent() == _cardSlots[index];
-        float startRotation = preserveCardMotion ? _cardSlots[index].Rotation : 0f;
-        if (preserveCardMotion)
-        {
-            // Slot motion and hover motion use separate transforms. Continue the
-            // slot from its own position without baking the hover lift into it.
-            startPosition = _cardSlots[index].Position;
-        }
-        else if (card != null && GodotObject.IsInstanceValid(card) && card.Visible)
-        {
-            Vector2 globalCenter = card.GetGlobalTransformWithCanvas() * card.PivotOffset;
-            startPosition = GetCardRowLocalPosition(globalCenter) - BattleCardBaseSize * 0.5f;
-            card.StopBattleMotion();
-        }
-        else if (_hiddenPendingDrawEntrySlotIndexes.Contains(index))
-        {
-            startPosition = GetDrawEntryStartSlotPosition(index);
-        }
-        else if (_cardSlotLayoutTargets[index].HasValue)
-        {
-            startPosition = _cardSlotLayoutTargets[index].Value;
-        }
-        else
-        {
-            startPosition = _cardSlots[index].Position;
-        }
-
-        CancelDrawEntryPreview(index);
-        ClearDrawEntryState(index, revealCard: true);
-        _cardSlotLayoutTweens[index]?.Kill();
-        _cardSlotLayoutTweens[index] = null;
-        _cardSlotLayoutTargets[index] = null;
-        _cardSlotLayoutRotationTargets[index] = null;
-        _cardSlotLayoutFollowActive[index] = false;
-        _cardSlotLayoutPixelsPerSecondOverrides[index] = 0f;
-        ClearDrawEntryArc(index);
-        _cardSlots[index].Position = startPosition;
-        _cardSlots[index].Rotation = startRotation;
-        _cardSlots[index].Scale = Vector2.One;
-
-        if (card != null && GodotObject.IsInstanceValid(card))
-        {
-            if (card.GetParent() != _cardSlots[index])
-            {
-                card.GetParent()?.RemoveChild(card);
-                _cardSlots[index].AddChild(card);
-            }
-
-            if (!preserveCardMotion)
-            {
-                card.Position = Vector2.Zero;
-                card.Rotation = 0f;
-                card.Scale = BattleCardScale;
-                card.HoverHint.Visible = false;
-            }
-            card.Visible = true;
-        }
-
-        if (!preserveCardMotion)
-            startPosition = NormalizeHandReorderStartPosition(startPosition);
-
-        return true;
-    }
 
     private void PrepareNewHandCardSlotForDrawEntry(int index)
     {

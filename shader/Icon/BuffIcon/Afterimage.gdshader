@@ -52,8 +52,8 @@ void add_layer(
     );
 }
 
-void fragment() {
-    vec2 uv = UV;
+vec4 buff_icon_sample(vec2 icon_uv) {
+    vec2 uv = icon_uv;
 
     vec3 rgb = vec3(0.0);
     float alpha = 0.0;
@@ -101,5 +101,7 @@ void fragment() {
     vec3 final_rgb = rgb + glow_color.rgb * glow * glow_color.a;
     float final_alpha = clamp(alpha + glow * 0.32 + edge_accum * 0.08, 0.0, 1.0);
 
-    COLOR *= mix(bg_color, vec4(final_rgb, final_alpha), final_alpha);
+    return mix(bg_color, vec4(final_rgb, final_alpha), final_alpha);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

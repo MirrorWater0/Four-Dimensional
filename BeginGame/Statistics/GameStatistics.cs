@@ -199,6 +199,7 @@ public partial class GameStatistics : CanvasLayer
         EnsureExitButtonAction();
         ResetHistoryPageSwitchVisuals();
         SelectLatestHistoryRecord();
+        BuildOverview();
         BuildArchiveDirectory();
         RefreshVisualStatistics();
         Visible = true;
@@ -273,48 +274,22 @@ public partial class GameStatistics : CanvasLayer
         PlayHistoryPageSwitch(targetIndex, direction);
     }
 
-    private void PlayHistoryPageSwitch(int targetIndex, int direction)
-    {
-        var content = VisualContent;
-        if (content == null || !IsInsideTree())
-        {
-            _selectedHistoryIndex = targetIndex;
-            RefreshVisualStatistics();
-            return;
-        }
-
+    private void PlayHistoryPageSwitch(int targetIndex, int direction) {
         _historyPageTween?.Kill();
         _isSwitchingHistoryPage = true;
         SetHistoryNavigationButtonsEnabled(false);
-
-        content.Modulate = content.Modulate with { A = 1f };
-
-        _historyPageTween = CreateTween();
-        _historyPageTween.SetEase(Tween.EaseType.In);
-        _historyPageTween.SetTrans(Tween.TransitionType.Cubic);
-        _historyPageTween.TweenProperty(content, "modulate:a", 0f, 0.12f);
-        _historyPageTween.TweenCallback(
-            Callable.From(() =>
-            {
-                _selectedHistoryIndex = targetIndex;
-                RefreshVisualStatistics();
-                SetHistoryNavigationButtonsEnabled(false);
-                content.Modulate = content.Modulate with { A = 0f };
-            })
-        );
-        _historyPageTween.SetEase(Tween.EaseType.Out);
-        _historyPageTween.SetTrans(Tween.TransitionType.Cubic);
-        _historyPageTween.TweenProperty(content, "modulate:a", 1f, 0.18f);
-        _historyPageTween.Finished += () =>
-        {
-            if (content != null && GodotObject.IsInstanceValid(content))
-            {
-                content.Modulate = content.Modulate with { A = 1f };
-            }
-
+        _historyPageTween = CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        _historyPageTween.TweenProperty(Detail, "modulate:a", 0f, 0.11);
+        _historyPageTween.TweenCallback(Callable.From(() => {
+            _selectedHistoryIndex = targetIndex;
+            RefreshVisualStatistics();
+        }));
+        _historyPageTween.TweenProperty(Detail, "modulate:a", 1f, 0.26);
+        _historyPageTween.Parallel().TweenProperty(Detail, "position:x", Detail.Position.X, 0.30)
+            .From(Detail.Position.X + direction * 42f);
+        _historyPageTween.Finished += () => {
             _isSwitchingHistoryPage = false;
             RefreshHistoryNavigationButtons();
-            SetHistoryNavigationButtonsEnabled(true);
         };
     }
 
@@ -375,10 +350,8 @@ public partial class GameStatistics : CanvasLayer
         _historyPageTween?.Kill();
         _isSwitchingHistoryPage = false;
 
-        if (VisualContent != null)
-        {
-            VisualContent.Modulate = VisualContent.Modulate with { A = 1f };
-        }
+        Detail.Position = new Vector2(528f, 270f);
+        Detail.Modulate = Colors.White;
 
         SetHistoryNavigationButtonsEnabled(true);
     }
@@ -392,7 +365,7 @@ public partial class GameStatistics : CanvasLayer
     private void LocalizeStaticTexts()
     {
         if (EyebrowLabel != null)
-            EyebrowLabel.Text = I18n.Tr("ui.statistics.eyebrow", "RUN ARCHIVE");
+            EyebrowLabel.Text = I18n.Tr("ui.start.statistics", "统计");
         if (TitleLabel != null)
             TitleLabel.Text = I18n.Tr("ui.statistics.title", "历史记录");
         if (DescriptionLabel != null)
@@ -410,31 +383,27 @@ public partial class GameStatistics : CanvasLayer
     private void RefreshSummary() {
         ClearChildren(SummaryRow);
         if (_currentRecord == null) {
-            DescriptionLabel.Text = I18n.Tr("ui.statistics.no_history_description", "暂无历史游戏记录。本局结束后会在这里留下路线、遗物和技能快照。");
-            SummaryRow.AddChild(CreateEmptyLabel(I18n.Tr("ui.statistics.no_records", "暂无记录")));
+            DescriptionLabel.Text = I18n.Tr("ui.archive.empty_hint", "完成一次航行后，这里将显示战报。");
             return;
         }
-        DescriptionLabel.Text = I18n.Tr("ui.archive.detail_hint", "每一次选择，都留下一条不同的轨迹。");
-        AddArchiveMetric(I18n.Tr("ui.archive.result", "结果"),
-            I18n.Tr(_currentRecord.Victory ? "ui.common.victory" : "ui.common.defeat", _currentRecord.Victory ? "胜利" : "战败"),
-            _currentRecord.Victory ? new Color(0.68f, 0.83f, 0.78f) : new Color(0.86f, 0.73f, 0.72f));
-        AddArchiveMetric(I18n.Tr("ui.archive.difficulty", "难度"), _currentRecord.Difficulty.ToString("00"));
-        AddArchiveMetric(I18n.Tr("ui.archive.duration", "航行时长"), FormatArchiveDuration(_currentRecord.SessionPlaySeconds));
+        DescriptionLabel.Text = I18n.Format("ui.archive.summary", "难度  {level}      /      航行时长  {time}",
+            ("level", _currentRecord.Difficulty.ToString("00")), ("time", FormatArchiveDuration(_currentRecord.SessionPlaySeconds)));
         AddArchiveMetric(I18n.Tr("ui.archive.nodes", "经过节点"), _currentRecord.NodesVisited.ToString());
         AddArchiveMetric(I18n.Tr("ui.archive.enemies", "击败敌人"), _currentRecord.EnemiesDefeated.ToString());
         AddArchiveMetric(I18n.Tr("ui.archive.elites", "击败精英"), _currentRecord.EliteDefeated.ToString());
         int bossNodes = _currentRecord.NodeRecords?.Count(record => record?.NodeType == LevelNode.LevelType.Boss) ?? 0;
         AddArchiveMetric("BOSS", bossNodes > _currentRecord.BossDefeated ? $"{_currentRecord.BossDefeated} / {bossNodes}" : _currentRecord.BossDefeated.ToString());
         AddArchiveMetric(I18n.Tr("ui.archive.coins", "获得电力币"), _currentRecord.ElectricityCoinGained.ToString());
-        AddArchiveMetric(I18n.Tr("ui.common.relics", "遗物"), _currentRecord.RelicGained.ToString());
+        AddArchiveMetric(I18n.Tr("ui.archive.gained_relics", "获得遗物"), _currentRecord.RelicGained.ToString());
         AddArchiveMetric(I18n.Tr("ui.archive.talents", "天赋"), CountRunTalents(_currentRecord).ToString());
     }
 
-    private void AddArchiveMetric(string caption, string value, Color? color = null) {
-        var column = new VBoxContainer { CustomMinimumSize = new Vector2(150f, 66f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        column.AddThemeConstantOverride("separation", 6);
-        column.AddChild(CreateLabel(caption, 14, new Color(0.64f, 0.70f, 0.75f)));
-        var number = CreateLabel(value, 27, color ?? new Color(0.88f, 0.93f, 0.96f));
+    private void AddArchiveMetric(string caption, string value) {
+        var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        column.AddThemeConstantOverride("separation", 4);
+        column.AddChild(CreateLabel(caption, 15, Silver));
+        var number = CreateLabel(value, 26, Ink);
+        number.AddThemeFontOverride("font", DisplayFont);
         column.AddChild(number);
         SummaryRow.AddChild(column);
     }
@@ -1801,40 +1770,27 @@ public partial class GameStatistics : CanvasLayer
         return $"{seconds}秒";
     }
 
-    private void PlayIntro()
-    {
+    private static void FadeArchiveItem(Tween tween, Control item, double delay, double duration) {
+        item.Modulate = item.Modulate with { A = 0f };
+        tween.TweenProperty(item, "modulate:a", 1f, duration).SetDelay(delay);
+    }
+
+    private void PlayIntro() {
         _transitionTween?.Kill();
         AnimateArchiveChrome(true);
-        if (BG != null)
-            BG.Modulate = BG.Modulate with { A = 0f };
-        if (CenterPanel != null)
-        {
-            CenterPanel.Scale = Vector2.One;
-            CenterPanel.Modulate = CenterPanel.Modulate with { A = 0f };
-            CenterPanel.PivotOffset = CenterPanel.Size * 0.5f;
-        }
-        if (FrameDecor != null)
-        {
-            FrameDecor.Scale = new Vector2(0.96f, 0.96f);
-            FrameDecor.Modulate = FrameDecor.Modulate with { A = 0f };
-            FrameDecor.PivotOffset = FrameDecor.Size * 0.5f;
-        }
-
-        _transitionTween = CreateTween();
-        _transitionTween.SetParallel(true);
-        _transitionTween.SetEase(Tween.EaseType.Out);
-        _transitionTween.SetTrans(Tween.TransitionType.Cubic);
-        if (BG != null)
-            _transitionTween.TweenProperty(BG, "modulate:a", 1f, 0.18f);
-        if (CenterPanel != null)
-        {
-            _transitionTween.TweenProperty(CenterPanel, "scale", Vector2.One, 0.22f);
-            _transitionTween.TweenProperty(CenterPanel, "modulate:a", 1f, 0.18f);
-        }
-        if (FrameDecor != null)
-        {
-            _transitionTween.TweenProperty(FrameDecor, "scale", Vector2.One, 0.22f);
-            _transitionTween.TweenProperty(FrameDecor, "modulate:a", 1f, 0.18f);
+        _transitionTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        _transitionTween.TweenProperty(BG, "modulate:a", 1f, 0.26).From(0f);
+        _transitionTween.TweenProperty(CenterPanel, "modulate:a", 1f, 0.32).From(0f);
+        var sidebar = CenterPanel.GetNode<Control>("Sidebar");
+        _transitionTween.TweenProperty(sidebar, "position:x", 128f, 0.65).From(64f);
+        _transitionTween.TweenProperty(Overview, "position:y", 150f, 0.54).From(118f);
+        _transitionTween.TweenProperty(Detail, "position:y", 270f, 0.65).From(314f);
+        for (int i = 0; i < _archiveButtons.Count && i < 7; i++)
+            FadeArchiveItem(_transitionTween, _archiveButtons[i], 0.10 + i * 0.065, 0.35);
+        int order = 0;
+        foreach (Control section in VisualContent.GetChildren()) {
+            if (!section.Visible) continue;
+            FadeArchiveItem(_transitionTween, section, 0.17 + order++ * 0.08, 0.44);
         }
     }
 

@@ -39,9 +39,6 @@ public partial class CharacterControl
     private const float PileOverlaySmoothScrollStopSpeed = CardPileOverlayUi.SmoothScrollStopSpeed;
     private static readonly bool PileOverlayLayoutTraceEnabled = false;
 
-    private const float PileButtonReceivePulseDuration = 0.20f;
-    private const ulong PileButtonReceivePulseMinIntervalMsec = 170;
-
     private const int BattlePileOverlayLayer = 100;
 
     private const string PileButtonCountLabelName = "CountLabel";
@@ -57,21 +54,6 @@ public partial class CharacterControl
     private Button _discardPileButton;
     private Button _exhaustedPileButton;
     private Character _energyPreviewCharacter;
-    private Tween _drawPileHoverTween;
-    private Tween _discardPileHoverTween;
-    private Tween _exhaustedPileHoverTween;
-    private Tween _drawPileShaderTween;
-    private Tween _discardPileShaderTween;
-    private Tween _exhaustedPileShaderTween;
-    private Tween _drawPileReceiveScaleTween;
-    private Tween _discardPileReceiveScaleTween;
-    private Tween _exhaustedPileReceiveScaleTween;
-    private Tween _drawPileReceiveShaderTween;
-    private Tween _discardPileReceiveShaderTween;
-    private Tween _exhaustedPileReceiveShaderTween;
-    private ulong _drawPileLastReceivePulseMsec;
-    private ulong _discardPileLastReceivePulseMsec;
-    private ulong _exhaustedPileLastReceivePulseMsec;
     private CanvasLayer _pileOverlayLayer;
     private Control _pileOverlayRoot;
     private ScrollContainer _pileOverlayScroll;
@@ -128,6 +110,7 @@ public partial class CharacterControl
         Array.Empty<Battle.BattleCardPileEntry>();
     private PileOverlayOpenContext _pileCardSelectionOverlayOpenContext;
     private int _pileOverlayBuildVersion;
+    private int _pileOverlayReadyBuildVersion = -1;
 
     private readonly struct BattlePileOverlaySection
     {
@@ -232,6 +215,7 @@ public partial class CharacterControl
         ApplyKeyword,
         Transform,
         FilterToDiscard,
+        PlayNonAbility,
     }
 
     private readonly struct IndexedBattlePileEntry
@@ -245,6 +229,9 @@ public partial class CharacterControl
         public int Index { get; }
         public Battle.BattleCardPileEntry Entry { get; }
     }
+
+    internal Task<int> SelectNonAbilityDrawPileCardToPlayAsync(PlayerCharacter player) =>
+        SelectPileCardsAsync(player, BattlePileKind.Draw, 1, PileCardSelectionAction.PlayNonAbility);
 
     public Task<int> SelectDrawPileCardsToHandAsync(PlayerCharacter player, int count) =>
         SelectPileCardsAsync(player, BattlePileKind.Draw, count, PileCardSelectionAction.MoveToHand);
@@ -346,6 +333,8 @@ public partial class CharacterControl
         }
 
         Battle.BattleCardPileEntry[] pile = GetPileEntriesForSelection(player, kind);
+        if (action == PileCardSelectionAction.PlayNonAbility)
+            pile = pile.Where(Battle.IsPlayableNonAbilityDrawPileCard).ToArray();
         if (visibleCardCount > 0 && pile.Length > visibleCardCount)
             pile = pile.Take(visibleCardCount).ToArray();
         int availableCount = pile.Length;
@@ -422,6 +411,8 @@ public partial class CharacterControl
             PileCardSelectionAction.ApplyKeyword =>
                 $"选择{count}张{GetPileTitle(kind)}为其添加{keyword.GetDisplayName()}",
             PileCardSelectionAction.Transform => $"选择{count}张{GetPileTitle(kind)}变化",
+            PileCardSelectionAction.PlayNonAbility =>
+                I18n.Tr("battle.draw_pile.choose_non_ability", "选择一张非能力卡打出"),
             PileCardSelectionAction.FilterToDiscard =>
                 $"查看{GetPileTitle(kind)}顶部{count}张牌，选择任意张放入弃牌堆",
             _ => $"选择{count}张{GetPileTitle(kind)}加入手牌",

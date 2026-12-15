@@ -83,7 +83,7 @@ public partial class WarRegedit : EnemyRegedit
         CharacterName = "War";
         PositionIndex = Battle.MaxEnemyFormationSlots;
         PortaitPath = "res://asset/EnemyCharater/War.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/War.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/War.tscn";
         SkillIDs = [SkillID.WarAttack, SkillID.WarSurvive];
         // 先建立战仆与成长，第五轮死亡行军施加覆盖四轮的全阵脆弱。
         IntentionCycle =

@@ -5,7 +5,7 @@ using Godot;
 
 /// <summary>Left-to-right action readout. Only consecutive effects with the same glyph fold together.</summary>
 public partial class EnemyIntentQueue : HBoxContainer {
-    private enum Mark { Attack, Block, Empower, Debuff, InsertCard }
+    private enum Mark { Attack, Block, Empower, Debuff, InsertCard, Special }
     private readonly record struct Chip(Mark Kind, string Damage);
     private static readonly Dictionary<Mark, Texture2D> Textures = new();
     private Chip[] _chips = [];
@@ -31,6 +31,7 @@ public partial class EnemyIntentQueue : HBoxContainer {
         Mark.Block => I18n.Tr("ui.intent.block", "获得格挡"),
         Mark.Empower => I18n.Tr("ui.intent.empower", "强化"),
         Mark.Debuff => I18n.Tr("ui.intent.debuff", "给予负面"),
+        Mark.Special => I18n.Tr("ui.intent.special", "特殊"),
         _ => I18n.Tr("ui.intent.insert_cards", "塞牌"),
     };
 
@@ -63,8 +64,14 @@ public partial class EnemyIntentQueue : HBoxContainer {
             if (mark == Mark.Attack) damage.Add(effect);
         }
         Flush();
+        // Unclassified skills still need a reachable preview.
+        if (chips.Count == 0) chips.Add(new(Mark.Special, ""));
+        ShowChips(chips);
+    }
+
+    private void ShowChips(List<Chip> chips) {
         Visible = chips.Count != 0;
-        TooltipText = string.Join(" → ", chips.Select(c => Caption(c.Kind)));
+        AccessibilityName = string.Join(" → ", chips.Select(c => $"{Caption(c.Kind)} {c.Damage}".TrimEnd()));
         if (_chips.SequenceEqual(chips)) return;
         _chips = chips.ToArray();
         foreach (var child in GetChildren()) {
@@ -72,17 +79,23 @@ public partial class EnemyIntentQueue : HBoxContainer {
             child.QueueFree();
         }
         foreach (var chip in chips) {
+            if (chip.Kind == Mark.Special) {
+                var special = new Label { Text = Caption(chip.Kind), MouseFilter = MouseFilterEnum.Ignore };
+                special.AddThemeFontSizeOverride("font_size", 26);
+                AddChild(special);
+                continue;
+            }
             if (!Textures.TryGetValue(chip.Kind, out var texture))
                 Textures[chip.Kind] = texture = GD.Load<Texture2D>($"res://asset/UI/Intent/{chip.Kind}.svg");
             AddChild(new TextureRect {
-                Texture = texture, CustomMinimumSize = new Vector2(52, 52),
+                Texture = texture, CustomMinimumSize = new Vector2(46, 46),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 MouseFilter = MouseFilterEnum.Ignore,
             });
             if (chip.Kind != Mark.Attack) continue;
             var value = new Label { Text = chip.Damage, MouseFilter = MouseFilterEnum.Ignore };
-            value.AddThemeFontSizeOverride("font_size", 30);
+            value.AddThemeFontSizeOverride("font_size", 32);
             value.AddThemeColorOverride("font_color", new Color("ffe3d6"));
             value.AddThemeColorOverride("font_outline_color", new Color("10151f"));
             value.AddThemeConstantOverride("outline_size", 5);
@@ -93,5 +106,16 @@ public partial class EnemyIntentQueue : HBoxContainer {
         Position = -PivotOffset;
         // Formation anchors are 180 units apart. Long multi-target readouts must not overlap.
         Scale = Vector2.One * Math.Min(1f, 170f / Math.Max(1f, Size.X));
+        QueueRedraw();
+    }
+
+    public override void _Draw() {
+        var axis = new Vector2(Size.X * 0.5f, Size.Y + 4);
+        var ink = new Color("d9e3eb");
+        DrawCircle(axis, 2.4f, ink, true, -1, true);
+        for (int side = -1; side <= 1; side += 2) {
+            var direction = new Vector2(side, 0);
+            DrawLine(axis + direction * 7, axis + direction * (Size.X / 2 + 6), new Color(ink, 0.58f), 1.4f, true);
+        }
     }
 }

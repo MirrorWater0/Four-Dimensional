@@ -864,13 +864,6 @@
       "ImplementationClass": "ArcTrack"
     },
     {
-      "EnumName": "BasicGuard",
-      "Id": 112,
-      "Colorless": false,
-      "Managed": "legacy",
-      "ImplementationClass": "BasicGuard"
-    },
-    {
       "EnumName": "NightingaleEnergy",
       "Id": 113,
       "Player": "Nightingale",
@@ -1453,6 +1446,46 @@
       "Colorless": false,
       "Managed": "generated",
       "ImplementationClass": "DeathFortify"
+    },
+    {
+      "EnumName": "VulnerabilityMastery",
+      "Id": 191,
+      "Player": "Kasiya",
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "VulnerabilityMastery"
+    },
+    {
+      "EnumName": "BloodforgedGuard",
+      "Id": 192,
+      "Player": "Kasiya",
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "BloodforgedGuard"
+    },
+    {
+      "EnumName": "FractureRiposte",
+      "Id": 193,
+      "Player": "Kasiya",
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "FractureRiposte"
+    },
+    {
+      "EnumName": "MoonveilRelay",
+      "Id": 194,
+      "Player": "Nightingale",
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "MoonveilRelay"
+    },
+    {
+      "EnumName": "NightwovenBarrier",
+      "Id": 195,
+      "Player": "Nightingale",
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "NightwovenBarrier"
     }
   ]
 }

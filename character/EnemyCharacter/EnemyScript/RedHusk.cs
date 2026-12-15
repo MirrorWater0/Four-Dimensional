@@ -32,7 +32,7 @@ public partial class RedHuskRegedit : EnemyRegedit
     {
         CharacterName = "RedHusk";
         PortaitPath = "res://asset/EnemyCharater/RedHusk.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/RedHusk.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/RedHusk.tscn";
         SkillIDs = [SkillID.RedHuskAttack];
         // 第四轮聚合压缩随机施加脆弱，第五轮全阵突刺兑现压力。
         IntentionCycle = [SkillID.RedHuskAttack, random, SkillID.RedHuskAttack2, SkillID.RedHuskAttack];

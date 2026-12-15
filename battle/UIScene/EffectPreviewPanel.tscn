@@ -4,7 +4,9 @@
 
 [node name="EffectPreviewPanel" type="VBoxContainer"]
 script = ExtResource("Layout")
-TargetOffset = Vector2(8, 0)
+TargetOffset = Vector2(92, -135)
+LeaderOrigin = Vector2(22, -76)
+CalloutScale = 0.72
 ViewportMargin = 12.0
 visible = false
 mouse_filter = 2

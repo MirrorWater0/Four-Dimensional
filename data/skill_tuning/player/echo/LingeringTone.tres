@@ -7,7 +7,7 @@ script = ExtResource("1_script")
 SkillKey = "LingeringTone"
 DisplayName = "留音"
 Values = Dictionary[String, int]({
-"BaseBlock": 3,
+"BaseBlock": 7,
 "EnemyEnergyCost": 0,
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 0,

@@ -14,7 +14,7 @@ public partial class CharacterControl {
     internal Button ReplayPileButtonAt(Vector2 point) {
         var battle = BattleNode;
         if (battle?.IsHistoryPlayback != true || !battle.ReplayDeckInitialized || OwnsReplayPile ||
-            _isPileCardSelectionActive || _isDiscardSelectionActive || IsManualTargetSelectionPending() ||
+            _targetRequest != null || _spectatorHeldSlot >= 0 || _isPileCardSelectionActive || _isDiscardSelectionActive || IsManualTargetSelectionPending() ||
             (_pileOverlayRoot?.Visible == true)) return null;
         if (!battle.ReplayStopped && (IsCardQueueBusy() || _isResolvingEndTurn ||
             battle.IsPreparingPlayerTeamHand || battle.IsExecutingBattleEffects)) return null;

@@ -41,10 +41,8 @@ public partial class MouseTrail : CanvasLayer
     private bool _logStutterAsError = false;
 
     private const float PressLerpSpeed = 14.0f;
-    private const float CursorRotationSpeed = 9.0f;
-    private const float LeftPressCursorRotation = -0.24f;
-    private const float BurstDecaySpeed = 2.8f;
-    private const float MotionResponse = 0.0008f;
+    private const float LeftPressCursorRotation = -0.08726646f; // Five degrees around the hotspot.
+    private static readonly Color HoverColor = new(0.74f, 0.92f, 1f);
 
     private MouseTrailVisual _trailVisual;
     private bool _useSystemCursor;
@@ -55,8 +53,12 @@ public partial class MouseTrail : CanvasLayer
     private Vector2 _previousMousePosition;
     private float _pressAmount;
     private float _burstAmount;
-    private float _motionAmount;
-    private float _cursorRotation;
+    private Vector2 _shardOffset;
+    private float _restRotation;
+    private float _openAmount;
+    private float _blockedAmount;
+    private Color _accent = HoverColor;
+    private CharacterControl _pointerHand;
     private float _avgFrameMs = 16.7f;
     private float _peakFrameMs;
     private float _stutterLogCooldownLeft;
@@ -90,7 +92,10 @@ public partial class MouseTrail : CanvasLayer
         _cursor = GetNodeOrNull<Control>("Cursor");
         _cursorMaterial = _cursor?.Material as ShaderMaterial;
         if (_cursor != null)
+        {
             _cursor.PivotOffset = Vector2.Zero;
+            _restRotation = _cursor.Rotation;
+        }
 
         Vector2 mousePosition = GetResponsiveMousePosition();
         _previousMousePosition = mousePosition;
@@ -134,12 +139,9 @@ public partial class MouseTrail : CanvasLayer
         Input.FlushBufferedEvents();
         Vector2 mousePosition = GetResponsiveMousePosition();
         _previousMousePosition = mousePosition;
-        _motionAmount = 0f;
-        _trailVisual?.ResetTrail();
+        ResetCrystal();
         _ignoreNextTimingSample = true;
         UpdateCursorPosition(mousePosition);
-        if (_cursorMaterial != null)
-            _cursorMaterial.SetShaderParameter("motion_amount", 0f);
     }
 
     public void ResetPointerTrackingDeferred()
@@ -150,22 +152,38 @@ public partial class MouseTrail : CanvasLayer
     public void SetUseSystemCursor(bool useSystemCursor)
     {
         _useSystemCursor = useSystemCursor || MobilePlatform.IsMobile;
-        _trailVisual?.ResetTrail();
-        if (_trailVisual != null)
-            _trailVisual.Visible = !_useSystemCursor;
-        if (_cursor != null)
-            _cursor.Visible = !_useSystemCursor;
-
-        Input.MouseMode = _useSystemCursor
-            ? Input.MouseModeEnum.Visible
-            : Input.MouseModeEnum.Hidden;
+        ApplyPointerMode();
     }
 
     public void SetCursorSuppressed(bool suppressed)
     {
         _cursorSuppressed = suppressed;
+        ApplyPointerMode();
+    }
+
+    private void ResetCrystal()
+    {
+        _trailVisual?.ResetTrail();
+        _shardOffset = Vector2.Zero;
+        _pressAmount = _burstAmount = _openAmount = _blockedAmount = 0f;
+    }
+
+    private void ApplyPointerMode()
+    {
+        ResetCrystal();
         if (_cursor != null)
-            _cursor.Visible = !suppressed && !_useSystemCursor && Visible;
+            _cursor.Visible = !_cursorSuppressed && !_useSystemCursor && Visible;
+        Input.MouseMode = _useSystemCursor && !_cursorSuppressed
+            ? Input.MouseModeEnum.Visible
+            : Input.MouseModeEnum.Hidden;
+    }
+
+    internal void TrackHand(CharacterControl hand) => _pointerHand = hand;
+
+    internal void PulseCardPlay()
+    {
+        if (!_useSystemCursor && !_cursorSuppressed && Visible)
+            _burstAmount = 1f;
     }
 
     public override void _Input(InputEvent @event)
@@ -177,15 +195,24 @@ public partial class MouseTrail : CanvasLayer
             return;
         }
 
-        if (@event is not InputEventMouseButton mouseButton || !mouseButton.Pressed)
+        if (@event is not InputEventMouseButton mouseButton || _cursorSuppressed)
             return;
 
         if (_useSystemCursor || !Visible || GetWindow()?.HasFocus() != true
             || mouseButton.ButtonIndex is not (MouseButton.Left or MouseButton.Right or MouseButton.Middle))
             return;
 
-        _burstAmount = 1.0f;
-        _trailVisual?.EmitClick(mouseButton.Position);
+        if (mouseButton.ButtonIndex == MouseButton.Right)
+        {
+            _burstAmount = 0f;
+            _shardOffset = Vector2.Zero;
+            _openAmount = _blockedAmount = 0f;
+        }
+        else if (!mouseButton.Pressed)
+        {
+            _burstAmount = Mathf.Max(_burstAmount, 0.55f);
+            _trailVisual?.EmitClick(mouseButton.Position);
+        }
     }
 
     public override void _Process(double delta)
@@ -194,32 +221,17 @@ public partial class MouseTrail : CanvasLayer
         UpdateCursorPosition(mousePosition);
 
         float deltaF = (float)delta;
-        bool pointerActive = !_useSystemCursor && Visible && GetWindow()?.HasFocus() == true
+        bool pointerActive = !_useSystemCursor && !_cursorSuppressed && Visible && GetWindow()?.HasFocus() == true
             && GetViewport().GetVisibleRect().HasPoint(mousePosition);
         if (_cursor != null)
-            _cursor.Visible = pointerActive && !_cursorSuppressed;
+            _cursor.Visible = pointerActive;
         if (pointerActive)
+        {
+            UpdateCrystal(deltaF, mousePosition);
             _trailVisual?.Advance(deltaF, mousePosition);
+        }
         else
             _trailVisual?.ResetTrail();
-        float speed = deltaF > 0f ? mousePosition.DistanceTo(_previousMousePosition) / deltaF : 0f;
-        bool pressed =
-            Input.IsMouseButtonPressed(MouseButton.Left)
-            || Input.IsMouseButtonPressed(MouseButton.Right)
-            || Input.IsMouseButtonPressed(MouseButton.Middle);
-
-        _pressAmount = Mathf.MoveToward(_pressAmount, pressed ? 1.0f : 0.0f, deltaF * PressLerpSpeed);
-        _burstAmount = Mathf.MoveToward(_burstAmount, 0.0f, deltaF * BurstDecaySpeed);
-        _motionAmount = Mathf.Lerp(_motionAmount, Mathf.Clamp(speed * MotionResponse, 0.0f, 1.0f),
-            1.0f - Mathf.Exp(-12.0f * deltaF));
-        UpdateCursorRotation(deltaF);
-
-        if (_cursorMaterial != null)
-        {
-            _cursorMaterial.SetShaderParameter("press_amount", _pressAmount);
-            _cursorMaterial.SetShaderParameter("burst_amount", _burstAmount);
-            _cursorMaterial.SetShaderParameter("motion_amount", _motionAmount);
-        }
 
         UpdateStutterMonitor(deltaF);
         CaptureMouseFrame(deltaF, GetViewport().GetMousePosition());
@@ -426,20 +438,57 @@ public partial class MouseTrail : CanvasLayer
             _cursor.GlobalPosition = mousePosition;
     }
 
-    private void UpdateCursorRotation(float deltaSeconds)
+    private void UpdateCrystal(float delta, Vector2 mousePosition)
     {
-        if (_cursor == null)
+        if (_cursorMaterial == null || delta <= 0f)
             return;
 
-        float targetRotation = Input.IsMouseButtonPressed(MouseButton.Left)
-            ? LeftPressCursorRotation
-            : 0.0f;
-        _cursorRotation = Mathf.Lerp(
-            _cursorRotation,
-            targetRotation,
-            1.0f - Mathf.Exp(-CursorRotationSpeed * deltaSeconds)
-        );
-        _cursor.Rotation = _cursorRotation;
+        var hand = IsInstanceValid(_pointerHand) ? _pointerHand.GetCardPointerFeedback() : null;
+        if (hand == null)
+            _pointerHand = null;
+        bool lifted = hand?.Lifted == true;
+        bool cancel = Input.IsMouseButtonPressed(MouseButton.Right);
+        bool pressed = !lifted && Input.IsMouseButtonPressed(MouseButton.Left);
+        bool interactive = hand.HasValue || IsInteractive(GetViewport().GuiGetHoveredControl());
+        float opening = cancel || !interactive ? 0f : lifted ? 1.35f : 1f;
+        _openAmount = Mathf.MoveToward(_openAmount, opening, delta * 12f);
+        _blockedAmount = Mathf.MoveToward(_blockedAmount, !cancel && hand?.Blocked == true ? 1f : 0f, delta * 16f);
+        _pressAmount = Mathf.MoveToward(_pressAmount, pressed ? 1f : 0f, delta * PressLerpSpeed);
+        _burstAmount = Mathf.MoveToward(_burstAmount, 0f, delta * 5f);
+        _cursor.Rotation = _restRotation + LeftPressCursorRotation * _pressAmount;
+
+        // Bound the lag in local space so the detached shard stays inside the quad.
+        Vector2 travel = mousePosition - _previousMousePosition;
+        Vector2 lag = (-travel * (0.003f / delta)).Rotated(-_cursor.Rotation).LimitLength(3f);
+        lag.Y = Mathf.Max(lag.Y, -0.6f);
+        _shardOffset = _shardOffset.Lerp(cancel ? Vector2.Zero : lag, 1f - Mathf.Exp(-18f * delta));
+        Color accent = hand?.Accent ?? HoverColor;
+        if (accent != _accent)
+        {
+            _accent = accent;
+            _cursorMaterial.SetShaderParameter("fill_color", _accent);
+        }
+        Vector2 shardCenter = new Vector2(-0.7f, 32.6f + 3.5f * _burstAmount - 2.6f * _pressAmount)
+            + _shardOffset * (1f - _pressAmount);
+        _cursorMaterial.SetShaderParameter("shard_center", shardCenter);
+        _cursorMaterial.SetShaderParameter("press_amount", _pressAmount);
+        _cursorMaterial.SetShaderParameter("burst_amount", _burstAmount);
+        _cursorMaterial.SetShaderParameter("open_amount", _openAmount);
+        _cursorMaterial.SetShaderParameter("blocked_amount", _blockedAmount);
+    }
+
+    private static bool IsInteractive(Control hovered)
+    {
+        for (Control control = hovered; control != null; control = control.GetParentControl())
+        {
+            if (control is BaseButton button)
+                return !button.Disabled;
+            if (control.MouseDefaultCursorShape == Control.CursorShape.PointingHand)
+                return true;
+            if (control.MouseFilter == Control.MouseFilterEnum.Stop)
+                break;
+        }
+        return false;
     }
 
     private void UpdateStutterOverlayPosition()

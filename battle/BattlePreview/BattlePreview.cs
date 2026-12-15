@@ -443,7 +443,7 @@ public partial class BattlePreview : Control
         {
             var portrait = BattleReady.PortaitScene.Instantiate() as PortaitFrame;
             var enemyPath = WhichNode.EnemiesRegeditList[i].PortaitPath;
-            portrait.PortaitRect.Texture = PreloadeScene.GetTexture(enemyPath);
+            portrait.PortaitRect.Texture = string.IsNullOrEmpty(enemyPath) ? null : GD.Load<Texture2D>(enemyPath);
             portrait.PortaitIndex = i;
             var positionindex = Battle.ResolveEnemyFormationPositionIndex(
                 WhichNode?.Type,

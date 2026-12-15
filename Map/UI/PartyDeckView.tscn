@@ -1,7 +1,38 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://Map/UI/PartyDeckView.cs" id="script"]
-[ext_resource type="Theme" path="res://Map/UI/WorldLineTheme.tres" id="hud"]
+[ext_resource type="PackedScene" path="res://Map/UI/PartyPanelHeader.tscn" id="header"]
+[ext_resource type="Font" path="res://battle/UIScene/BattleUiFont.tres" id="font"]
+
+[sub_resource type="StyleBoxFlat" id="track"]
+bg_color = Color(0.7, 0.86, 0.9, 0.06)
+content_margin_left = 5.0
+
+[sub_resource type="StyleBoxFlat" id="thumb"]
+bg_color = Color(0.65, 0.82, 0.86, 0.66)
+content_margin_left = 5.0
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[sub_resource type="StyleBoxFlat" id="selected"]
+draw_center = false
+border_width_bottom = 2
+border_color = Color(0.62, 0.85, 0.9, 1)
+
+[sub_resource type="Theme" id="theme"]
+default_font = ExtResource("font")
+default_font_size = 20
+Button/colors/font_color = Color(0.64, 0.71, 0.76, 1)
+Button/colors/font_pressed_color = Color(0.72, 0.94, 0.98, 1)
+Button/colors/font_hover_pressed_color = Color(0.72, 0.94, 0.98, 1)
+Button/styles/normal = SubResource("empty")
+Button/styles/hover = SubResource("empty")
+Button/styles/pressed = SubResource("selected")
+Button/styles/hover_pressed = SubResource("selected")
+VScrollBar/styles/scroll = SubResource("track")
+VScrollBar/styles/grabber = SubResource("thumb")
+VScrollBar/styles/grabber_highlight = SubResource("thumb")
+VScrollBar/styles/grabber_pressed = SubResource("thumb")
 
 [node name="PartyDeckView" type="CanvasLayer"]
 script = ExtResource("script")
@@ -9,48 +40,47 @@ script = ExtResource("script")
 [node name="Shade" type="Control" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
-mouse_filter = 0
 
-[node name="Panel" type="MarginContainer" parent="Shade"]
-anchor_right = 0.97
-offset_left = 454.0
-anchor_top = 0.11
-anchor_bottom = 0.9
-theme = ExtResource("hud")
+[node name="Mount" type="Control" parent="Shade"]
+mouse_filter = 2
 
-[node name="Body" type="VBoxContainer" parent="Shade/Panel"]
+[node name="Panel" type="Control" parent="Shade/Mount"]
+offset_right = 1400.0
+offset_bottom = 904.0
+
+[node name="Header" parent="Shade/Mount/Panel" instance=ExtResource("header")]
+
+[node name="Filters" type="HBoxContainer" parent="Shade/Mount/Panel"]
+offset_left = 506.0
+offset_right = 1286.0
+offset_bottom = 75.0
+alignment = 2
+theme = SubResource("theme")
 theme_override_constants/separation = 24
 
-[node name="Header" type="HBoxContainer" parent="Shade/Panel/Body"]
+[node name="Empty" type="Label" parent="Shade/Mount/Panel"]
+visible = false
+offset_top = 84.0
+offset_right = 1400.0
+offset_bottom = 904.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme = SubResource("theme")
+theme_override_colors/font_color = Color(0.64, 0.71, 0.76, 1)
 
-[node name="Title" type="Label" parent="Shade/Panel/Body/Header"]
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 30
-text = "角色 · 牌堆"
-
-[node name="Close" type="Button" parent="Shade/Panel/Body/Header"]
-custom_minimum_size = Vector2(96, 44)
-text = "关闭"
-
-[node name="Scroll" type="ScrollContainer" parent="Shade/Panel/Body"]
-size_flags_vertical = 3
-
+[node name="Scroll" type="ScrollContainer" parent="Shade/Mount/Panel"]
+offset_left = 4.0
+offset_top = 84.0
+offset_right = 1400.0
+offset_bottom = 904.0
+theme = SubResource("theme")
 horizontal_scroll_mode = 0
-vertical_scroll_mode = 3
+vertical_scroll_mode = 1
 
-[node name="Margin" type="MarginContainer" parent="Shade/Panel/Body/Scroll"]
-size_flags_horizontal = 3
-size_flags_vertical = 0
-mouse_filter = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_bottom = 48
-
-[node name="Grid" type="GridContainer" parent="Shade/Panel/Body/Scroll/Margin"]
+[node name="Grid" type="GridContainer" parent="Shade/Mount/Panel/Scroll"]
 size_flags_horizontal = 0
 size_flags_vertical = 0
 mouse_filter = 2
 columns = 5
-theme_override_constants/h_separation = 18
-theme_override_constants/v_separation = 24
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8

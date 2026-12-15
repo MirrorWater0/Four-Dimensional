@@ -5,6 +5,7 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_energy_start"]
 shader = ExtResource("2_energy_start")
+shader_parameter/buff_outline_px = 1.5
 shader_parameter/color_start = Color(0.42, 0.82, 1, 1)
 shader_parameter/color_end = Color(0.82, 0.96, 1, 1)
 shader_parameter/size = 0.77

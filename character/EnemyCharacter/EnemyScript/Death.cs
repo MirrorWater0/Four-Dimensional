@@ -52,7 +52,7 @@ public partial class DeathRegedit : EnemyRegedit
     {
         CharacterName = "Death";
         PortaitPath = "res://asset/EnemyCharater/Death.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/Death.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/Death.tscn";
         SkillIDs = [SkillID.DeathAttack, SkillID.DeathSurvive, SkillID.DeathSpecial, SkillID.DeathDisarm];
         // 第三轮死寂施加全阵脆弱，跨过断魂衔接下一轮双魂裁决。
         IntentionCycle = [SkillID.DeathAttack, SkillID.DeathSpecial, SkillID.DeathSurvive, SkillID.DeathDisarm];

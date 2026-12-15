@@ -44,10 +44,10 @@ public partial class FearEliteRegedit : EnemyRegedit
     {
         CharacterName = "恐惧";
         PortaitPath = "res://asset/EnemyCharater/FearElite.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/Fear.tscn");
-        SkillIDs = [SkillID.FearEliteAttack, SkillID.FearEliteSurvive, SkillID.FearEliteSpecial];
+        CharacterScenePath = "res://character/EnemyCharacter/Fear.tscn";
+        SkillIDs = [SkillID.FearEliteSurvive, SkillID.FearEliteSpecial];
         // 开场被动已施加恐惧；凝视后蓄势，再扩散梦魇。
-        IntentionCycle = [SkillID.FearEliteAttack, SkillID.FearEliteSurvive, SkillID.FearEliteSpecial, random, SkillID.FearEliteAttack];
+        IntentionCycle = [SkillID.FearEliteAttack, SkillID.FearEliteSurvive, SkillID.FearEliteSpecial, random];
 
         PassiveName = global::Fear.PassiveNameText;
         PassiveDescription = global::Fear.PassiveDescriptionText;
@@ -67,7 +67,7 @@ public partial class FearEliteAttack : Skill
         return new SkillPlan(
             this,
             AttackStep(baseDamage: BaseDamage, target: HostileTargetReference.One, times: V("HitCount"), multiplier: V("Multiplier")),
-            ApplyBuffHostile(Buff.BuffName.Vulnerable,4,HostileTargetReference.AttackKey)
+            ApplyBuffHostile(Buff.BuffName.Vulnerable,V("vulnerable"),HostileTargetReference.AttackKey)
         );
     }
 }

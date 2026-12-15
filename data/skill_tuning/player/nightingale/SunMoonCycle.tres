@@ -8,8 +8,8 @@ SkillKey = "SunMoonCycle"
 DisplayName = "日月轮回"
 Values = Dictionary[String, int]({
 "CardRefreshStacks": 1,
-"DrawCount": 3,
+"DrawCount": 2,
 "EnemyEnergyCost": 2,
-"EnergyCost": 2,
+"EnergyCost": 1,
 "ExhaustAfterExecutions": 0
 })

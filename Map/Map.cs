@@ -799,6 +799,8 @@ public partial class Map : Control
 
     private void ApplyWheelMove(float deltaX)
     {
+        if (Camera.WorldRightBoundary - Camera.WorldLeftBoundary <= 2f * Camera.HalfViewportWidth)
+            return;
         if (!_isWheelPanning)
         {
             Vector2 currentPosition = Camera.ClampToBoundary(Camera.GlobalPosition);
@@ -897,19 +899,20 @@ public partial class Map : Control
         return _blockingOverlayResult;
     }
 
-    private bool ComputeBlockingOverlay(Node except = null, bool browsingParty = false)
+    private bool ComputeBlockingOverlay() =>
+        LayerHasVisibleChildren(SiteUiLayer) || LayerHasVisibleChildren(FrontUiLayer) || HasGlobalOverlay();
+
+    // Site screens block the map, but the party buttons above them remain available.
+    internal bool CanNavigatePartyPanel() => !_mapPeekModeActive && !HasGlobalOverlay();
+
+    private bool HasGlobalOverlay()
     {
-        return LayerHasVisibleChildren(SiteUiLayer, except, browsingParty)
-            || LayerHasVisibleChildren(FrontUiLayer, except)
-            || LayerHasVisibleChildren(MenuLayer)
+        return LayerHasVisibleChildren(MenuLayer)
             || HasVisibleRootOverlay("GameOverSummary")
             || HasVisibleRootOverlay("GameStatistics")
             || HasVisibleBattleOverlay()
             || DebugConsoleNode?.IsOpen == true;
     }
-
-    // Party browsing may cover the reward list without releasing its map interaction lock.
-    internal bool CanNavigatePartyPanel(CanvasLayer current) => !_mapPeekModeActive && !ComputeBlockingOverlay(current, browsingParty: true);
 
     public bool IsMapInteractionBlocked()
     {
@@ -940,16 +943,14 @@ public partial class Map : Control
         return false;
     }
 
-    private static bool LayerHasVisibleChildren(CanvasLayer layer, Node except = null, bool browsingParty = false)
+    private static bool LayerHasVisibleChildren(CanvasLayer layer)
     {
         if (layer == null)
             return false;
 
         foreach (Node child in layer.GetChildren())
         {
-            if (child == null || child == except || child.IsQueuedForDeletion())
-                continue;
-            if (browsingParty && child is Reward { AllowsPartyOverlay: true })
+            if (child == null || child.IsQueuedForDeletion())
                 continue;
 
             if (child is CanvasLayer canvasLayer)

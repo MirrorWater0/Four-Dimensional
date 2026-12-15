@@ -180,8 +180,11 @@ public partial class RenewalFlurry : Skill
     {
         return new SkillPlan(
             this,
-            TextStep("X为本场战斗己方角色受到治疗的总次数（满血时也计入）。"),
-            WhileStep(
+            RepeatPerStep(
+                I18n.Tr(
+                    "skill.renewal_flurry.text.repeat_condition",
+                    "本场己方每受到1次治疗（含满血）"
+                ),
                 times: GetAlliedHealCount,
                 loopSteps: [AttackStep(baseDamage: BaseDamage, multiplier: V("Multiplier"), times: V("HitCount"))]
             )

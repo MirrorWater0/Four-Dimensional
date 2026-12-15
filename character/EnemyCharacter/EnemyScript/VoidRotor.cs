@@ -51,7 +51,7 @@ public partial class VoidRotorRegedit : EnemyRegedit
     {
         CharacterName = "VoidRotor";
         PortaitPath = "res://asset/EnemyCharater/VoidRotor.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/VoidRotor.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/VoidRotor.tscn";
         SkillIDs = [SkillID.VoidRotorAttack, SkillID.VoidRotorSurvive, SkillID.VoidRotorSpecial];
         // 裂刃虚弱，蚀甲干扰，灌注后再追击。
         IntentionCycle = [SkillID.VoidRotorAttack, SkillID.VoidRotorSurvive, SkillID.VoidRotorSpecial, SkillID.VoidRotorAttack, random];

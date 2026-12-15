@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://b6y75prowkb4f"]
+
+[ext_resource type="Shader" uid="uid://bailvqjytgfgg" path="res://asset/Environment/AstralSanctum/Realtime/SacredMarble.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://asset/Environment/AstralSanctum/Realtime/Fields/marble_fields.res" id="2_relief"]
+
+[resource]
+resource_name = "Slate"
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/body = Vector3(0.18, 0.22, 0.3)
+shader_parameter/polish = 0.43
+shader_parameter/stone_relief = ExtResource("2_relief")

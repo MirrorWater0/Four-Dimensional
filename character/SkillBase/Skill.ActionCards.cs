@@ -47,8 +47,8 @@ public partial class Skill {
         }
     }
 
-    /// <summary>Player permanent cards without Immediate install a persistent plan. Enemy intentions remain immediate.</summary>
-    public virtual bool IsActionCard => !HasImmediateKeyword && SkillType == SkillTypes.Permanent
+    /// <summary>Only player permanent cards install a persistent plan. Colorless cards opt out.</summary>
+    public virtual bool IsActionCard => SkillType == SkillTypes.Permanent
         && (OwnerCharater != null ? OwnerCharater is PlayerCharacter : IsPlayerCatalogCard());
     private int? _actionPaidEnergy;
     private int _actionInitialExtraExecutions;
@@ -56,7 +56,7 @@ public partial class Skill {
     private bool IsPlayerCatalogCard() {
         if (SkillId is not SkillID id)
             return false;
-        if (id is SkillID.BasicAttack or SkillID.BasicDefense or SkillID.BasicGuard or SkillID.DeSurviveSkill)
+        if (id is SkillID.BasicAttack or SkillID.BasicDefense or SkillID.DeSurviveSkill)
             return true;
         FieldInfo field = typeof(SkillID).GetField(id.ToString());
         return field?.GetCustomAttribute<PlayerSkillAttribute>() != null;
@@ -98,7 +98,7 @@ public partial class Skill {
         if (owner == null || !GodotObject.IsInstanceValid(owner) || owner.State == Character.CharacterState.Dying
             || ResolvesExhaustsAfterUse)
             return;
-        using var source = owner.BattleNode?.PushEffectSource(owner, $"{SkillName}（持续行动）");
+        using var source = owner.BattleNode?.PushEffectSource(owner, $"{SkillName}（持续行动）", this);
         _actionPaidEnergy = paidEnergy;
         ClearLockedExecutionTargets();
         PrepareAutomaticFriendlyTarget(friendlyTarget);
@@ -115,10 +115,6 @@ public partial class Skill {
                 int extraExecutions = includeInitialExtraExecutions ? _actionInitialExtraExecutions : 0;
                 if (includeInitialExtraExecutions)
                     _actionInitialExtraExecutions = 0;
-                foreach (var buff in owner.SkillBuffs?.OfType<SkillBuff>() ?? Enumerable.Empty<SkillBuff>()) {
-                    if (buff.TryTriggerEchoForActionCard(this))
-                        extraExecutions++;
-                }
 
                 await plan.Execute();
                 try {
@@ -130,7 +126,7 @@ public partial class Skill {
                     }
                 }
                 finally {
-                    // A normal trigger consumes one use; its echoes finish before exhaustion and are free.
+                    // Extra executions finish before exhaustion and do not consume additional uses.
                     owner.BattleNode?.RecordBattleCardExecution(this);
                 }
             }

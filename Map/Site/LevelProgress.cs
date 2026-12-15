@@ -6,14 +6,8 @@ using Godot;
 
 public partial class LevelProgress : Control
 {
-    private const int RegionOneMapLength = 13;
-    private const int RegionTwoMapLength = 12;
-    private static int MapLength => GameInfo.CurrentLevel > 0 ? RegionTwoMapLength : RegionOneMapLength;
-    private const float NodeSpacingX = 250f;
-    private const float MapLeftMargin = 200f;
-    private const int RoadSamplesPerStage = 24;
-    public const float RestHealPercent = 0.3f;
-    public const float RestSingleHealPercent = 0.6f;
+    public const float RestHealPercent = 0.4f;
+    public const float RestSingleHealPercent = 0.7f;
 
     [ExportGroup("Node Colors")]
     [Export]
@@ -50,52 +44,19 @@ public partial class LevelProgress : Control
             _ => NormalNodeColor,
         };
     }
-    private static readonly LevelNode.LevelType[] ProbabilityDisplayTypes =
-    [
-        LevelNode.LevelType.Normal,
-        LevelNode.LevelType.Event,
-        LevelNode.LevelType.Shop,
-        LevelNode.LevelType.Rest,
-        LevelNode.LevelType.Elite,
-        LevelNode.LevelType.Treasure,
-    ];
-
-    private PackedScene _nodeScene => GD.Load<PackedScene>("res://Map/Site/LevelNode.tscn");
-    private readonly List<List<LevelNode>> _mapNodes = new();
-    private readonly Dictionary<(LevelNode, LevelNode), Line2D> _paths = new();
-    private Control _nodeContainer;
-    private Control _connectionContainer;
+    private readonly List<LevelNode> _mapNodes = new();
+    private StarMapController _nodeContainer;
     private CanvasLayer _siteUiLayer;
     private Map _map;
     private bool _manualLock;
     private bool _manualLockSawBlockingUi;
     private bool _interactionBlocked;
+    private bool _advancingRegion;
 
-    public int RoadStageCount => MapLength;
-    public LevelNode NextRoadNode
-    {
-        get
-        {
-            foreach (var layer in _mapNodes)
-                foreach (var node in layer)
-                    if (node.State == LevelNode.LevelState.Unlocked)
-                        return node;
-            return null;
-        }
-    }
-    public int NextRoadStage => NextRoadNode?.SelfCoordinate.X ?? MapLength;
-    public bool IsNextEncounterCommitted
-    {
-        get
-        {
-            LevelNode next = NextRoadNode;
-            return next != null && GameInfo.WorldLineNodeTypes.ContainsKey(next.SelfCoordinate);
-        }
-    }
-    public bool CanAdvanceAlongRoad() => !GameInfo.RunFinished && !_manualLock && !IsWorldLineTransitioning
-        && !IsInteractionBlockedByUi() && NextRoadNode != null;
-    public bool CanSwitchWorldLine => CanAdvanceAlongRoad() && !IsNextEncounterCommitted
-        && GameInfo.WorldLineSwitchesRemaining > 0;
+    public int MapRevision { get; private set; }
+    public LevelNode BossNode => _mapNodes.Count == GameInfo.RegionNodeCount ? _mapNodes[GameInfo.BossSlot] : null;
+    public int TotalOfType(LevelNode.LevelType type) => _mapNodes.Count(node => node.Type == type);
+    public int RemainingOfType(LevelNode.LevelType type) => _mapNodes.Count(node => node.Type == type && node.State != LevelNode.LevelState.Completed);
 
     public override void _Ready()
     {
@@ -106,17 +67,8 @@ public partial class LevelProgress : Control
             return;
         }
 
-        // Allow mouse events to pass through empty space to the underlying Map DragButton
         MouseFilter = MouseFilterEnum.Ignore;
-
-        _connectionContainer = new Control { Name = "RoadConnections" };
-        _connectionContainer.SetAnchorsPreset(LayoutPreset.FullRect);
-        _connectionContainer.MouseFilter = MouseFilterEnum.Ignore; // Pass events through
-        AddChild(_connectionContainer);
-
-        _nodeContainer = new Control { Name = "RoadNodes" };
-        _nodeContainer.SetAnchorsPreset(LayoutPreset.FullRect);
-        _nodeContainer.MouseFilter = MouseFilterEnum.Ignore; // Pass events through
+        _nodeContainer = new StarMapController { Name = "RoadNodes", Size = new Vector2(1920, 1080) };
         AddChild(_nodeContainer);
 
         _siteUiLayer = GetTree().Root.GetNodeOrNull<CanvasLayer>("Map/SiteUI");
@@ -139,6 +91,9 @@ public partial class LevelProgress : Control
             releasedManualLock = true;
         }
 
+        _nodeContainer.IsPreview = _map?.IsMapPeekModeActive == true;
+        _nodeContainer.InputEnabled = !GameInfo.RunFinished && !_advancingRegion &&
+            (_nodeContainer.IsPreview || (!_manualLock && !interactionBlocked));
         bool needsRefresh = HasStaleNodeInteractivity(interactionBlocked);
         if (interactionBlocked == _interactionBlocked && !releasedManualLock && !needsRefresh)
             return;
@@ -158,7 +113,6 @@ public partial class LevelProgress : Control
     {
         _manualLock = false;
         _manualLockSawBlockingUi = false;
-        RefreshRoadPresentations();
         RefreshNodeInteractivity();
         CallDeferred(nameof(RefreshNodeInteractivity));
     }
@@ -170,7 +124,6 @@ public partial class LevelProgress : Control
     public Task<IReadOnlyList<MapNodePointerProbe.Result>> RunPointerInputProbeAsync()
     {
         IEnumerable<LevelNode> nodes = _mapNodes
-            .SelectMany(layer => layer)
             .Where(node => node != null)
             .ToArray();
         return MapNodePointerProbe.RunAsync(this, nodes);
@@ -192,37 +145,25 @@ public partial class LevelProgress : Control
 
         _interactionBlocked = interactionBlocked;
 
-        bool shouldDisable = _manualLock || interactionBlocked || IsWorldLineTransitioning;
-        foreach (var layer in _mapNodes)
-        {
-            foreach (var node in layer)
-            {
-                if (node == null)
-                    continue;
-                node.Button.Disabled = shouldDisable || node.State != LevelNode.LevelState.Unlocked;
-            }
+        bool blocked = _manualLock || _advancingRegion || interactionBlocked || GameInfo.RunFinished;
+        foreach (var node in _mapNodes) {
+            bool available = IsAvailable(node);
+            node.Button.Disabled = blocked || !available;
+            // Still show what was discovered after the last visit, without suggesting it is selectable.
+            node.SelfModulate = node.State == LevelNode.LevelState.Unlocked && !available ? Colors.DarkGray : Colors.White;
         }
     }
 
-    private bool HasStaleNodeInteractivity(bool interactionBlocked)
-    {
-        bool shouldDisable = _manualLock || interactionBlocked || IsWorldLineTransitioning;
-        foreach (var layer in _mapNodes)
-        {
-            foreach (var node in layer)
-            {
-                if (node == null)
-                    continue;
-
-                bool expectedDisabled =
-                    shouldDisable || node.State != LevelNode.LevelState.Unlocked;
-                if (node.Button.Disabled != expectedDisabled)
-                    return true;
-            }
-        }
-
+    private bool HasStaleNodeInteractivity(bool interactionBlocked) {
+        bool blocked = _manualLock || _advancingRegion || interactionBlocked || GameInfo.RunFinished;
+        foreach (var node in _mapNodes)
+            if (node.Button.Disabled != (blocked || !IsAvailable(node))) return true;
         return false;
     }
+
+    private static bool IsAvailable(LevelNode node) => node?.State == LevelNode.LevelState.Unlocked
+        && (node.Type == LevelNode.LevelType.Boss || GameInfo.RegionVisitsUsed < GameInfo.RegionVisitLimit
+            || GameInfo.PendingVisitSlot == node.SelfCoordinate.X);
 
     private bool IsInteractionBlockedByUi()
     {
@@ -264,218 +205,76 @@ public partial class LevelProgress : Control
         return false;
     }
 
-    private void GenerateMap()
-    {
-        GameInfo.PrepareWorldLineMap(MapLength);
-        ResetRoadTransition();
+    private void GenerateMap() {
+        GameInfo.PrepareRegionNodes();
         _mapNodes.Clear();
-        _paths.Clear();
-        _roadSegments.Clear();
-        foreach (Node child in _nodeContainer.GetChildren())
-        {
+        foreach (Node child in _nodeContainer.GetChildren()) {
             _nodeContainer.RemoveChild(child);
             child.QueueFree();
         }
-        foreach (Node child in _connectionContainer.GetChildren())
-        {
-            _connectionContainer.RemoveChild(child);
-            child.QueueFree();
-        }
-
-        for (int stage = 0; stage < MapLength; stage++)
-        {
-            var coordinate = new Vector2I(stage, 0);
-            var node = _nodeScene.Instantiate<LevelNode>();
-            node.SelfCoordinate = coordinate;
+        var scene = GD.Load<PackedScene>("res://Map/Site/LevelNode.tscn");
+        for (int i = 0; i < GameInfo.RegionNodeCount; i++) {
+            var key = new Vector2I(i, 0);
+            var node = scene.Instantiate<LevelNode>();
+            node.SelfCoordinate = key;
             node.ConcealEncounterType = true;
-            var fixedType = GetFixedRoadNodeType(stage);
-            node.IsFixedEncounterType = fixedType.HasValue;
-            if (fixedType.HasValue)
-                node.Type = fixedType.Value;
-            node.RandomNum = GameInfo.CreateWorldLineRng(stage, 0).Next();
-            node.State = GameInfo.FirstLevelState.TryGetValue(coordinate, out var state)
-                ? state : LevelNode.LevelState.Locked;
-            if (GameInfo.WorldLineNodeTypes.TryGetValue(coordinate, out var resolvedType))
-            {
-                // Apply fixed encounters and opening protection to unfinished encounters from older saves.
-                node.Type = node.State == LevelNode.LevelState.Completed
-                    ? resolvedType : ResolveRoadNodeType(stage, resolvedType);
-                GameInfo.WorldLineNodeTypes[coordinate] = node.Type;
-            }
-            node.Position = GetRoadPosition(stage) - node.Size * 0.5f;
+            node.IsFixedEncounterType = GameInfo.IsFixedRegionSlot(i);
+            node.Type = GameInfo.WorldLineNodeTypes[key];
+            node.State = GameInfo.FirstLevelState[key];
+            node.RandomNum = GameInfo.CreateWorldLineRng(i, 0).Next();
             _nodeContainer.AddChild(node);
-            GameInfo.FirstLevelState[coordinate] = node.State;
-            _mapNodes.Add(new List<LevelNode> { node });
-            node.ApplyLoadedState();
-
-            if (stage > 0)
-            {
-                LevelNode previous = _mapNodes[stage - 1][0];
-                previous.NextNodes.Add(node);
-                node.ParentNodes.Add(previous);
-                CreateRoadSegment(previous, node);
-            }
+            _mapNodes.Add(node);
         }
-
-        // Only the first unfinished stage can be entered, including after reload.
-        bool foundNext = false;
-        foreach (LevelNode node in _mapNodes.SelectMany(layer => layer))
-        {
-            if (node.State == LevelNode.LevelState.Completed)
-                continue;
-            if (!foundNext)
-            {
-                node.Unlock();
-                foundNext = true;
-            }
-            else
-            {
-                node.State = LevelNode.LevelState.Locked;
-                GameInfo.FirstLevelState[node.SelfCoordinate] = node.State;
-                node.ApplyLockedVisuals();
-            }
-        }
-        AssignContentQueueIndices();
-        RefreshRoadColors();
-        RefreshRoadPresentations();
+        _nodeContainer.Bind(_mapNodes, StarArea);
+        GameInfo.RefreshBattleItemDropChancePreview();
+        MapRevision++;
     }
 
-    private void CreateRoadSegment(LevelNode from, LevelNode to)
-    {
-        var points = new Vector2[RoadSamplesPerStage + 1];
-        for (int sample = 0; sample <= RoadSamplesPerStage; sample++)
-            points[sample] = GetRoadPosition(from.SelfCoordinate.X + sample / (float)RoadSamplesPerStage);
+    public bool CanEnterBoss() => IsAvailable(BossNode) && !_advancingRegion && !_manualLock && !GameInfo.RunFinished && !IsInteractionBlockedByUi();
 
-        var road = new Line2D
-        {
-            Name = $"Road{from.SelfCoordinate.X}",
-            Points = points,
-            Width = 4f,
-            Antialiased = true,
-            BeginCapMode = Line2D.LineCapMode.Round,
-            EndCapMode = Line2D.LineCapMode.Round,
-        };
-        _connectionContainer.AddChild(road);
-        var travelled = new Line2D
-        {
-            Name = $"Travelled{from.SelfCoordinate.X}",
-            Width = 5f,
-            Antialiased = true,
-            BeginCapMode = Line2D.LineCapMode.Round,
-            EndCapMode = Line2D.LineCapMode.Round,
-        };
-        _connectionContainer.AddChild(travelled);
-        _paths[(from, to)] = travelled;
-        _roadSegments.Add(new RoadSegment(from.SelfCoordinate.X, road, travelled,
-            to.State == LevelNode.LevelState.Completed ? 1f : 0f));
-        if (to.State == LevelNode.LevelState.Completed)
-            travelled.Points = points;
-    }
-
-    private void RefreshRoadColors()
-    {
-        Color color = WorldLineVisuals.GetColor(_roadFromLine).Lerp(
-            WorldLineVisuals.GetColor(GameInfo.CurrentWorldLine), _roadMorphProgress);
-        foreach (RoadSegment segment in _roadSegments)
-        {
-            segment.Road.DefaultColor = new Color(color, 0.45f);
-            segment.Travelled.DefaultColor = color;
-        }
-    }
-
-    public bool TryPrepareNodeEntry(LevelNode node)
-    {
-        if (node != NextRoadNode || !CanAdvanceAlongRoad())
+    public bool TryPrepareNodeEntry(LevelNode node) {
+        if (!_mapNodes.Contains(node) || !IsAvailable(node) || _manualLock || _advancingRegion || GameInfo.RunFinished || IsInteractionBlockedByUi())
             return false;
-
-        bool hasSavedType = GameInfo.WorldLineNodeTypes.TryGetValue(node.SelfCoordinate, out var savedType);
-        node.Type = ResolveRoadNodeType(node.SelfCoordinate.X, hasSavedType ? savedType : null);
-        GameInfo.WorldLineNodeTypes[node.SelfCoordinate] = node.Type;
-        AssignContentQueueIndices();
         LockAllNodes();
-        // Commit the encounter and switch budget together before opening any content.
-        SaveSystem.SaveRunCheckpoint(background: false);
-        return true;
-    }
-
-    public void AdvanceAlongRoad()
-    {
-        if (CanAdvanceAlongRoad())
-            NextRoadNode?.PressButton();
-    }
-
-    public bool SwitchWorldLine(int worldLine)
-    {
-        int previousLine = GameInfo.CurrentWorldLine;
-        if (!CanSwitchWorldLine || !GameInfo.TrySwitchWorldLine(worldLine))
-            return false;
-
-        BeginRoadTransition(previousLine);
-        RefreshRoadPresentations();
-        SaveSystem.SaveRunCheckpoint(background: false);
-        return true;
-    }
-
-    private void RefreshRoadPresentations()
-    {
-        LevelNode next = NextRoadNode;
-        if (next != null)
-        {
-            bool hasSavedType = GameInfo.WorldLineNodeTypes.TryGetValue(next.SelfCoordinate, out var savedType);
-            // Revealing the next encounter must not commit it or disable worldline switching.
-            next.Type = ResolveRoadNodeType(next.SelfCoordinate.X, hasSavedType ? savedType : null);
+        if (node.Type != LevelNode.LevelType.Boss && GameInfo.PendingVisitSlot != node.SelfCoordinate.X) {
+            GameInfo.RegionVisitsUsed++;
+            GameInfo.PendingVisitSlot = node.SelfCoordinate.X;
         }
-        foreach (LevelNode node in _mapNodes.SelectMany(layer => layer))
-            node.RefreshRoadPresentation();
+        // Reserve content/reward rolls in visit order, not scattered position order.
+        if (!GameInfo.NodeContentQueueIndices.ContainsKey(node.SelfCoordinate)) {
+            int index = GameInfo.NodeContentQueueIndices.Keys.Count(key => GameInfo.WorldLineNodeTypes.GetValueOrDefault(key) == node.Type);
+            GameInfo.RegisterNodeContentQueueIndex(node.SelfCoordinate, index);
+        }
+        if (GameInfo.IsBattleNodeType(node.Type) && !GameInfo.NodeRegionBattleQueueIndices.ContainsKey(node.SelfCoordinate))
+            GameInfo.RegisterNodeRegionBattleQueueIndex(node.SelfCoordinate, GameInfo.NodeRegionBattleQueueIndices.Count);
+        node.ContentQueueIndex = GameInfo.GetNodeContentQueueIndex(node);
+        if (GameInfo.IsBattleNodeType(node.Type)) node.RegionBattleQueueIndex = GameInfo.GetNodeRegionBattleQueueIndex(node);
+        MapRevision++;
+        // Entry is provisional. Persist the visit cost together with node completion,
+        // so quitting an unfinished encounter restores the previous checkpoint.
+        return true;
     }
 
-    private static LevelNode.LevelType? GetFixedRoadNodeType(int stage) => stage switch
-    {
-        0 => LevelNode.LevelType.Normal,
-        _ when stage == MapLength - 1 => LevelNode.LevelType.Boss,
-        // For even-length roads, use the later of the two central nodes.
-        _ when stage == MapLength / 2 => LevelNode.LevelType.Rest,
-        _ => null,
-    };
-
-    private static LevelNode.LevelType ResolveRoadNodeType(int stage, LevelNode.LevelType? savedType = null)
-    {
-        var fixedType = GetFixedRoadNodeType(stage);
-        if (fixedType.HasValue)
-            return fixedType.Value;
-        if (savedType.HasValue && (savedType.Value != LevelNode.LevelType.Elite
-            || stage >= GameInfo.FirstEliteRoadStage))
-            return savedType.Value;
-        return GameInfo.RollWorldLineNodeType(GameInfo.CurrentWorldLine,
-            GameInfo.CreateWorldLineRng(stage), stage);
+    // A deliberate exit is not a checkpoint resume: re-entering costs another visit.
+    public void AbandonVisit(LevelNode node) {
+        if (node == null || !_mapNodes.Contains(node) || node.SelfCoordinate.X != GameInfo.PendingVisitSlot) return;
+        GameInfo.PendingVisitSlot = -1;
+        _nodeContainer.QueueReturnFocus();
+        MapRevision++;
+        RefreshNodeInteractivity();
+        SaveSystem.SaveRunCheckpoint(background: false);
     }
 
-    public int GetRoadNodeProbability(int stage, int worldLine, LevelNode.LevelType type)
-    {
-        if (stage < 0 || stage >= MapLength)
-            return 0;
-        var fixedType = GetFixedRoadNodeType(stage);
-        if (fixedType.HasValue)
-            return type == fixedType.Value ? 100 : 0;
-        return GameInfo.GetWorldLineProbability(worldLine, type, stage);
+    public void OnExplorationNodeCompleted(LevelNode completed) {
+        GameInfo.PendingVisitSlot = -1;
+        int source = completed.SelfCoordinate.X;
+        int[] targets = GameInfo.PreviewAdjacentReveals(source);
+        foreach (int target in targets) _mapNodes[target].Unlock();
+        var scan = GameInfo.ScanStrandedFrontier();
+        if (scan.HasValue) _mapNodes[scan.Value.Target].Unlock();
+        _nodeContainer.Reveal(source, targets, scan);
+        MapRevision++;
     }
-
-    public string GetNextNodeProbabilityText(int worldLine = -1) =>
-        GetNodeProbabilityText(NextRoadStage, worldLine);
-
-    public string GetNodeProbabilityText(int stage, int worldLine = -1)
-    {
-        if (stage >= MapLength)
-            return "道路已完成";
-        if (stage == MapLength - 1)
-            return "终点 · 首领\n所有世界线的终点固定为首领";
-        int line = worldLine < 0 ? GameInfo.CurrentWorldLine : worldLine;
-        return string.Join("\n", ProbabilityDisplayTypes.Select(type =>
-            $"{GetNodeTypeDisplayName(type)}  {GetRoadNodeProbability(stage, line, type)}%"));
-    }
-
-    public string GetRoadAdvanceText() => NextRoadNode == null
-        ? "道路已完成" : IsNextEncounterCommitted ? "继续当前遭遇" : "向前探索";
 
     internal static string GetNodeTypeDisplayName(LevelNode.LevelType type) => type switch
     {
@@ -490,11 +289,15 @@ public partial class LevelProgress : Control
 
     public async void AdvanceToNextRegion()
     {
+        if (_advancingRegion) return;
+        _advancingRegion = true;
+        RefreshNodeInteractivity();
         var transition = SceneTransitionLayer.Ensure(this);
         if (transition != null)
             await transition.FadeToBlackAsync(0.36f);
 
         bool showBossRelicChoice = CommitRegionAdvance();
+        _advancingRegion = false;
 
         GenerateMap();
         RefreshNodeInteractivity();
@@ -571,60 +374,5 @@ public partial class LevelProgress : Control
             return;
 
         BossRelicChoice.Show(this);
-    }
-    public void OnNodeSelected(LevelNode selectedNode)
-    {
-        foreach (LevelNode parent in selectedNode.ParentNodes)
-        {
-            if (parent.State != LevelNode.LevelState.Completed
-                || !_paths.TryGetValue((parent, selectedNode), out var path))
-                continue;
-
-            RoadSegment segment = _roadSegments[parent.SelfCoordinate.X];
-            segment.TravelTween?.Kill();
-            segment.TravelTween = CreateTween();
-            segment.TravelTween.TweenMethod(Callable.From<float>(progress =>
-            {
-                if (!GodotObject.IsInstanceValid(path))
-                    return;
-                segment.Progress = progress;
-                UpdateTravelledSegment(segment);
-            }), segment.Progress, 1f, 0.45f).SetEase(Tween.EaseType.Out);
-        }
-    }
-
-    public void SetNodeTypeLegendHighlight(LevelNode.LevelType? highlightedType)
-    {
-        // Legacy callers may only highlight encounters already completed.
-        foreach (LevelNode node in _mapNodes.SelectMany(layer => layer))
-            node.SetTypeLegendHighlighted(node.State == LevelNode.LevelState.Completed
-                && highlightedType.HasValue && node.Type == highlightedType.Value);
-    }
-
-    private void AssignContentQueueIndices()
-    {
-        GameInfo.ResetRunRngState();
-        var contentCounts = new Dictionary<LevelNode.LevelType, int>();
-        int regionBattleIndex = 0;
-        foreach (LevelNode node in _mapNodes.SelectMany(layer => layer))
-        {
-            // Unknown stages must not reserve rewards or affect encounter queues.
-            if (!GameInfo.WorldLineNodeTypes.ContainsKey(node.SelfCoordinate))
-                continue;
-            contentCounts.TryGetValue(node.Type, out int queueIndex);
-            contentCounts[node.Type] = queueIndex + 1;
-            node.ContentQueueIndex = queueIndex;
-            GameInfo.RegisterNodeContentQueueIndex(node.SelfCoordinate, queueIndex);
-            if (GameInfo.NodeNormalBattleVisitIndices.TryGetValue(node.SelfCoordinate, out int normalIndex))
-                node.NormalBattleVisitIndex = normalIndex;
-            if (GameInfo.NodeEliteBattleVisitIndices.TryGetValue(node.SelfCoordinate, out int eliteIndex))
-                node.EliteBattleVisitIndex = eliteIndex;
-            if (GameInfo.IsBattleNodeType(node.Type))
-            {
-                node.RegionBattleQueueIndex = regionBattleIndex;
-                GameInfo.RegisterNodeRegionBattleQueueIndex(node.SelfCoordinate, regionBattleIndex++);
-            }
-        }
-        GameInfo.RefreshBattleItemDropChancePreview();
     }
 }

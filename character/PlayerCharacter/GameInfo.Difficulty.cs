@@ -15,6 +15,7 @@ public enum GameDifficultyPenalty
 {
     BattleStartDaze = 1,
     ReducedRegionLifeRecovery = 2,
+    FasterEnemyGrowth = 3,
 }
 
 public static partial class GameInfo
@@ -22,7 +23,7 @@ public static partial class GameInfo
     public static int Difficulty;
 
     public const int MinDifficulty = 0;
-    public const int MaxDifficulty = 5;
+    public const int MaxDifficulty = 6;
 
     private const int StarterRelicCount = 1;
     private const int StarterElectricityCoinBonus = 100;
@@ -209,6 +210,8 @@ public static partial class GameInfo
 
         if (difficulty >= 5)
             yield return GameDifficultyPenalty.ReducedRegionLifeRecovery;
+        if (difficulty >= 6)
+            yield return GameDifficultyPenalty.FasterEnemyGrowth;
     }
 
     private static string GetDifficultyBonusLabel(GameDifficultyBonus bonus)
@@ -235,6 +238,8 @@ public static partial class GameInfo
         {
             GameDifficultyPenalty.BattleStartDaze =>
                 $"战斗开始时抽牌堆加入{BattleStartDazeCount}张{dazeName}",
+            GameDifficultyPenalty.FasterEnemyGrowth =>
+                "每区敌人生命上限的初始增幅从 3% 提高至 3.5%",
             GameDifficultyPenalty.ReducedRegionLifeRecovery =>
                 "进入区域一时以80%生命开局；进入新区域时只恢复已失去生命的80%",
 

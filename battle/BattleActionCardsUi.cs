@@ -9,8 +9,8 @@ using Godot;
 [Tool]
 public partial class BattleActionCardsUi : Control {
     [ExportGroup("Action Card Layout")]
-    [Export] public Vector2 OwnerOffset { get; set; } = new(0, 204);
-    [Export] public Vector2 EnemyOwnerOffset { get; set; } = new(0, 174);
+    [Export] public Vector2 OwnerOffset { get; set; } = new(0, -285);
+    [Export] public Vector2 EnemyOwnerOffset { get; set; } = new(0, -285);
     [Export] public float RackWidth { get; set; } = 210;
     [Export] public float CardScale { get; set; } = 0.29f;
     [Export] public float CardStep { get; set; } = 48;
@@ -47,12 +47,6 @@ public partial class BattleActionCardsUi : Control {
     public bool IsChoosingReplacement => _racks.Values.Any(rack => rack.IsChoosingReplacement);
     public bool IsInspectingCards => AllRacks.Any(rack => rack.HoveredIndex >= 0 || rack.IsChoosingReplacement);
 
-    public override void _EnterTree() {
-        // Map battles inherit a canvas layer; standalone battles use the default canvas.
-        if (GetParent() is CanvasLayer layer && layer.GetParent() is Battle battle)
-            layer.Layer = (battle.GetCanvasLayerNode()?.Layer ?? 0) + 1;
-    }
-
     public override void _Ready() {
         if (Engine.IsEditorHint())
             return;
@@ -81,9 +75,7 @@ public partial class BattleActionCardsUi : Control {
             if (!_racks.ContainsKey(player))
                 Refresh(player);
             var rack = _racks[player];
-            Vector2 anchor = player.GetParent<Node2D>().GetGlobalTransformWithCanvas() * _battle.GetFormationPosition(player.PositionIndex, -1);
-            rack.Position = GetGlobalTransformWithCanvas().AffineInverse() * anchor
-                + OwnerOffset - new Vector2(RackWidth / 2, 0);
+            PositionRack(rack, player);
             rack.Modulate = player.State == Character.CharacterState.Dying ? new Color(0.6f, 0.6f, 0.6f, 1) : Colors.White;
         }
         foreach (var pair in _enemyRacks.ToArray()) {
@@ -99,15 +91,19 @@ public partial class BattleActionCardsUi : Control {
             RefreshIntention(enemy);
             if (!_enemyRacks.TryGetValue(enemy, out var rack))
                 continue;
-            Vector2 anchor = enemy.GetParent<Node2D>().GetGlobalTransformWithCanvas()
-                * _battle.GetFormationPosition(enemy.PositionIndex, 1);
-            rack.Position = GetGlobalTransformWithCanvas().AffineInverse() * anchor
-                + EnemyOwnerOffset - new Vector2(RackWidth / 2, 0);
+            PositionRack(rack, enemy);
         }
         RefreshReplacementPreview();
     }
 
-    private void ApplyLayout(ActionCardRack rack) {
+    internal void PositionRack(ActionCardRack rack, Character actor) {
+        Vector2 anchor = actor.GetParent<Node2D>().GetGlobalTransformWithCanvas()
+            * _battle.GetFormationPosition(actor.PositionIndex, actor.IsPlayer ? -1 : 1);
+        rack.Position = GetGlobalTransformWithCanvas().AffineInverse() * anchor
+            + (actor.IsPlayer ? OwnerOffset : EnemyOwnerOffset) - new Vector2(RackWidth / 2, 0);
+    }
+
+    internal void ApplyLayout(ActionCardRack rack) {
         rack.HandControl = _battle?.CharacterControl;
         rack.Size = new Vector2(Math.Max(80, RackWidth), 130);
         rack.CardScale = Math.Clamp(CardScale, 0.1f, 0.8f);
@@ -158,14 +154,10 @@ public partial class BattleActionCardsUi : Control {
                 AddChild(rack);
             }
             _enemyRacks[enemy] = rack;
-            rack.CardPressed += _ => {
-                foreach (var other in AllRacks)
-                    if (other != rack)
-                        other.ClearHoverPreview();
-            };
             rack.OwnerName = enemy.CharacterName;
             rack.OwnerKey = enemy.Name.ToString();
             rack.HideEnergyCost = true;
+            rack.BindIntention(enemy.IntentionControl);
             ApplyLayout(rack);
         }
         if (!visible)
@@ -198,11 +190,6 @@ public partial class BattleActionCardsUi : Control {
             if (available == null)
                 AddChild(rack);
             _racks[player] = rack;
-            rack.CardPressed += _ => {
-                foreach (var other in AllRacks)
-                    if (other != rack)
-                        other.ClearHoverPreview();
-            };
         }
         rack.OwnerName = player.CharacterName;
         rack.OwnerKey = player.CharacterKey;

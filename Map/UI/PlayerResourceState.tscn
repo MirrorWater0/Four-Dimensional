@@ -1,0 +1,567 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://klvlhnk06eaa" path="res://Map/UI/Characterlife.tscn" id="9_7a0j3"]
+[ext_resource type="Theme" uid="uid://c2vpeachxq8yw" path="res://battle/UIScene/LabelTheme1.tres" id="10_svc60"]
+[ext_resource type="Script" uid="uid://b40i7syrmxkt5" path="res://Map/UI/PlayerResourceState.cs" id="13_ehio4"]
+[ext_resource type="Shader" uid="uid://bml6r6p6cj0ml" path="res://shader/Icon/ElectricityIcon.gdshader" id="13_jq5q4"]
+[ext_resource type="Shader" uid="uid://t6tiiloxvkvu" path="res://shader/UI/Gear.gdshader" id="14_7a0j3"]
+[ext_resource type="PackedScene" uid="uid://bm2xlnsg38ttk" path="res://Map/ItemContainer.tscn" id="18_bl6si"]
+[ext_resource type="Shader" uid="uid://cinsfrhlgonxw" path="res://shader/Icon/MapPeekIcon.gdshader" id="19_mappeek"]
+[ext_resource type="Shader" uid="uid://dlgce0jik8xvd" path="res://shader/Icon/HourglassIcon.gdshader" id="20_hourglass"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_float_hud"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hourglass_icon"]
+resource_local_to_scene = true
+shader = ExtResource("20_hourglass")
+shader_parameter/glass_color = Color(0.74, 0.92, 1, 0.92)
+shader_parameter/sand_color = Color(0.96, 0.84, 0.3, 1)
+shader_parameter/glow_color = Color(0.3, 0.78, 1, 0.22)
+shader_parameter/line_width = 0.026
+shader_parameter/aa_scale = 1.15
+shader_parameter/pulse_speed = 1.2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_core_energy_bg"]
+bg_color = Color(0.026, 0.041, 0.058, 0.82)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.46666667, 0.85490197, 1, 0.72156864)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_core_energy_fill"]
+bg_color = Color(0.8, 0.088000014, 0.088000014, 0.9019608)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="Theme" id="Theme_core_energy"]
+ProgressBar/styles/background = SubResource("StyleBoxFlat_core_energy_bg")
+ProgressBar/styles/fill = SubResource("StyleBoxFlat_core_energy_fill")
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_party_life_panel"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0g0qh"]
+shader = ExtResource("13_jq5q4")
+shader_parameter/icon_color = Color(1, 0.8862745, 0.5647059, 1)
+shader_parameter/ring_thickness = 0.04100000124898
+shader_parameter/ring_radius = 0.45
+shader_parameter/bolt_scale = 0.60400002543012
+shader_parameter/smoothness = 0.030000001425
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_t64y5"]
+resource_local_to_scene = true
+shader = ExtResource("14_7a0j3")
+shader_parameter/color = Color(0.8027894, 0.8808041, 0.99999994, 1)
+shader_parameter/speed = 1.0
+shader_parameter/teeth = 8
+shader_parameter/tooth_length = 0.1
+shader_parameter/radius_percent = 0.35
+shader_parameter/hole_percent = 0.2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_map_peek_button"]
+bg_color = Color(0.7, 0.85, 0.94, 0)
+border_width_left = 0
+border_width_top = 0
+border_width_right = 0
+border_width_bottom = 0
+border_color = Color(0.46666667, 0.85490197, 1, 0.58)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0, 0.58, 0.78, 0.2)
+shadow_size = 0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_map_peek_button_pressed"]
+bg_color = Color(0.7, 0.85, 0.94, 0.06)
+border_width_left = 0
+border_width_top = 0
+border_width_right = 0
+border_width_bottom = 0
+border_color = Color(1, 0.84, 0.36, 0.86)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(1, 0.84, 0.36, 0.22)
+shadow_size = 0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_map_peek_button_hover"]
+bg_color = Color(0.7, 0.85, 0.94, 0.035)
+border_width_left = 0
+border_width_top = 0
+border_width_right = 0
+border_width_bottom = 0
+border_color = Color(0.7, 0.95, 1, 0.82)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0.2, 0.78, 1, 0.28)
+shadow_size = 0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_map_peek_icon"]
+resource_local_to_scene = true
+shader = ExtResource("19_mappeek")
+shader_parameter/ink_color = Color(0.78, 0.93, 1, 1)
+shader_parameter/paper_color = Color(0.08, 0.19, 0.25, 0.86)
+shader_parameter/accent_color = Color(0.36, 0.78, 1, 1)
+shader_parameter/glow_color = Color(0.3, 0.82, 1, 0.32)
+shader_parameter/line_width = 0.03
+shader_parameter/aa_scale = 1.25
+shader_parameter/active = 0.0
+shader_parameter/hover_amount = 0.0
+shader_parameter/pulse_speed = 1.4
+
+[node name="PlayerResourceState" type="CanvasLayer" unique_id=1054898308]
+layer = 5
+script = ExtResource("13_ehio4")
+
+[node name="RegionLabel" type="Label" parent="." unique_id=1932745801]
+modulate = Color(1, 1, 1, 0.9)
+layout_direction = 3
+offset_left = 384.0
+offset_top = 32.0
+offset_right = 482.0
+offset_bottom = 60.0
+theme = ExtResource("10_svc60")
+theme_override_colors/font_color = Color(0.84, 0.91, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 1
+theme_override_font_sizes/font_size = 18
+text = "区域1"
+horizontal_alignment = 0
+
+[node name="StatusPanel" type="PanelContainer" parent="." unique_id=1703500274]
+modulate = Color(1, 1, 1, 0.92)
+offset_left = 564.0
+offset_top = 24.0
+offset_right = 704.0
+offset_bottom = 66.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxEmpty_float_hud")
+
+[node name="StatusMargin" type="MarginContainer" parent="StatusPanel" unique_id=1795688238]
+layout_mode = 2
+theme_override_constants/margin_left = 0
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 0
+
+[node name="StatusRow" type="HBoxContainer" parent="StatusPanel/StatusMargin" unique_id=1921807102]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="HourglassIcon" type="ColorRect" parent="StatusPanel/StatusMargin/StatusRow" unique_id=1919220531]
+material = SubResource("ShaderMaterial_hourglass_icon")
+custom_minimum_size = Vector2(20, 22)
+layout_mode = 2
+mouse_filter = 2
+size_flags_vertical = 4
+
+[node name="TimerBlock" type="VBoxContainer" parent="StatusPanel/StatusMargin/StatusRow" unique_id=837675892]
+custom_minimum_size = Vector2(82, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="Value" type="Label" parent="StatusPanel/StatusMargin/StatusRow/TimerBlock" unique_id=1256083058]
+layout_mode = 2
+theme = ExtResource("10_svc60")
+theme_override_font_sizes/font_size = 14
+text = "00:00:00"
+horizontal_alignment = 0
+theme_override_constants/outline_size = 1
+
+[node name="SessionTimer" type="Timer" parent="." unique_id=1531783413]
+
+[node name="TransitionEnergyControl" type="VBoxContainer" parent="." unique_id=1719365360]
+offset_left = 28.0
+offset_top = 126.0
+offset_right = 386.0
+offset_bottom = 362.0
+theme_override_constants/separation = 10
+mouse_filter = 2
+
+[node name="CoreEnergyBar" type="ProgressBar" parent="TransitionEnergyControl" unique_id=690674300]
+visible = false
+custom_minimum_size = Vector2(180, 20)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme = SubResource("Theme_core_energy")
+value = 100.0
+show_percentage = false
+
+[node name="CoreEnergyValue" type="Label" parent="TransitionEnergyControl" unique_id=1699986201]
+visible = false
+custom_minimum_size = Vector2(76, 0)
+layout_mode = 2
+theme = ExtResource("10_svc60")
+text = "100/100"
+horizontal_alignment = 1
+
+[node name="PartyLifeSlot1" type="Control" parent="TransitionEnergyControl" unique_id=2124584661]
+custom_minimum_size = Vector2(358, 72)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_override_constants/separation = 0
+
+[node name="MovingRow" type="Control" parent="TransitionEnergyControl/PartyLifeSlot1"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="TransitionEnergyControl/PartyLifeSlot1/MovingRow" unique_id=358830326]
+custom_minimum_size = Vector2(358, 72)
+layout_mode = 1
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 0
+mouse_default_cursor_shape = 6
+theme_override_styles/panel = SubResource("StyleBoxEmpty_party_life_panel")
+
+[node name="Margin" type="MarginContainer" parent="TransitionEnergyControl/PartyLifeSlot1/MovingRow/Panel" unique_id=759371783]
+layout_mode = 2
+theme_override_constants/margin_left = 0
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 0
+
+mouse_filter = 2
+
+[node name="Content" type="HBoxContainer" parent="TransitionEnergyControl/PartyLifeSlot1/MovingRow/Panel/Margin" unique_id=1990372937]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PortraitSlot" type="Control" parent="TransitionEnergyControl/PartyLifeSlot1/MovingRow/Panel/Margin/Content"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Portrait" type="TextureRect" parent="TransitionEnergyControl/PartyLifeSlot1/MovingRow/Panel/Margin/Content/PortraitSlot" unique_id=23227926]
+clip_contents = true
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 64.0
+texture_filter = 4
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="FormationNumber" type="Label" parent="TransitionEnergyControl/PartyLifeSlot1"]
+layout_mode = 0
+offset_left = -24.0
+offset_top = 12.0
+offset_right = -4.0
+offset_bottom = 60.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.75, 0.86, 0.91, 1)
+text = "1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Body" parent="TransitionEnergyControl/PartyLifeSlot1/MovingRow/Panel/Margin/Content" unique_id=336796229 instance=ExtResource("9_7a0j3")]
+layout_mode = 2
+
+[node name="PartyLifeSlot2" type="Control" parent="TransitionEnergyControl" unique_id=322386857]
+custom_minimum_size = Vector2(358, 72)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_override_constants/separation = 0
+
+[node name="MovingRow" type="Control" parent="TransitionEnergyControl/PartyLifeSlot2"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="TransitionEnergyControl/PartyLifeSlot2/MovingRow" unique_id=381255328]
+custom_minimum_size = Vector2(358, 72)
+layout_mode = 1
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 0
+mouse_default_cursor_shape = 6
+theme_override_styles/panel = SubResource("StyleBoxEmpty_party_life_panel")
+
+[node name="Margin" type="MarginContainer" parent="TransitionEnergyControl/PartyLifeSlot2/MovingRow/Panel" unique_id=1472589759]
+layout_mode = 2
+theme_override_constants/margin_left = 0
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 0
+
+mouse_filter = 2
+
+[node name="Content" type="HBoxContainer" parent="TransitionEnergyControl/PartyLifeSlot2/MovingRow/Panel/Margin" unique_id=1436906057]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PortraitSlot" type="Control" parent="TransitionEnergyControl/PartyLifeSlot2/MovingRow/Panel/Margin/Content"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Portrait" type="TextureRect" parent="TransitionEnergyControl/PartyLifeSlot2/MovingRow/Panel/Margin/Content/PortraitSlot" unique_id=523047302]
+clip_contents = true
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 64.0
+texture_filter = 4
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="FormationNumber" type="Label" parent="TransitionEnergyControl/PartyLifeSlot2"]
+layout_mode = 0
+offset_left = -24.0
+offset_top = 12.0
+offset_right = -4.0
+offset_bottom = 60.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.75, 0.86, 0.91, 1)
+text = "2"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Body" parent="TransitionEnergyControl/PartyLifeSlot2/MovingRow/Panel/Margin/Content" unique_id=1020041966 instance=ExtResource("9_7a0j3")]
+layout_mode = 2
+
+[node name="PartyLifeSlot3" type="Control" parent="TransitionEnergyControl" unique_id=186204161]
+custom_minimum_size = Vector2(358, 72)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_override_constants/separation = 0
+
+[node name="MovingRow" type="Control" parent="TransitionEnergyControl/PartyLifeSlot3"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="TransitionEnergyControl/PartyLifeSlot3/MovingRow" unique_id=1608962116]
+custom_minimum_size = Vector2(358, 72)
+layout_mode = 1
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 0
+mouse_default_cursor_shape = 6
+theme_override_styles/panel = SubResource("StyleBoxEmpty_party_life_panel")
+
+[node name="Margin" type="MarginContainer" parent="TransitionEnergyControl/PartyLifeSlot3/MovingRow/Panel" unique_id=1270444638]
+layout_mode = 2
+theme_override_constants/margin_left = 0
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 0
+
+mouse_filter = 2
+
+[node name="Content" type="HBoxContainer" parent="TransitionEnergyControl/PartyLifeSlot3/MovingRow/Panel/Margin" unique_id=886556861]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PortraitSlot" type="Control" parent="TransitionEnergyControl/PartyLifeSlot3/MovingRow/Panel/Margin/Content"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Portrait" type="TextureRect" parent="TransitionEnergyControl/PartyLifeSlot3/MovingRow/Panel/Margin/Content/PortraitSlot" unique_id=658710604]
+clip_contents = true
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 64.0
+texture_filter = 4
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="FormationNumber" type="Label" parent="TransitionEnergyControl/PartyLifeSlot3"]
+layout_mode = 0
+offset_left = -24.0
+offset_top = 12.0
+offset_right = -4.0
+offset_bottom = 60.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.75, 0.86, 0.91, 1)
+text = "3"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Body" parent="TransitionEnergyControl/PartyLifeSlot3/MovingRow/Panel/Margin/Content" unique_id=1310587314 instance=ExtResource("9_7a0j3")]
+layout_mode = 2
+
+[node name="Difficulty" type="Label" parent="." unique_id=647921054]
+layout_mode = 0
+theme = ExtResource("10_svc60")
+theme_override_colors/font_color = Color(0.76, 0.83, 0.88, 0.72)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.95)
+theme_override_constants/outline_size = 1
+theme_override_font_sizes/font_size = 13
+text = "难度"
+horizontal_alignment = 1
+vertical_alignment = 1
+offset_left = 496.0
+offset_top = 32.0
+offset_right = 550.0
+offset_bottom = 60.0
+
+[node name="ElectricityCoin" type="ColorRect" parent="." unique_id=360590376]
+material = SubResource("ShaderMaterial_0g0qh")
+offset_left = 252.0
+offset_top = 37.0
+offset_right = 278.0
+offset_bottom = 63.0
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="ElectricityCoin" unique_id=150578415]
+layout_mode = 0
+offset_left = 34.0
+offset_top = -2.0
+offset_right = 114.0
+offset_bottom = 28.0
+theme = ExtResource("10_svc60")
+theme_override_colors/font_color = Color(0.88, 0.83, 0.66, 1)
+theme_override_font_sizes/font_size = 20
+text = "0"
+theme_override_constants/outline_size = 1
+
+[node name="MenuButton" type="Button" parent="." unique_id=1744181871]
+self_modulate = Color(1, 1, 1, 0)
+top_level = true
+z_index = 20
+custom_minimum_size = Vector2(48, 48)
+offset_left = 1852.0
+offset_top = 20.0
+offset_right = 1900.0
+offset_bottom = 68.0
+
+[node name="ColorRect" type="ColorRect" parent="MenuButton" unique_id=668687700]
+material = SubResource("ShaderMaterial_t64y5")
+custom_minimum_size = Vector2(44, 44)
+layout_mode = 0
+offset_right = 46.0
+offset_bottom = 46.0
+mouse_filter = 2
+offset_left = 2.0
+offset_top = 2.0
+
+[node name="RelicDock" type="BoxContainer" parent="."]
+vertical = true
+offset_left = 28.0
+offset_top = 370.0
+offset_right = 106.0
+offset_bottom = 1008.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Label" type="Label" parent="RelicDock"]
+layout_mode = 2
+mouse_filter = 2
+theme = ExtResource("10_svc60")
+theme_override_colors/font_color = Color(0.7, 0.8, 0.86, 0.55)
+theme_override_font_sizes/font_size = 11
+theme_override_constants/outline_size = 0
+text = "遗物"
+
+[node name="RelicContainer" type="FlowContainer" parent="RelicDock" unique_id=1026858854]
+vertical = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 2
+
+[node name="MapPeekButton" type="Button" parent="." unique_id=902117998]
+self_modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(48, 48)
+offset_left = 1784.0
+offset_top = 20.0
+offset_right = 1832.0
+offset_bottom = 68.0
+focus_mode = 0
+theme = ExtResource("10_svc60")
+theme_override_colors/font_color = Color(0.92, 0.98, 1, 0.96)
+theme_override_colors/font_pressed_color = Color(1, 0.9, 0.58, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_map_peek_button")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_map_peek_button_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_map_peek_button_hover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_map_peek_button_hover")
+
+[node name="Icon" type="ColorRect" parent="MapPeekButton" unique_id=1877342486]
+material = SubResource("ShaderMaterial_map_peek_icon")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ItemsHContainer" type="HBoxContainer" parent="." unique_id=1217216392]
+offset_left = 28.0
+offset_top = 28.0
+offset_right = 226.0
+offset_bottom = 86.0
+theme_override_constants/separation = 12
+mouse_filter = 2
+
+[node name="Panel" parent="ItemsHContainer" unique_id=1242127179 instance=ExtResource("18_bl6si")]
+layout_mode = 2
+
+[node name="Panel2" parent="ItemsHContainer" unique_id=1125941698 instance=ExtResource("18_bl6si")]
+layout_mode = 2
+
+[node name="Panel3" parent="ItemsHContainer" unique_id=1306712741 instance=ExtResource("18_bl6si")]
+layout_mode = 2

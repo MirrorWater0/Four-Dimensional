@@ -12,6 +12,7 @@ uniform vec4 beam_color : source_color = vec4(0.0, 1.0, 1.0, 1.0);
 varying float v_y_pos;
 varying vec4 modulate;
 void vertex() {
+    arrival_height = dot(vec3(VERTEX, 1.0), arrival_height_axis);
     // 获取相对于节点中心的 Y 坐标
     v_y_pos = VERTEX.y;
 	modulate = COLOR;
@@ -38,5 +39,5 @@ void fragment() {
 
     vec3 final_rgb = mix(color.rgb, beam_color.rgb * 4.0, line_effect);
     
-    COLOR = arrival_body(vec4(final_rgb, color.a * alpha_mask), normalized_y, arrival_phase) * modulate;
+    COLOR = arrival_body(vec4(final_rgb, color.a * alpha_mask)) * modulate;
 }

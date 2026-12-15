@@ -1,0 +1,149 @@
+[gd_scene format=3]
+
+[ext_resource type="FontFile" uid="uid://bklanx6cdoraw" path="res://asset/font/CormorantSC-Bold.ttf" id="1_serif"]
+
+[sub_resource type="StyleBoxEmpty" id="Blank"]
+
+[sub_resource type="Gradient" id="Ink"]
+offsets = PackedFloat32Array(0, 0.14, 0.32, 0.55, 0.72, 0.87, 1)
+colors = PackedColorArray(0.045, 0.053, 0.067, 0.8, 0.045, 0.053, 0.067, 0.15, 0.045, 0.053, 0.067, 0, 0.045, 0.053, 0.067, 0.04, 0.045, 0.053, 0.067, 0.62, 0.045, 0.053, 0.067, 1, 0.045, 0.053, 0.067, 1)
+
+[sub_resource type="GradientTexture2D" id="Fade"]
+gradient = SubResource("Ink")
+width = 4
+height = 512
+fill_to = Vector2(0, 1)
+
+[node name="Cover" type="Button"]
+clip_contents = true
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("Blank")
+theme_override_styles/hover = SubResource("Blank")
+theme_override_styles/pressed = SubResource("Blank")
+theme_override_styles/focus = SubResource("Blank")
+
+[node name="Art" type="Control" parent="."]
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 0.88
+mouse_filter = 2
+
+[node name="Paper" type="TextureRect" parent="Art"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Subject" type="TextureRect" parent="Art"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Fade" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("Fade")
+expand_mode = 1
+
+[node name="Folio" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchor_right = 1.0
+offset_left = 28.0
+offset_top = 18.0
+offset_right = -28.0
+offset_bottom = 78.0
+mouse_filter = 2
+theme_override_constants/separation = 18
+
+[node name="Number" type="Label" parent="Folio"]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("1_serif")
+theme_override_font_sizes/font_size = 46
+text = "01"
+
+[node name="Rule" type="ColorRect" parent="Folio"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(1, 1, 1, 0.55)
+
+[node name="Icon" type="TextureRect" parent="Folio"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Caption" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 30.0
+offset_top = -155.0
+offset_right = -30.0
+offset_bottom = -40.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="Count" type="Label" parent="Caption"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ARCHIVE"
+
+[node name="Row" type="HBoxContainer" parent="Caption"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Caption/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.97, 0.97, 0.95, 1)
+theme_override_font_sizes/font_size = 34
+autowrap_mode = 2
+
+[node name="ArrowHost" type="Control" parent="Caption/Row"]
+custom_minimum_size = Vector2(46, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Arrow" type="Line2D" parent="Caption/Row/ArrowHost"]
+position = Vector2(36, 12)
+points = PackedVector2Array(-34, 0, 0, 0, -10, -10)
+width = 2.0
+antialiased = true
+
+[node name="Stripe" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -3.0
+grow_vertical = 0
+mouse_filter = 2

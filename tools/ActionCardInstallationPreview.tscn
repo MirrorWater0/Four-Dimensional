@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://battle/Diagnostics/ActionCardInstallationPreview.cs" id="Script"]
-[ext_resource type="PackedScene" path="res://battle/UIScene/BattleHandCard.tscn" id="Card"]
+[ext_resource type="PackedScene" path="res://battle/UIScene/Reward/SkillCard.tscn" id="Card"]
 [ext_resource type="PackedScene" path="res://battle/UIScene/ActionCardRack.tscn" id="Rack"]
 [ext_resource type="Texture2D" path="res://tools/ActionCardsUiReference.png" id="Background"]
 

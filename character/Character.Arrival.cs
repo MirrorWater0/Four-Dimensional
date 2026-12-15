@@ -16,23 +16,24 @@ public partial class Character {
         Color ink = IsPlayer ? (shadow?.FillColor ?? new Color(0.30f, 0.68f, 1f)) : new Color(1f, 0.33f, 0.15f);
         ink = ink.Lerp(IsPlayer ? new Color(0.36f, 0.72f, 1f) : new Color(1f, 0.69f, 0.24f), 0.20f);
 
-        var effect = new Node2D { Name = "ArrivalImpact", Position = foot };
+        var effect = new Node2D { Name = "ArrivalImpact", Position = foot, Visible = false };
         // Keep the tall beam narrow; only the short ground quad needs the full blast radius.
         var beam = CreateArrivalLayer(effect, "DeliveryBeam", width * 0.46f, height, 5.0f, 0.06f, ink, false);
         var impact = CreateArrivalLayer(effect, "GroundBurst", width, height, 0.66f, 0.23f, ink, true);
         AddChild(effect);
 
         // Some scenes export the Spine node even when only their illustration is visible.
-        var illustration = LocalizeArrivalBody(GetNodeOrNull<Node2D>("Sprite"), false, ink);
-        var spine = LocalizeArrivalBody(GetNodeOrNull<Node2D>("SpineSprite"), true, ink);
+        var illustration = LocalizeArrivalBody(GetNodeOrNull<Node2D>("Sprite"), false, ink, foot.Y, height);
+        var spine = LocalizeArrivalBody(GetNodeOrNull<Node2D>("SpineSprite"), true, ink, foot.Y, height);
         float delay = IsSummon ? 0f : Mathf.Clamp(PositionIndex - 1, 0, 4) * 0.047f + (IsPlayer ? 0f : 0.085f);
         var tween = effect.CreateTween();
+        tween.TweenCallback(Callable.From(effect.Show)).SetDelay(delay);
         tween.TweenMethod(Callable.From<float>(phase => {
             beam.SetShaderParameter(FxPhase, phase);
             impact.SetShaderParameter(FxPhase, phase);
             illustration?.SetShaderParameter(ArrivalPhase, phase);
             spine?.SetShaderParameter(ArrivalPhase, phase);
-        }), 0f, 1f, ArrivalDuration).SetDelay(delay).SetTrans(Tween.TransitionType.Linear);
+        }), 0f, 1f, ArrivalDuration).SetTrans(Tween.TransitionType.Linear);
         tween.TweenCallback(Callable.From(effect.QueueFree));
     }
 
@@ -43,6 +44,8 @@ public partial class Character {
         material.SetShaderParameter("facing", IsPlayer ? 1f : -1f);
         material.SetShaderParameter("vertical_span", new Vector2(above, below));
         material.SetShaderParameter("impact_layer", foreground);
+        if (foreground)
+            material.SetShaderParameter("slot_seed", (float)PositionIndex);
         effect.AddChild(new ColorRect {
             Name = name, Material = material, MouseFilter = Control.MouseFilterEnum.Ignore,
             Position = new Vector2(-width * 0.5f, -height * above),
@@ -52,7 +55,7 @@ public partial class Character {
         return material;
     }
 
-    private static ShaderMaterial LocalizeArrivalBody(Node2D visual, bool skinned, Color ink) {
+    private static ShaderMaterial LocalizeArrivalBody(Node2D visual, bool skinned, Color ink, float footY, float height) {
         if (visual == null || !visual.Visible || (skinned && !visual.IsClass("SpineSprite")))
             return null;
         ShaderMaterial source = skinned ? visual.Get("normal_material").AsGodotObject() as ShaderMaterial
@@ -63,6 +66,10 @@ public partial class Character {
         var local = (ShaderMaterial)source.Duplicate();
         local.SetShaderParameter(ArrivalPhase, 0f);
         local.SetShaderParameter("arrival_ink", ink);
+        // Project local vertices into the beam's foot-relative space, independent of atlas UVs.
+        Transform2D transform = visual.Transform;
+        local.SetShaderParameter("arrival_height_axis", new Vector3(-transform.X.Y, -transform.Y.Y,
+            footY - transform.Origin.Y) / height);
         if (skinned)
             visual.Set("normal_material", local);
         else

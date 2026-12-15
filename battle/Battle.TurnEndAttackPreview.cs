@@ -15,8 +15,12 @@ public partial class Battle
         public int Blocked;
         public int Hits;
         public int BlockGained;
+        public int IncomingDamage;
+        public int RemainingBlock;
+        public int RemainingImmunity;
         public bool Approximate;
         public bool Truncated;
+        public string Qualifier => Truncated ? "（部分预览）" : Approximate ? "（估算）" : "";
     }
 
     private sealed class ActionPreviewSimulation : Skill.ActionPreviewContext {
@@ -46,7 +50,6 @@ public partial class Battle
         private readonly HashSet<Skill> _additionallyTriggeredCards = new();
         private readonly HashSet<Skill> _initialExtraExecutionsConsumed = new();
         private readonly Dictionary<Skill, int> _executionCounts = new();
-        private readonly Dictionary<SkillBuff, int> _echoExtraExecutions = new();
         private readonly Dictionary<Character, int> _talentExhaustRemainders;
         private readonly HashSet<Character> _talentFirstPowerShares;
         private readonly HashSet<Skill> _exhaustedCards = new();
@@ -70,6 +73,14 @@ public partial class Battle
         }
         public override bool IsAlive(Character target) => target != null
             && _states.TryGetValue(target, out var state) && state.Life > 0;
+        public override bool HasHurtBuff(Character target, Buff.BuffName buff) =>
+            _states.TryGetValue(target, out var state) && state.HurtOrder.Contains(buff) && state.Get(buff) > 0;
+
+        public override bool IsInvisible(Character target) =>
+            _states.TryGetValue(target, out var state) && state.Get(Buff.BuffName.Invisible) > 0;
+
+        public override int CurrentBlock(Character target) => _states.GetValueOrDefault(target)?.Block ?? 0;
+
         public override bool ContinuePlan(Character owner) => IsAlive(owner) && _work < 4096;
         public override void MarkApproximate() => _approximate = true;
         public override int ExecutionCount(Skill skill) => _executionCounts.GetValueOrDefault(skill)
@@ -77,17 +88,6 @@ public partial class Battle
         public override void RecordExecution(Skill skill) =>
             _executionCounts[skill] = _executionCounts.GetValueOrDefault(skill) + 1;
         public override bool ConsumeInitialExtraExecutions(Skill skill) => _initialExtraExecutionsConsumed.Add(skill);
-        public override int ConsumeEchoActionCardExtraExecutions(Skill skill) {
-            int extraExecutions = 0;
-            foreach (SkillBuff buff in skill.OwnerCharater.SkillBuffs.Where(buff => buff.ThisBuffName == Buff.BuffName.Echo)) {
-                int consumed = _echoExtraExecutions.GetValueOrDefault(buff);
-                if (!buff.CanTriggerForCardPreview(skill, consumed))
-                    continue;
-                _echoExtraExecutions[buff] = consumed + 1;
-                extraExecutions++;
-            }
-            return extraExecutions;
-        }
         private bool IsAvailable(Skill skill) => !_removedActionCards.Contains(skill)
             && !_exhaustedCards.Contains(skill)
             && (skill.ExhaustExecutionLimit <= 0 || ExecutionCount(skill) < skill.ExhaustExecutionLimit);
@@ -195,7 +195,7 @@ public partial class Battle
             if (!_states.TryGetValue(owner, out var state)) return 0;
             if (state.Get(Buff.BuffName.Divinity) > 0)
                 damage = (int)MathF.Floor(damage * (owner.IsPlayer && TalentCount(Buff.BuffName.TalentDivinity) > 0 ? 2.5f : 2f));
-            if (state.Get(Buff.BuffName.Weaken) > 0) damage = (int)MathF.Floor(damage * 0.75f);
+            if (state.Get(Buff.BuffName.Weaken) > 0) damage = (int)MathF.Floor(damage * AttackBuff.WeakenMultiplier);
             return Math.Clamp(damage, 0, 9999);
         }
         public bool SkipStunnedAction(Character owner) {
@@ -214,8 +214,12 @@ public partial class Battle
                         if (entry.Source != null && !IsAlive(entry.Source)) break;
                         _work++;
                         int damage = entry.Value / hits + (hit < entry.Value % hits ? 1 : 0);
-                        bool attack = entry.Target.IsPlayer != entry.Source?.IsPlayer;
-                        ApplyDamage(entry.Target, damage, entry.Source, attack, record: !entry.Target.IsPlayer);
+                        bool attack = !entry.IsDirectDamage && entry.Target.IsPlayer != entry.Source?.IsPlayer;
+                        // Keep the full attack in the headline even if a hit is lethal mid-combo.
+                        // Unexecuted hits must not spend block, trigger reactions or add HP loss.
+                        int attempted = ApplyDamage(entry.Target, damage, entry.Source, attack, record: !entry.Target.IsPlayer);
+                        if (!entry.Target.IsPlayer && !IsAlive(entry.Target) && hit + 1 < hits)
+                            GetTotal(entry.Target).IncomingDamage += attempted * (hits - hit - 1);
                     }
                     break;
                 case Skill.PreviewEffectKind.Block:
@@ -240,12 +244,6 @@ public partial class Battle
                     }
                     bool entersStealth = name == Buff.BuffName.Invisible && entry.Value > 0 && state.Get(name) <= 0;
                     state.Buffs[name] = Math.Max(0, state.Get(name) + entry.Value);
-                    if (name == Buff.BuffName.Invisible && entry.Value > 0)
-                        foreach (var owner in _characters.Where(character => IsAlive(character)
-                            && _states[character].Get(Buff.BuffName.Shadow) > 0).ToArray())
-                            foreach (var ally in _characters.Where(character => IsAlive(character)
-                                && character.IsPlayer == owner.IsPlayer).ToArray())
-                                GainPower(ally, _states[owner].Get(Buff.BuffName.Shadow));
                     if (entersStealth && state.Get(name) > 0
                         && TalentOwners(Buff.BuffName.TalentStealthPower).Contains(entry.Target))
                         GainPower(entry.Target, 1);
@@ -264,7 +262,8 @@ public partial class Battle
                     }
                     else if (name is not (Buff.BuffName.Stun or Buff.BuffName.Weaken or Buff.BuffName.Frail or Buff.BuffName.Broken or Buff.BuffName.Divinity
                         or Buff.BuffName.Invisible or Buff.BuffName.Shadow or Buff.BuffName.ExtraPower or Buff.BuffName.RebirthI
-                        or Buff.BuffName.Beacon) && !TalentTree.IsTalentBuff(name)) MarkApproximate();
+                        or Buff.BuffName.Beacon or Buff.BuffName.WeakeningField or Buff.BuffName.Disaster
+                        or Buff.BuffName.Pursuit) && !TalentTree.IsTalentBuff(name)) MarkApproximate();
                     break;
                 case Skill.PreviewEffectKind.Message:
                     MarkApproximate();
@@ -297,24 +296,24 @@ public partial class Battle
             int previous = state.Block;
             state.Block = Math.Clamp(state.Block + amount, 0, 999);
             int gained = Math.Max(0, state.Block - previous);
+            if (target.IsPlayer && state.Block != previous) GetTotal(target).BlockGained += gained;
             if (gained <= 0) return;
-            // Sum newly gained block, even if a later action consumes it; do not include existing block.
-            if (target.IsPlayer) GetTotal(target).BlockGained += gained;
             int beacon = state.Get(Buff.BuffName.Beacon);
             if (!shareBeacon || beacon <= 0) return;
             foreach (var ally in _characters.Where(ally => ally != target && ally.IsPlayer == target.IsPlayer))
                 GainBlock(ally, beacon, shareBeacon: false);
         }
-        private void ApplyDamage(Character target, int incoming, Character source, bool attack, bool record) {
+        private int ApplyDamage(Character target, int incoming, Character source, bool attack, bool record) {
             State state = _states[target];
             float damage = incoming;
+            bool immune = false;
             int armor = 0;
             foreach (var name in state.HurtOrder) {
                 int stack = state.Get(name);
                 if (stack <= 0) continue;
                 switch (name) {
                     case Buff.BuffName.DamageImmune:
-                        damage = 0; state.Buffs[name]--; break;
+                        immune = true; state.Buffs[name]--; break;
                     case Buff.BuffName.Vulnerable when attack:
                         damage *= 1.5f + (!target.IsPlayer ? 0.2f * TalentCount(Buff.BuffName.TalentVulnerableAmplify) : 0f); break;
                     case Buff.BuffName.Thorn when attack && source != target && IsAlive(source):
@@ -323,12 +322,15 @@ public partial class Battle
                         armor += stack; break;
                 }
             }
-            int value = Math.Max(0, (int)damage);
+            // The displayed total includes vulnerability, before immunity, block and the HP cap.
+            int attempted = Math.Max(0, (int)damage);
+            int value = immune ? 0 : attempted;
             int blocked = Math.Min(state.Block, value);
             int loss = Math.Min(Math.Max(value - state.Block, 0), state.Life);
-            if (record) {
+            if (record || (target.IsPlayer && incoming > 0)) {
                 var total = GetTotal(target);
-                total.Hits++;
+                if (record) total.Hits++;
+                total.IncomingDamage += attempted;
                 total.Blocked += blocked;
                 total.Damage += loss;
             }
@@ -342,9 +344,50 @@ public partial class Battle
             if (state.Life <= 0)
                 foreach (var summon in target.Summons)
                     if (_states.TryGetValue(summon, out var summonState)) summonState.Life = 0;
+            return attempted;
+        }
+        public void PreviewPlayerTurnEnd() {
+            if (_work >= 4096 || !_battle.EnemiesList.Any(IsAlive) || !_battle.PlayersList.Any(IsAlive)) return;
+
+            // ResolveTeamTurnEndPhase: individual end buffs precede team-wide block.
+            foreach (var ally in _characters) {
+                if (!ally.IsPlayer || !IsAlive(ally)) continue;
+                State state = _states[ally];
+                if (state.Get(Buff.BuffName.Frail) > 0) state.Buffs[Buff.BuffName.Frail]--;
+                if (state.Get(Buff.BuffName.Pursuit) <= 0) continue;
+                var target = HostileTargets(ally, behind: false, taunt: true, invisible: true).FirstOrDefault();
+                if (target != null)
+                    ApplyDamage(target, OutgoingDamage(ally, ally.BattlePower + state.Power), ally, attack: true, record: true);
+                if (!_battle.EnemiesList.Any(IsAlive) || !_battle.PlayersList.Any(IsAlive)) return;
+            }
+
+            int weaken = _characters.Where(c => !c.IsPlayer && IsAlive(c)).Sum(c => _states[c].Get(Buff.BuffName.Weaken));
+            if (weaken > 0) {
+                // Apply each owner's grant separately for Frail rounding and Beacon sharing.
+                foreach (var owner in _characters) {
+                    if (!owner.IsPlayer || !IsAlive(owner)) continue;
+                    int block = _states[owner].Get(Buff.BuffName.WeakeningField) * weaken * SpecialBuff.WeakeningFieldBlock;
+                    if (block <= 0) continue;
+                    foreach (var ally in _characters)
+                        if (ally.IsPlayer) GainBlock(ally, block);
+                }
+            }
+
+            // TriggerGlobalTurnEndBuffs: Disaster is blockable, non-attack self damage.
+            foreach (var ally in _characters) {
+                if (!ally.IsPlayer || !IsAlive(ally)) continue;
+                int disaster = _states[ally].Get(Buff.BuffName.Disaster);
+                if (disaster > 0) ApplyDamage(ally, disaster, ally, attack: false, record: false);
+            }
         }
         public TurnEndAttackPreview[] Result() {
+            // A target may have immunity without a damage or block entry of its own.
+            foreach (var (target, state) in _states) {
+                int remaining = state.Get(Buff.BuffName.DamageImmune);
+                if (target.IsPlayer && remaining > 0) GetTotal(target).RemainingImmunity = remaining;
+            }
             foreach (var total in _totals.Values) {
+                total.RemainingBlock = _states[total.Target].Block;
                 total.Approximate = _approximate;
                 total.Truncated = _work >= 4096;
             }
@@ -365,6 +408,7 @@ public partial class Battle
                 simulation.PreviewAction(entry);
             }
         }
+        simulation.PreviewPlayerTurnEnd();
         return simulation.Result();
     }
 
@@ -380,19 +424,19 @@ public partial class Battle
                 pair.Value.HideActionOutcomePreview();
         }
         if (!show) {
-            RefreshIncomingDamagePreview();
+            RefreshIncomingDamagePreview([]);
             return;
         }
 
         TurnEndAttackPreview[] outcomes = BuildActionOutcomePreview();
-        RefreshIncomingDamagePreview();
+        RefreshIncomingDamagePreview(outcomes);
         foreach (TurnEndAttackPreview entry in outcomes)
         {
+            if (!entry.Target.IsPlayer || entry.BlockGained <= 0) continue;
             ulong id = entry.Target.GetInstanceId();
             usedTargets.Add(id);
             _actionOutcomePreviewTargets[id] = entry.Target;
-            entry.Target.ShowActionOutcomePreview(entry.Damage, entry.Hits, entry.Blocked,
-                entry.BlockGained, entry.Approximate, entry.Truncated);
+            entry.Target.ShowActionBlockPreview(entry.BlockGained, entry.Qualifier);
         }
         foreach (var pair in _actionOutcomePreviewTargets.ToArray())
             if (!usedTargets.Contains(pair.Key))

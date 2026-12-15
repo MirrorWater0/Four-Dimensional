@@ -6,6 +6,9 @@ public partial class Skill {
     // A scoped shadow world: preview never writes character stats, buffs, piles or execution counts.
     internal abstract class ActionPreviewContext {
         public abstract bool IsAlive(Character target);
+        public abstract bool HasHurtBuff(Character target, Buff.BuffName buff);
+        public abstract bool IsInvisible(Character target);
+        public abstract int CurrentBlock(Character target);
         public abstract Character[] HostileTargets(Character owner, bool behind, bool taunt, bool invisible);
         public abstract Character FriendlyFallback(Skill skill);
         public abstract int PowerDelta(Character target);
@@ -21,7 +24,6 @@ public partial class Skill {
         public abstract int ExecutionCount(Skill skill);
         public abstract void RecordExecution(Skill skill);
         public abstract bool ConsumeInitialExtraExecutions(Skill skill);
-        public abstract int ConsumeEchoActionCardExtraExecutions(Skill skill);
     }
 
     private ActionPreviewContext _actionPreview;
@@ -50,7 +52,6 @@ public partial class Skill {
                 return;
             int repeats = 1 + (includeInitialExtraExecutions && context.ConsumeInitialExtraExecutions(this)
                 ? _actionInitialExtraExecutions : 0);
-            repeats += context.ConsumeEchoActionCardExtraExecutions(this);
             bool executed = false;
             for (int i = 0; i < repeats && context.ContinuePlan(OwnerCharater); i++) {
                 _storedTargets.Clear();
@@ -126,8 +127,8 @@ public partial class Skill {
                 }
                 // Delegate effects, branches, summons and card-pile changes may affect later plans.
                 // Their gameplay callbacks must never be run from UI preview.
-                if (step is not (HostileAttackSkillStep or DoubleStrikeSkillStep or BlockFriendlySkillStep
-                    or BlockSummonsSkillStep or HealFriendlySkillStep or HealSummonsSkillStep
+                if (step is not (HostileAttackSkillStep or DoubleStrikeSkillStep or HurtHostilesWithBuffSkillStep or BlockFriendlySkillStep
+                    or BlockSummonsSkillStep or ShareAllBlockWhileInvisibleSkillStep or HealFriendlySkillStep or HealSummonsSkillStep
                     or ApplyBuffHostileSkillStep or ApplyBuffFriendlySkillStep or ApplyBuffSummonsSkillStep
                     or ModifyFriendlyPropertySkillStep or ModifySummonPropertySkillStep
                     or LowerTargetPropertySkillStep or TextSkillStep))

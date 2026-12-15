@@ -31,8 +31,8 @@ float slash_mask(vec2 point, float width, float length) {
     return body * fade;
 }
 
-void fragment() {
-    vec2 uv = UV - 0.5;
+vec4 buff_icon_sample(vec2 icon_uv) {
+    vec2 uv = icon_uv - 0.5;
     float time = TIME * animation_speed;
     float dist = length(uv);
     float angle = atan(uv.y, uv.x);
@@ -68,5 +68,7 @@ void fragment() {
     color += rune_color.rgb * (outer_ring * 0.45 + runes + claws * 0.35);
     color += spark_color.rgb * sparks;
 
-    COLOR *= vec4(color, alpha);
+    return vec4(color, alpha);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

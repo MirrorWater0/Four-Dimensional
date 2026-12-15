@@ -72,7 +72,7 @@ public partial class Buff
 
 public partial class SkillBuff
 {
-    public bool CanTriggerForCardPreview(Skill skill, int simulatedEchoTriggers = 0)
+    public bool CanTriggerForCardPreview(Skill skill)
     {
         if (Stack <= 0 || IsOwnerUnavailableForTrigger())
             return false;
@@ -80,8 +80,7 @@ public partial class SkillBuff
         return ThisBuffName switch
         {
             BuffName.Stun => true,
-            BuffName.Echo => skill?.IsActionCard == true
-                && _echoTriggeredCountThisTurn + simulatedEchoTriggers < Stack,
+            BuffName.Echo => CanEcho(skill),
             BuffName.Fear => skill?.SkillType == Skill.SkillTypes.Attack,
             _ => false,
         };
@@ -105,6 +104,9 @@ public static class CardPreviewBuffHighlighter
         var highlighted = new HashSet<Buff>();
         if (AddSkillBuffTriggers(highlighted, owner, skill))
             return highlighted.ToArray();
+        if (owner.BattleNode is Battle battleNode)
+            foreach (var formOwner in battleNode.ShadowFormOwnersForPlay(skill))
+                AddActiveBuffs(highlighted, formOwner.AttackBuffs, Buff.BuffName.Shadow);
 
         CardEffectPreviewSnapshot snapshot = CardEffectPreviewEcs.GetSnapshot(skill);
         Skill.PreviewEffectEntry[] entries = snapshot.EffectEntries;
@@ -188,7 +190,7 @@ public static class CardPreviewBuffHighlighter
             return true;
         }
 
-        foreach (SkillBuff buff in owner.SkillBuffs)
+        foreach (SkillBuff buff in SkillBuff.ForCardPlay(skill))
         {
             if (buff != null && buff.CanTriggerForCardPreview(skill))
                 highlighted.Add(buff);
@@ -274,11 +276,6 @@ public static class CardPreviewBuffHighlighter
             return;
 
         Buff.BuffName addedBuff = entry.BuffName.Value;
-        if (addedBuff == Buff.BuffName.Invisible)
-        {
-            AddTeamBuffs(highlighted, target.BattleNode, true, Buff.BuffName.Shadow);
-            AddTeamBuffs(highlighted, target.BattleNode, false, Buff.BuffName.Shadow);
-        }
         if (!Buff.IsDebuff(addedBuff))
             return;
 

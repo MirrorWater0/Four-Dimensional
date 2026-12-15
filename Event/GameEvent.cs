@@ -233,18 +233,6 @@ public partial class GameEvent
             },
         };
 
-        if (GameInfo.PreviewRestTalentPointReward(node).Granted)
-        {
-            options.Add(
-                new EventOption
-                {
-                    Text = I18n.Tr("ui.reward.talent_points", "天赋点"),
-                    ActionType = EventOptionActionType.RestTalentPoint,
-                    Exit = true,
-                }
-            );
-        }
-
         return new GameEvent
         {
             EventName = I18n.Tr("ui.rest.title", "休息"),
@@ -349,8 +337,7 @@ public enum EventOptionActionType
     GainTalentPoint,
     RestHeal,
     RestSingleHeal,
-    RestTalentPoint,
-    StarterBonus,
+    StarterBonus = 9, // Keep the existing value after removing the rest talent option.
 }
 
 public class EventOption

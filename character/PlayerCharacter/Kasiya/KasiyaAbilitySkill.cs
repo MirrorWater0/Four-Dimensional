@@ -35,7 +35,7 @@ public class AegisPledge : AbilitySkill
             ApplyBuffFriendly(
                 buffName: Buff.BuffName.Barricade,
                 stacks: BarricadeStacks,
-                target: TargetReference.All
+                target: TargetReference.Self
             )
         );
     }
@@ -57,6 +57,21 @@ public class HopeBeacon : AbilitySkill
                 stacks: BeaconStacks,
                 target: TargetReference.Self
             )
+        );
+    }
+}
+
+public partial class VulnerabilityMastery : AbilitySkill
+{
+    public override SkillRarity Rarity => SkillRarity.Uncommon;
+    public override string SkillName { get; set; } = I18n.Tr("skill.vulnerability_mastery.name", "破绽精通");
+
+    protected override SkillPlan BuildPlan()
+    {
+        return new SkillPlan(
+            this,
+            ApplyBuffFriendly(Buff.BuffName.VulnerabilityMastery, stacks: 1, hideDescription: true),
+            TextStep(Buff.GetBuffEffectText(Buff.BuffName.VulnerabilityMastery))
         );
     }
 }

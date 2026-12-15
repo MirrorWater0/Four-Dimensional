@@ -51,8 +51,11 @@ public partial class CharacterControl
         ResetPileOverlayScroll();
         LogPileOverlayLayoutTrace($"show-after-reset wasVisible={wasVisible} total={CountPileOverlayCardsInSections(sections)}");
 
+        bool manualView = openContext.Source == PileOverlayOpenSource.ManualView && sections?.Count == 1;
         if (!wasVisible)
-            PlayPileOverlayIntroAnimation();
+            PlayPileOverlayIntroAnimation(fadeMask: manualView);
+        if (manualView)
+            StartPileEntrance(sections[0].Kind);
 
         double syncSetupMs = (Time.GetTicksUsec() - syncStartUsec) / 1000.0;
         openContext = new PileOverlayOpenContext(
@@ -128,7 +131,10 @@ public partial class CharacterControl
             }
 
             if (IsPileOverlayBuildCurrent(state))
+            {
+                _pileOverlayReadyBuildVersion = buildVersion;
                 LogPileOverlayBuildPerf(player, sections, state, buildStartUsec);
+            }
         }
         finally
         {
@@ -742,6 +748,7 @@ public partial class CharacterControl
         int pileEntryIndex = firstIndex + localIndex;
         if (localIndex >= visibleSlotCount || pileEntryIndex >= totalCards)
         {
+            FinishPileEntranceSlot(holder);
             holder.Visible = false;
             return true;
         }
@@ -772,6 +779,7 @@ public partial class CharacterControl
         );
         if (previewChanged)
         {
+            FinishPileEntranceSlot(holder);
             card.ResetState();
             card.HoverHint.Visible = false;
         }

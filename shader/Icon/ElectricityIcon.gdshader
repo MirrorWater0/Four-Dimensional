@@ -46,5 +46,5 @@ void fragment() {
     float final_mask = max(ring_mask, bolt_mask);
     
     // 输出最终颜色
-    COLOR = vec4(icon_color.rgb, final_mask * icon_color.a);
+    COLOR = vec4(icon_color.rgb, final_mask * icon_color.a * COLOR.a);
 }

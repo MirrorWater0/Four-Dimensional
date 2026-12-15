@@ -42,16 +42,19 @@ public static partial class SaveSystem
 
     public static void SaveAll()
     {
-        Interlocked.Increment(ref _latestSaveRequestId);
+        int requestId = Interlocked.Increment(ref _latestSaveRequestId);
         string saveText = BuildSaveText();
         string savePath = ProjectSettings.GlobalizePath(SavePath);
-        WriteSaveText(savePath, saveText);
+        WriteSaveText(savePath, saveText, requestId);
     }
 
     public static void SaveAllInBackground()
     {
         int requestId = Interlocked.Increment(ref _latestSaveRequestId);
         string savePath = ProjectSettings.GlobalizePath(SavePath);
+        // Capture the checkpoint before gameplay can mutate GameInfo again.
+        // Only the immutable text is passed to the background writer.
+        string saveText = BuildSaveText();
 
         _ = Task.Run(() =>
         {
@@ -60,11 +63,7 @@ public static partial class SaveSystem
                 if (requestId != Volatile.Read(ref _latestSaveRequestId))
                     return;
 
-                string saveText = BuildSaveText(normalizeRelics: false);
-                if (requestId != Volatile.Read(ref _latestSaveRequestId))
-                    return;
-
-                WriteSaveText(savePath, saveText);
+                WriteSaveText(savePath, saveText, requestId);
             }
             catch (Exception ex)
             {
@@ -73,11 +72,10 @@ public static partial class SaveSystem
         });
     }
 
-    private static string BuildSaveText(bool normalizeRelics = true)
+    private static string BuildSaveText()
     {
         SyncDerivedRunState();
-        if (normalizeRelics)
-            GameInfo.NormalizeRelics();
+        GameInfo.NormalizeRelics();
 
         Stopwatch stopwatch = Stopwatch.StartNew();
         var config = new ConfigFile();
@@ -100,11 +98,15 @@ public static partial class SaveSystem
         return saveText;
     }
 
-    private static void WriteSaveText(string savePath, string saveText)
+    private static void WriteSaveText(string savePath, string saveText, int requestId)
     {
         Stopwatch stopwatch = Stopwatch.StartNew();
         lock (SaveWriteLock)
         {
+            // A queued older checkpoint must not overwrite a newer synchronous save.
+            if (requestId != Volatile.Read(ref _latestSaveRequestId))
+                return;
+
             File.WriteAllText(savePath, saveText);
         }
 

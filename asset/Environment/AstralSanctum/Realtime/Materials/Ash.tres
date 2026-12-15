@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://cbr4q70842nfl"]
+
+[ext_resource type="Shader" uid="uid://bailvqjytgfgg" path="res://asset/Environment/AstralSanctum/Realtime/SacredMarble.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://asset/Environment/AstralSanctum/Realtime/Fields/marble_fields.res" id="2_relief"]
+
+[resource]
+resource_name = "Ash"
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/body = Vector3(0.64, 0.65, 0.69)
+shader_parameter/polish = 0.35
+shader_parameter/stone_relief = ExtResource("2_relief")

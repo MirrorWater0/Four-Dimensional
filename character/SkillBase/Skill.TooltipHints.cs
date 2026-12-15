@@ -109,6 +109,9 @@ public partial class Skill
                 )
                     hints.AddStatVariable(StatX.Power);
                 break;
+            case ShareAllBlockWhileInvisibleSkillStep:
+                hints.AddBuff(Buff.BuffName.Invisible);
+                break;
             case BlockFriendlySkillStep:
                 if (
                     GetStepField<int>(step, "_survivabilityMultiplier") > 0

@@ -44,8 +44,6 @@ public partial class LevelNode : ColorRect
     // public ProgressBar ProgressBar => field ??= GetNode("ProgressBar") as ProgressBar;
     public ShaderMaterial mat;
     private ShaderMaterial _ghostMat;
-    public List<LevelNode> NextNodes = new List<LevelNode>();
-    public List<LevelNode> ParentNodes = new List<LevelNode>();
     public static PackedScene BattleScene = GD.Load<PackedScene>("res://battle/Battle.tscn");
     public static PackedScene EventScene = GD.Load<PackedScene>("res://Event/EventInterface.tscn");
     public Vector2I SelfCoordinate;
@@ -63,7 +61,6 @@ public partial class LevelNode : ColorRect
     private bool _isNodeHovered;
     private bool _isButtonHovered;
     private bool _isTypeLegendHighlighted;
-    private string _lastHoverTipText;
     private Tween _focusTween, _stateTween, _symbolTween;
     private int _shownSymbol = -1;
     private int _previousSymbol = UnknownSymbol;
@@ -75,12 +72,16 @@ public partial class LevelNode : ColorRect
     private bool IsEncounterConcealed => ConcealEncounterType && !IsFixedEncounterType
         && State == LevelState.Locked;
     private Label EncounterTypeLabel => field ??= GetNodeOrNull<Label>("EncounterType");
+    private StarMapController _starChart;
 
     public override void _Ready()
     {
+        _starChart = GetParent() as StarMapController;
         MouseFilter = MouseFilterEnum.Pass;
         mat = Material.Duplicate() as ShaderMaterial;
         mat.ResourceLocalToScene = true;
+        mat.SetShaderParameter("hover", 0f);
+        mat.SetShaderParameter("glint_phase", Mathf.PosMod(SelfCoordinate.X * .618034f, 1f));
         Material = mat;
         if (Ghost.Material is ShaderMaterial ghostMaterial)
         {
@@ -93,7 +94,10 @@ public partial class LevelNode : ColorRect
         StartAnimation();
         Button.MouseEntered += () => { _isButtonHovered = true; RefreshGlyphFocus(); };
         Button.MouseExited += () => { _isButtonHovered = false; RefreshGlyphFocus(); };
-        Button.Pressed += PressButton;
+        Button.Pressed += () => {
+            if (GetParent() is StarMapController chart && chart.FocusIfBehind(SelfCoordinate.X)) return;
+            PressButton();
+        };
 
         MouseEntered += OnNodeMouseEntered;
         MouseExited += OnNodeMouseExited;
@@ -133,6 +137,12 @@ public partial class LevelNode : ColorRect
         UpdateHoverTipIfVisible();
     }
 
+    internal void SetStarLabelOpacity(float opacity) {
+        if (EncounterTypeLabel == null) return;
+        EncounterTypeLabel.SelfModulate = new Color(Colors.White, opacity);
+        EncounterTypeLabel.Visible = opacity > 0f && State == LevelState.Unlocked;
+    }
+
     public void SetTypeLegendHighlighted(bool highlighted)
     {
         _isTypeLegendHighlighted = highlighted;
@@ -158,6 +168,8 @@ public partial class LevelNode : ColorRect
             _ => GetEliteEnemies(allocateVisitIndex),
         };
 
+        double lifeBonus = GameInfo.RegionEnemyLifeBonusPercent;
+        foreach (var enemy in list) enemy?.SetRegionLifeBonus(lifeBonus);
         return list;
     }
 
@@ -165,9 +177,11 @@ public partial class LevelNode : ColorRect
     {
         if (State == LevelState.Completed)
             return;
+        Visible = true;
         GameInfo.FirstLevelState[SelfCoordinate] = LevelState.Unlocked;
         State = LevelState.Unlocked;
         ApplyTypeVisualStyle();
+        UpdateHoverTipIfVisible();
         Button.Disabled = false;
     }
 
@@ -203,28 +217,24 @@ public partial class LevelNode : ColorRect
         ApplyTypeVisualStyle();
     }
 
+    internal void SetCompletionProgress(float progress) => mat.SetShaderParameter("completed", progress);
+
     public void Completed()
     {
+        if (State == LevelState.Completed) return;
         bool isBoss = Type == LevelType.Boss;
-        var levelProgress = GetParent().GetParent<LevelProgress>();
-
-        if (!isBoss)
-        {
-            foreach (var node in NextNodes)
-            {
-                if (node.State == LevelState.Locked)
-                    node.Unlock();
-            }
-        }
-        var completionTween = ExplodeAnimation();
-        levelProgress?.OnNodeSelected(this);
+        var levelProgress = GetParent()?.GetParent<LevelProgress>();
+        var completionTween = isBoss || _starChart == null ? ExplodeAnimation() : null;
         State = LevelState.Completed;
         GameInfo.FirstLevelState[SelfCoordinate] = LevelState.Completed;
         Button.Disabled = true;
         ApplyCompletedVisuals();
         GameInfo.CompleteLevelNodeTracking(this);
         UpdateHoverTipIfVisible();
-        levelProgress?.UnlockAllNodes();
+        if (!isBoss) {
+            levelProgress?.OnExplorationNodeCompleted(this);
+            levelProgress?.UnlockAllNodes();
+        }
 
         if (isBoss)
         {
@@ -259,7 +269,7 @@ public partial class LevelNode : ColorRect
     {
         _isNodeHovered = false;
         RefreshGlyphFocus();
-        HideHoverTip();
+        HideHoverTip(animate: IsVisibleInTree());
     }
 
     public void StartAnimation()
@@ -318,7 +328,8 @@ public partial class LevelNode : ColorRect
             _stateTween?.Kill();
             float available = State == LevelState.Unlocked ? 1f : 0f;
             float done = State == LevelState.Completed ? 1f : 0f;
-            if (_shownState.HasValue && IsVisibleInTree()) {
+            // StarMapController owns the check animation when returning from an encounter.
+            if (_shownState.HasValue && IsVisibleInTree() && !(_starChart != null && State == LevelState.Completed && Type != LevelType.Boss)) {
                 _stateTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
                 _stateTween.TweenProperty(mat, "shader_parameter/available", available, 0.18f);
                 _stateTween.TweenProperty(mat, "shader_parameter/completed", done, 0.27f);
@@ -330,12 +341,13 @@ public partial class LevelNode : ColorRect
         }
         if (EncounterTypeLabel != null)
         {
-            EncounterTypeLabel.Visible = ConcealEncounterType && !IsEncounterConcealed
-                && State != LevelState.Completed;
-            if (EncounterTypeLabel.Visible)
+            bool showName = ConcealEncounterType && !IsEncounterConcealed && State != LevelState.Completed;
+            EncounterTypeLabel.Visible = showName && (_starChart == null || EncounterTypeLabel.SelfModulate.A > 0f);
+            if (showName)
             {
                 EncounterTypeLabel.Text = LevelProgress.GetNodeTypeDisplayName(Type);
-                EncounterTypeLabel.AddThemeColorOverride("font_color", GetTypeRingColor());
+                float lift = Type switch { LevelType.Boss => .59f, LevelType.Elite => .42f, _ => .26f };
+                EncounterTypeLabel.AddThemeColorOverride("font_color", tint.Lerp(Colors.White, lift));
             }
         }
     }
@@ -429,7 +441,7 @@ public partial class LevelNode : ColorRect
             await transitionLayer.FadeToBlackAsync(0.4f);
         if (tween != null && GodotObject.IsInstanceValid(tween) && tween.IsRunning())
             await ToSignal(tween, Tween.SignalName.Finished);
-        await prewarmTask;
+        var entryScenes = await prewarmTask;
         if (!GodotObject.IsInstanceValid(this))
         {
             if (GodotObject.IsInstanceValid(map)) map.FinishBattleEntry();
@@ -456,6 +468,7 @@ public partial class LevelNode : ColorRect
         battle.BattleRandomNum = battleRandomNum;
         layer.AddChild(battle);
         await battle.WhenPresentationReadyAsync();
+        GC.KeepAlive(entryScenes); // The live instances now own their art, not the map record.
         if (!GodotObject.IsInstanceValid(battle))
         {
             layer.QueueFree();
@@ -475,9 +488,12 @@ public partial class LevelNode : ColorRect
         if (EnemiesRegeditList == null || EnemiesRegeditList.Count == 0)
             EnemiesRegeditList = ProduceEnemies();
 
+        double lifeBonus = GameInfo.RegionEnemyLifeBonusPercent;
         foreach (var enemy in EnemiesRegeditList)
         {
-            if (enemy != null && enemy.CurrentLife < 0)
+            if (enemy == null) continue;
+            enemy.SetRegionLifeBonus(lifeBonus);
+            if (enemy.CurrentLife < 0)
                 enemy.CurrentLife = Math.Max(1, enemy.MaxLife);
         }
     }
@@ -524,7 +540,6 @@ public partial class LevelNode : ColorRect
     public void GotoShop()
     {
         GameInfo.BeginLevelNodeTracking(this);
-        GetParent()?.GetParent<LevelProgress>()?.OnNodeSelected(this);
 
         var tween = ExplodeAnimation();
         tween
@@ -541,14 +556,12 @@ public partial class LevelNode : ColorRect
     public void GotoRest()
     {
         GameInfo.BeginLevelNodeTracking(this);
-        GetParent()?.GetParent<LevelProgress>()?.OnNodeSelected(this);
         OpenEventInterface(GameEvent.BuildRestSite(this));
     }
 
     public void GotoTreasure()
     {
         GameInfo.BeginLevelNodeTracking(this);
-        GetParent()?.GetParent<LevelProgress>()?.OnNodeSelected(this);
         OpenEventInterface(GameEvent.BuildTreasureChest(this));
     }
 
@@ -686,86 +699,66 @@ public partial class LevelNode : ColorRect
         enemy.ApplyStatMultiplier(RegionTwoEliteStatMultiplier, RegionTwoEliteMaxLifeMultiplier);
     }
 
-    private void UpdateHoverTipIfVisible()
-    {
-        if (_hoverTip == null || !GodotObject.IsInstanceValid(_hoverTip) || !_hoverTip.Tracks(this))
-            return;
-
-        string text = BuildHoverTipText();
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            HideHoverTip();
-            return;
-        }
-
-        if (_lastHoverTipText == text) return;
-        _hoverTip.Present(this, text);
-        _lastHoverTipText = text;
+    private void UpdateHoverTipIfVisible() {
+        if (GodotObject.IsInstanceValid(_hoverTip) && _hoverTip.Tracks(this))
+            _hoverTip.Present(this, BuildHoverTip());
     }
 
-    private string BuildHoverTipText()
-    {
-        if (ConcealEncounterType && State != LevelState.Completed)
-        {
-            var levelProgress = GetParent()?.GetParent<LevelProgress>();
-            if (levelProgress != null && SelfCoordinate.X == levelProgress.RoadStageCount - 1)
-                return "[b]终点 · 首领[/b]\n所有世界线的最后一个节点固定为首领。";
-            if (!IsEncounterConcealed)
-            {
-                string title = IsFixedEncounterType ? "固定节点" : "下一节点";
-                return ColorizeHoverTipText($"[b]{title} · {LevelProgress.GetNodeTypeDisplayName(Type)}[/b]");
+    private NodeHoloTip.Entry BuildHoverTip() {
+        Color accent = GetTypeRingColor().Lerp(new Color("e0edf5"), 0.58f);
+        if (IsEncounterConcealed)
+            return new(I18n.Tr("ui.map.tip.unknown", "未知节点"), I18n.Tr("ui.map.tip.locked", "尚未揭开"),
+                I18n.Tr("ui.map.tip.reveal_first", "揭开后才能进入。"), accent);
+
+        string type = I18n.Tr($"ui.map.node_type.{Type.ToString().ToLowerInvariant()}", LevelProgress.GetNodeTypeDisplayName(Type));
+        bool boss = Type == LevelType.Boss;
+        if (State == LevelState.Completed) {
+            string summary = GameInfo.GetLevelNodeCompletionSummary(SelfCoordinate);
+            if (string.IsNullOrWhiteSpace(summary)) {
+                summary = I18n.Tr("ui.map.tip.empty", "该节点暂无完成记录。");
+                string drops = GameInfo.BuildBattleRewardDropPreviewText();
+                if (!string.IsNullOrWhiteSpace(drops)) summary += $"\n\n{drops}";
             }
-            string probabilities = levelProgress?.GetNodeProbabilityText(SelfCoordinate.X) ?? string.Empty;
-            return $"[b]未知节点[/b]\n\n{probabilities}";
+            string title = boss ? BossTitle(type) : I18n.Tr("ui.map.tip.record", "节点记录");
+            return new(title, I18n.Tr("ui.map.tip.completed", "已完成"),
+                ColorizeHoverTipText(summary), accent);
         }
 
-        string bossPreview = BuildBossPreviewText();
-        string summary = GameInfo.GetLevelNodeCompletionSummary(SelfCoordinate);
-        string dropPreview = GameInfo.BuildBattleRewardDropPreviewText();
-        if (string.IsNullOrWhiteSpace(summary))
-        {
-            if (!string.IsNullOrWhiteSpace(bossPreview))
-                return ColorizeHoverTipText(bossPreview);
-
-            string emptyRecordText = I18n.Tr(
-                "ui.map.node_record_empty",
-                "[b]节点记录[/b]\n该节点暂无完成记录。"
-            );
-            if (!string.IsNullOrWhiteSpace(dropPreview))
-                emptyRecordText += $"\n\n{dropPreview}";
-            return ColorizeHoverTipText(emptyRecordText);
+        string status = IsFixedEncounterType || boss ? I18n.Tr("ui.map.tip.fixed", "固定节点") : I18n.Tr("ui.map.tip.revealed", "已揭开");
+        var (total, next) = GameInfo.GetRegionLifeGrowth();
+        if (boss) {
+            string free = I18n.Tr("ui.map.tip.free", "不消耗跳跃次数");
+            string challenge = I18n.Format("ui.map.tip.challenge", "随时可挑战　·　{free}", ("free", $"[color=#b1e3d4]{free}[/color]"));
+            string hp = NodeHoloTip.StatRow(I18n.Tr("ui.map.tip.boss_hp", "首领生命上限"), total);
+            return new(BossTitle(type), status, $"{challenge}\n[table=4]{hp}[/table]", accent);
         }
 
-        string text = string.IsNullOrWhiteSpace(bossPreview)
-            ? I18n.Format(
-                "ui.map.node_record_summary",
-                "[b]节点记录[/b]\n{summary}",
-                ("summary", summary)
-            )
-            : I18n.Format(
-                "ui.map.node_record_with_boss",
-                "{boss}\n\n[b]节点记录[/b]\n{summary}",
-                ("boss", bossPreview),
-                ("summary", summary)
-            );
-
-        return ColorizeHoverTipText(text);
+        int slot = SelfCoordinate.X;
+        bool pending = GameInfo.PendingVisitSlot == slot;
+        int jumps = GameInfo.RegionVisitLimit - GameInfo.RegionVisitsUsed + (pending ? 1 : 0);
+        string body = pending ? I18n.Tr("ui.map.tip.resume", "继续此节点，不重复消耗跳跃次数。")
+            : jumps <= 0 ? I18n.Tr("ui.map.tip.exhausted", "跳跃次数已用尽，请挑战首领。")
+            : _starChart?.IsBehind(slot) == true ? I18n.Tr("ui.map.tip.focus", "点击转至正面，不消耗跳跃次数。")
+            : BuildVisitHint(slot);
+        if (jumps > 0) {
+            string stats = NodeHoloTip.StatRow(I18n.Tr("ui.map.tip.hp", "敌人生命上限"), total, total + next);
+            if (jumps > 1)
+                stats += NodeHoloTip.StatRow(I18n.Tr("ui.map.tip.growth", "每跳增幅"), next, next + GameInfo.LifeGrowthStep(Type));
+            body += $"\n[table=4]{stats}[/table]";
+        }
+        return new(type, status, body, accent);
     }
 
-    private string BuildBossPreviewText()
-    {
-        if (Type != LevelType.Boss)
-            return string.Empty;
+    // Use the battle's seeded pick without preparing the encounter or allocating a visit.
+    private string BossTitle(string type) => $"{type} · {LocalizationHelper.GetEnemyDisplayName(PickBossForThisNode())}";
 
-        EnemyRegedit boss = GetBossEnemies().FirstOrDefault();
-        string bossName = string.IsNullOrWhiteSpace(boss?.CharacterName)
-            ? I18n.Tr("ui.common.unknown", "未知")
-            : boss.CharacterName;
-        return I18n.Format(
-            "ui.map.boss_preview",
-            "[b]Boss[/b]\n即将遭遇：[color=#ff6b8b]{name}[/color]",
-            ("name", bossName)
-        );
+    private string BuildVisitHint(int slot) {
+        int count = GameInfo.PreviewAdjacentReveals(slot).Length;
+        string cost = I18n.Format("ui.map.tip.cost", "消耗 {cost} 次跳跃", ("cost", "[color=#ffce91]1[/color]"));
+        string result = count > 0 ? I18n.Format("ui.map.tip.reveal", "完成后揭开 {count} 个相邻节点", ("count", $"[color=#b1e3d4]{count}[/color]"))
+            : GameInfo.GetNodeRevealCount(Type) > 0 ? I18n.Tr("ui.map.tip.explored", "相邻节点已全部揭开")
+            : I18n.Tr("ui.map.tip.no_reveal", "不揭开其他节点");
+        return $"{cost}  [color=#8197a6]·[/color]  {result}";
     }
 
     private static string ColorizeHoverTipText(string text)
@@ -798,30 +791,19 @@ public partial class LevelNode : ColorRect
         if (tip.Tracks(this))
             return;
 
-        string text = BuildHoverTipText();
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            HideHoverTip();
-            return;
-        }
-
-        tip.Present(this, text);
-        _lastHoverTipText = text;
+        tip.Present(this, BuildHoverTip());
     }
 
     private bool ShouldShowHoverTip()
     {
         return _isNodeHovered
+            && _starChart?.IsDragging != true
             && IsVisibleInTree()
             && (State == LevelState.Completed || ConcealEncounterType || Type == LevelType.Boss);
     }
 
-    private void HideHoverTip()
-    {
-        if (_hoverTip != null && GodotObject.IsInstanceValid(_hoverTip))
-            _hoverTip.Dismiss(this);
-
-        _lastHoverTipText = null;
+    internal void HideHoverTip(bool animate = false) {
+        if (GodotObject.IsInstanceValid(_hoverTip)) _hoverTip.Dismiss(this, animate);
     }
 
     private bool HasVisibleBlockingSiteUi()

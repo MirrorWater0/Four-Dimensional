@@ -45,7 +45,9 @@ public static class UserSettings
 
     public const double MaxReplayCommandDelay = 10.0;
     public static double ReplayFirstCommandDelay { get; private set; }
+    public static bool ShowReplayOperations { get; private set; } = true;
     public static double ReplayCommandInterval { get; private set; }
+    public static double ReplayPileSelectionDelay { get; private set; } = 1.0;
 
     private static bool _loaded;
 
@@ -80,7 +82,9 @@ public static class UserSettings
         if (config.Load(SettingsPath) == Error.Ok)
         {
             ReplayFirstCommandDelay = NormalizeReplayDelay(config.GetValue(SectionName, nameof(ReplayFirstCommandDelay), 0.0).AsDouble());
+            ShowReplayOperations = config.GetValue(SectionName, nameof(ShowReplayOperations), true).AsBool();
             ReplayCommandInterval = NormalizeReplayDelay(config.GetValue(SectionName, nameof(ReplayCommandInterval), 0.0).AsDouble());
+            ReplayPileSelectionDelay = NormalizeReplayDelay(config.GetValue(SectionName, nameof(ReplayPileSelectionDelay), 1.0).AsDouble());
             if (config.HasSectionKey(SectionName, FormulaCardDescriptionsKey))
             {
                 UseFormulaCardDescriptions = config
@@ -229,6 +233,13 @@ public static class UserSettings
     private static double NormalizeReplayDelay(double value) => double.IsFinite(value)
         ? Math.Round(Math.Clamp(value, 0, MaxReplayCommandDelay), 1, MidpointRounding.AwayFromZero) : 0;
 
+    public static void SetShowReplayOperations(bool enabled) {
+        EnsureLoaded();
+        if (enabled == ShowReplayOperations) return;
+        ShowReplayOperations = enabled;
+        Save();
+    }
+
     public static void SetReplayTiming(double firstDelay, double interval) {
         EnsureLoaded();
         firstDelay = NormalizeReplayDelay(firstDelay);
@@ -236,6 +247,14 @@ public static class UserSettings
         if (firstDelay == ReplayFirstCommandDelay && interval == ReplayCommandInterval) return;
         ReplayFirstCommandDelay = firstDelay;
         ReplayCommandInterval = interval;
+        Save();
+    }
+
+    public static void SetReplayPileSelectionDelay(double value) {
+        EnsureLoaded();
+        value = NormalizeReplayDelay(value);
+        if (value == ReplayPileSelectionDelay) return;
+        ReplayPileSelectionDelay = value;
         Save();
     }
 
@@ -436,7 +455,9 @@ public static class UserSettings
         config.SetValue(SectionName, TextSizeLevelKey, TextSizeLevel);
         config.SetValue(SectionName, BattleShakeLevelKey, BattleShakeLevel);
         config.SetValue(SectionName, nameof(ReplayFirstCommandDelay), ReplayFirstCommandDelay);
+        config.SetValue(SectionName, nameof(ShowReplayOperations), ShowReplayOperations);
         config.SetValue(SectionName, nameof(ReplayCommandInterval), ReplayCommandInterval);
+        config.SetValue(SectionName, nameof(ReplayPileSelectionDelay), ReplayPileSelectionDelay);
         config.SetValue(SectionName, LastSelectedDifficultyKey, LastSelectedDifficulty);
         config.SetValue(SectionName, MasterVolumePercentKey, MasterVolumePercent);
         config.SetValue(SectionName, SfxVolumePercentKey, SfxVolumePercent);

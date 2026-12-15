@@ -40,7 +40,9 @@ public partial class CharacterShadow : ColorRect {
     private ShaderMaterial _frontMaterial;
     private Tween _hoverTween;
     private float _hoverAmount;
+    public float HoverAmount => _hoverAmount;
     private float _ringPhaseOffset;
+    internal float CurrentRingPhase => RingPhase + _ringPhaseOffset;
 
     public override void _Ready() {
         MouseFilter = MouseFilterEnum.Ignore;
@@ -52,7 +54,10 @@ public partial class CharacterShadow : ColorRect {
     public override void _Process(double delta) {
         float elapsed = (float)delta;
         _ringPhaseOffset = Mathf.PosMod(_ringPhaseOffset + elapsed * RingRotationSpeed, Mathf.Tau);
-        ApplyVisualParameters();
+        // The 3D battle court hides both flat shadow passes. Keep phase / hover state,
+        // but don't upload dozens of uniforms to two invisible materials for every fighter.
+        if (IsVisibleInTree())
+            ApplyVisualParameters();
     }
 
     public override void _ExitTree() {
@@ -131,7 +136,7 @@ public partial class CharacterShadow : ColorRect {
         material.SetShaderParameter("projection_size", Size);
         material.SetShaderParameter("ring_thickness", RingThickness);
         material.SetShaderParameter("ring_glow_width", RingGlowWidth);
-        material.SetShaderParameter("ring_phase", RingPhase + _ringPhaseOffset);
+        material.SetShaderParameter("ring_phase", CurrentRingPhase);
         material.SetShaderParameter("ring_arc_length", RingArcLength);
         material.SetShaderParameter("depth_layer", depthLayer);
         material.SetShaderParameter("near_ring_alpha", NearRingAlpha);

@@ -115,7 +115,7 @@ public partial class PlayerCharacterRegistry
         Power = 4,
         Survivability = 3,
         CharacterScenePath = "res://character/PlayerCharacter/Kasiya/kasiya.tscn",
-        PortaitPath = "res://asset/PlayerCharater/Kasiya/KasiyaPortrait.png",
+        PortaitPath = "res://asset/PlayerCharater/Kasiya/kasiya.png",
         // 初始牌组：重复填写同一 SkillID 可配置多张同名卡。
         GainedSkills =
         [

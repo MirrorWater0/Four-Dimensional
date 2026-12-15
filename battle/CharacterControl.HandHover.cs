@@ -31,6 +31,12 @@ public partial class CharacterControl
             return;
 
         Vector2 pointerPosition = GetHandCardPointerPosition();
+        if (_hoveredCardIndex >= 0 && _liftedCardIndex == -1 && IsHandPointerOccluded())
+        {
+            ClearOrphanedHandCardHoverVisuals(-1);
+            _handHoverValidationPointerInitialized = false;
+            return;
+        }
         bool handMotionActive = IsAnyHandLayoutFollowerActive() || IsAnyCardDrawEntryBusy();
         if (
             !force
@@ -194,6 +200,7 @@ public partial class CharacterControl
                 }
 
                 _hoveredCardIndex = index;
+                HandCursor?.TrackHand(this);
                 handCard.HoverHint.Visible = true;
                 handCard.ZIndex = HandCardHoverZIndex;
                 AudioManager.PlayCardHover(handCard);
@@ -254,6 +261,7 @@ public partial class CharacterControl
             }
 
             _hoveredCardIndex = index;
+            HandCursor?.TrackHand(this);
             card.HoverHint.Visible = true;
             card.ZIndex = HandCardHoverZIndex;
             AudioManager.PlayCardHover(card);
@@ -399,8 +407,22 @@ public partial class CharacterControl
         ApplyHandCardHoverInputOrder();
     }
 
+    private bool IsHandPointerOccluded()
+    {
+        // Geometric hit tests run before GUI dispatch and can otherwise steal window clicks.
+        if (!GetWindow().HasFocus())
+            return true;
+
+        Control hovered = GetViewport().GuiGetHoveredControl();
+        return hovered != null && hovered != _cardRow
+            && !_cardRow.IsAncestorOf(hovered) && !hovered.IsAncestorOf(_cardRow);
+    }
+
     private int ResolveHandCardHoverIndex(Vector2 viewportPosition)
     {
+        if (IsHandPointerOccluded())
+            return -1;
+
         for (int i = _discardSelectionSkills.Count - 1; i >= 0; i--)
         {
             Skill skill = _discardSelectionSkills[i];
@@ -1082,6 +1104,24 @@ public partial class CharacterControl
         );
         Vector2 end = new(Mathf.Max(a.End.X, b.End.X), Mathf.Max(a.End.Y, b.End.Y));
         return new Rect2(start, end - start);
+    }
+
+    private MouseTrail HandCursor => IsInsideTree() ? GetNodeOrNull<MouseTrail>("/root/MouseTrail") : null;
+
+    internal (Color Accent, bool Lifted, bool Blocked)? GetCardPointerFeedback()
+    {
+        bool lifted = _liftedCardIndex >= 0;
+        int index = lifted ? _liftedCardIndex : _hoveredCardIndex;
+        if (!IsCardIndexValid(index) || !IsVisibleInTree() || _manualTargetArrowSelectionActive
+            || _spectatorHeldSlot >= 0 || BattleNode?.IsHistoryPlayback == true || IsBlockingMenuOpen())
+            return null;
+
+        SkillCard card = lifted ? _liftedCard : _cards[index];
+        if (!IsInstanceValid(card) || !card.IsVisibleInTree())
+            return null;
+
+        Color accent = card.CharacterAccent?.Modulate ?? Colors.White;
+        return (accent, lifted, !_isDiscardSelectionActive && !card.IsPlayableHighlightEnabled);
     }
 
     private bool IsCardIndexValid(int index)

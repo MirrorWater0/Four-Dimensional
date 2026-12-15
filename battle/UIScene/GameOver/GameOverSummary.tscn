@@ -1,315 +1,325 @@
 [gd_scene format=3 uid="uid://cgmhy46bkodys"]
 
+[ext_resource type="Script" path="res://UI/VoyageScroll.cs" id="70_scroll"]
+[ext_resource type="Script" path="res://BeginGame/StartFlowCurves.cs" id="71_flow"]
+[ext_resource type="Script" path="res://BeginGame/StartAtmosphere.cs" id="72_crystal"]
+
 [ext_resource type="Script" uid="uid://cls4l0h3mx4ac" path="res://battle/UIScene/GameOver/GameOverSummary.cs" id="1_script"]
 [ext_resource type="FontFile" uid="uid://bklanx6cdoraw" path="res://asset/font/CormorantSC-Bold.ttf" id="2_font"]
-[ext_resource type="Shader" uid="uid://dm7ky02ftld3" path="res://shader/BG2.gdshader" id="3_shader"]
-
+[ext_resource type="Shader" uid="uid://bwsr1kt1xmgjy" path="res://shader/UI/Start/DimensionalField.gdshader" id="3_field"]
 [ext_resource type="Theme" path="res://UI/ActionButtonTheme.tres" id="90_action_theme"]
 [ext_resource type="PackedScene" path="res://UI/ActionButtonFeedback.tscn" id="91_action_feedback"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
-shader = ExtResource("3_shader")
-shader_parameter/color_top = Color(0.13, 0.14, 0.16, 1)
-shader_parameter/color_mid = Color(0.045, 0.05, 0.06, 1)
-shader_parameter/color_bot = Color(0.008, 0.01, 0.014, 1)
-shader_parameter/star_color = Color(0.82, 0.84, 0.9, 0.28)
-shader_parameter/line_color = Color(0.7, 0.72, 0.78, 0.16)
-shader_parameter/spacing = 172.0
-shader_parameter/density = 0.22
-shader_parameter/star_base_size = 1.8
-shader_parameter/line_weight = 0.7
-shader_parameter/line_softness = 1.2
-shader_parameter/drift_speed = 0.42
-shader_parameter/drift_dist = 0.18
-shader_parameter/flow_strength = 0.15
-shader_parameter/line_breath = 0.18
+[ext_resource type="Shader" path="res://battle/UIScene/GameOver/VoyageArt.gdshader" id="4_art"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chip"]
-content_margin_left = 12.0
-content_margin_top = 7.0
-content_margin_right = 12.0
-content_margin_bottom = 7.0
-bg_color = Color(0.045, 0.05, 0.06, 0.52)
-border_width_left = 2
-border_width_top = 1
-border_width_right = 1
+[sub_resource type="ShaderMaterial" id="VoyageArt"]
+resource_local_to_scene = true
+shader = ExtResource("4_art")
+
+[sub_resource type="Shader" id="ArtEdges"]
+code = "shader_type canvas_item;
+render_mode unshaded;
+void fragment() {
+    COLOR.a *= 1.0 - smoothstep(0.39, 0.495, SCREEN_UV.x);
+}"
+
+[sub_resource type="ShaderMaterial" id="FadeToField"]
+shader = SubResource("ArtEdges")
+
+[sub_resource type="ShaderMaterial" id="Field"]
+shader = ExtResource("3_field")
+
+[sub_resource type="SystemFont" id="Font_ui"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC")
+
+[sub_resource type="StyleBoxEmpty" id="Clear"]
+
+[sub_resource type="StyleBoxFlat" id="Hover"]
+bg_color = Color(0.75, 0.81, 0.87, 0.07)
 border_width_bottom = 1
-border_color = Color(0.62, 0.64, 0.7, 0.34)
-corner_radius_top_left = 0
-corner_radius_top_right = 0
-corner_radius_bottom_right = 0
-corner_radius_bottom_left = 0
+border_color = Color(0.7, 0.8, 0.86, 0.55)
+
+[sub_resource type="Theme" id="ReportTheme"]
+default_font = SubResource("Font_ui")
+default_font_size = 20
+Button/colors/font_color = Color(0.72, 0.77, 0.82, 1)
+Button/colors/font_hover_color = Color(1, 1, 1, 1)
+Button/styles/normal = SubResource("Clear")
+Button/styles/hover = SubResource("Hover")
+Button/styles/focus = SubResource("Hover")
+Button/styles/pressed = SubResource("Hover")
+Button/styles/hover_pressed = SubResource("Hover")
+Label/colors/font_color = Color(0.94, 0.95, 0.96, 1)
+
+
+[sub_resource type="Shader" id="CaptionShade"]
+code = "shader_type canvas_item;
+render_mode unshaded;
+void fragment() {
+    float masthead = (1.0 - smoothstep(0.04, 0.15, UV.y)) * (1.0 - smoothstep(0.30, 0.61, UV.x));
+    float title = smoothstep(0.59, 0.83, UV.y) * (1.0 - smoothstep(0.21, 0.60, UV.x));
+    COLOR = vec4(0.025, 0.032, 0.04, 0.57 * masthead + 0.73 * title);
+}"
+
+[sub_resource type="ShaderMaterial" id="TextContrast"]
+shader = SubResource("CaptionShade")
 
 [node name="GameOverSummary" type="CanvasLayer" unique_id=1139270327]
+process_mode = 3
 layer = 50
 script = ExtResource("1_script")
 
-[node name="BG" type="ColorRect" parent="." unique_id=396331205]
-material = SubResource("ShaderMaterial_bg")
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(1, 1, 1, 0.7607843)
-
-[node name="CenterPanel" type="Control" parent="." unique_id=1098810687]
+[node name="Screen" type="Control" parent="."]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = SubResource("ReportTheme")
 
-[node name="Margin" type="MarginContainer" parent="CenterPanel" unique_id=1878792910]
+[node name="Field" type="ColorRect" parent="Screen"]
+material = SubResource("Field")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 52.0
-offset_top = 28.0
-offset_right = -52.0
-offset_bottom = -24.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+color = Color(0.36, 0.38, 0.41, 1)
 
-[node name="VBox" type="VBoxContainer" parent="CenterPanel/Margin" unique_id=822322663]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 9
+[node name="Orbit" type="Control" parent="Screen"]
+layout_mode = 1
+anchor_left = 0.36
+anchor_top = 0.11
+anchor_right = 1.36
+anchor_bottom = 1.24
+mouse_filter = 2
+modulate = Color(0.92, 0.96, 1, 0.4)
+script = ExtResource("71_flow")
 
-[node name="Eyebrow" type="Label" parent="CenterPanel/Margin/VBox" unique_id=390361239]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.74, 0.8, 0.58)
+[node name="Prism" type="Control" parent="Screen"]
+layout_mode = 1
+anchor_left = 0.41
+anchor_top = 0.21
+anchor_right = 1.41
+anchor_bottom = 1.36
+mouse_filter = 2
+modulate = Color(0.95, 0.97, 1, 0.14)
+script = ExtResource("72_crystal")
+
+[node name="Illustration" type="Control" parent="Screen"]
+clip_contents = true
+layout_mode = 1
+anchor_right = 0.53
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="PreviousArtwork" type="TextureRect" parent="Screen/Illustration"]
+material = SubResource("FadeToField")
+visible = false
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Artwork" type="TextureRect" parent="Screen/Illustration"]
+material = SubResource("VoyageArt")
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Shade" type="ColorRect" parent="Screen/Illustration"]
+material = SubResource("TextContrast")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+
+[node name="Edition" type="Label" parent="Screen"]
+layout_mode = 1
+offset_left = 72.0
+offset_top = 56.0
+theme_override_colors/font_color = Color(0.95, 0.95, 0.96, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 13
-text = "RUN TERMINATED"
+theme_override_font_sizes/font_size = 20
+text = "FOUR–DIMENSIONAL     /     VOYAGE RECORD"
 
-[node name="HeaderRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox" unique_id=117078213]
-custom_minimum_size = Vector2(0, 68)
+[node name="Outcome" type="VBoxContainer" parent="Screen"]
+layout_mode = 1
+anchor_top = 1.0
+anchor_right = 0.44
+anchor_bottom = 1.0
+offset_left = 72.0
+offset_top = -390.0
+offset_bottom = -68.0
+grow_vertical = 0
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="Mark" type="Label" parent="Screen/Outcome"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 30
+text = "VICTORY"
+
+[node name="Result" type="Label" parent="Screen/Outcome"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 100
+text = "胜利"
+
+[node name="Accent" type="ColorRect" parent="Screen/Outcome"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 3)
+layout_mode = 2
+size_flags_horizontal = 0
+
+[node name="Space" type="Control" parent="Screen/Outcome"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+
+[node name="Voyage" type="Label" parent="Screen/Outcome"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 23
+text = "航行 001    /    难度 1"
+
+[node name="Report" type="VBoxContainer" parent="Screen"]
+layout_mode = 1
+anchor_left = 0.49
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 60.0
+offset_right = -72.0
+offset_bottom = -52.0
+grow_horizontal = 2
+theme_override_constants/separation = 22
+
+[node name="Heading" type="HBoxContainer" parent="Screen/Report"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TitleBlock" type="VBoxContainer" parent="CenterPanel/Margin/VBox/HeaderRow" unique_id=792851234]
+[node name="TitleBlock" type="VBoxContainer" parent="Screen/Report/Heading"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="Title" type="Label" parent="CenterPanel/Margin/VBox/HeaderRow/TitleBlock" unique_id=653602179]
+[node name="Overline" type="Label" parent="Screen/Report/Heading/TitleBlock"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.93, 0.94, 0.97, 0.98)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0)
-theme_override_constants/outline_size = 0
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 38
-text = "战败结算"
+theme_override_colors/font_color = Color(0.67, 0.79, 0.82, 1)
+theme_override_font_sizes/font_size = 19
+text = "RUN   /   SUMMARY"
 
-[node name="Description" type="Label" parent="CenterPanel/Margin/VBox/HeaderRow/TitleBlock" unique_id=303868031]
+[node name="Title" type="Label" parent="Screen/Report/Heading/TitleBlock"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.68, 0.7, 0.75, 0.68)
-theme_override_font_sizes/font_size = 14
-text = "终局数据会完整铺开，路线、战利品与技能快照都在这里。"
+theme_override_font_sizes/font_size = 42
+text = "航行结算"
 
-[node name="ReturnButton" type="Button" parent="CenterPanel/Margin/VBox/HeaderRow" unique_id=1640347617]
-custom_minimum_size = Vector2(156, 44)
+[node name="Clock" type="VBoxContainer" parent="Screen/Report/Heading"]
 layout_mode = 2
-size_flags_vertical = 4
-theme_override_colors/font_color = Color(0.9, 0.91, 0.95, 1)
-theme_override_colors/font_pressed_color = Color(0.82, 0.84, 0.9, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 18
-text = "返回标题"
-theme = ExtResource("90_action_theme")
-alignment = 0
-clip_text = true
-mouse_default_cursor_shape = 2
+size_flags_vertical = 8
+theme_override_constants/separation = 0
 
-[node name="ActionFeedback" parent="CenterPanel/Margin/VBox/HeaderRow/ReturnButton" instance=ExtResource("91_action_feedback")]
-layout_mode = 1
+[node name="DurationCaption" type="Label" parent="Screen/Report/Heading/Clock"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 2
+text = "航行时长"
 
-[node name="Divider" type="ColorRect" parent="CenterPanel/Margin/VBox" unique_id=1324699257]
+[node name="Time" type="Label" parent="Screen/Report/Heading/Clock"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 48
+horizontal_alignment = 2
+text = "00:00"
+
+[node name="TopRule" type="ColorRect" parent="Screen/Report"]
 custom_minimum_size = Vector2(0, 1)
 layout_mode = 2
-color = Color(0.72, 0.74, 0.8, 0.3)
+color = Color(0.66, 0.78, 0.81, 0.4)
 
-[node name="StatRow" type="HFlowContainer" parent="CenterPanel/Margin/VBox" unique_id=595023413]
+[node name="Stats" type="HBoxContainer" parent="Screen/Report"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 102)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Tabs" type="HBoxContainer" parent="Screen/Report"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 8
+theme_override_constants/separation = 16
 
-[node name="ResultChip" type="PanelContainer" parent="CenterPanel/Margin/VBox/StatRow" unique_id=644365186]
-custom_minimum_size = Vector2(128, 52)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_chip")
-
-[node name="Margin" type="MarginContainer" parent="CenterPanel/Margin/VBox/StatRow/ResultChip" unique_id=103224814]
-layout_mode = 2
-
-[node name="VBox" type="VBoxContainer" parent="CenterPanel/Margin/VBox/StatRow/ResultChip/Margin" unique_id=824101598]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Caption" type="Label" parent="CenterPanel/Margin/VBox/StatRow/ResultChip/Margin/VBox" unique_id=972163144]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.66, 0.68, 0.74, 0.58)
-theme_override_font_sizes/font_size = 11
-text = "结果"
-
-[node name="Value" type="Label" parent="CenterPanel/Margin/VBox/StatRow/ResultChip/Margin/VBox" unique_id=1085277176]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.93, 0.96, 0.98)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0)
-theme_override_constants/outline_size = 0
-theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 21
-text = "-"
-
-[node name="DurationChip" type="PanelContainer" parent="CenterPanel/Margin/VBox/StatRow" unique_id=1569512698]
-custom_minimum_size = Vector2(128, 52)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_chip")
-
-[node name="Margin" type="MarginContainer" parent="CenterPanel/Margin/VBox/StatRow/DurationChip" unique_id=278166292]
-layout_mode = 2
-
-[node name="VBox" type="VBoxContainer" parent="CenterPanel/Margin/VBox/StatRow/DurationChip/Margin" unique_id=1452813232]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Caption" type="Label" parent="CenterPanel/Margin/VBox/StatRow/DurationChip/Margin/VBox" unique_id=1183216943]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.66, 0.68, 0.74, 0.58)
-theme_override_font_sizes/font_size = 11
-text = "时长"
-
-[node name="Value" type="Label" parent="CenterPanel/Margin/VBox/StatRow/DurationChip/Margin/VBox" unique_id=1734261552]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.93, 0.96, 0.98)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0)
-theme_override_constants/outline_size = 0
-theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 21
-text = "-"
-
-[node name="NodeChip" type="PanelContainer" parent="CenterPanel/Margin/VBox/StatRow" unique_id=1075104681]
-custom_minimum_size = Vector2(128, 52)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_chip")
-
-[node name="Margin" type="MarginContainer" parent="CenterPanel/Margin/VBox/StatRow/NodeChip" unique_id=292616564]
-layout_mode = 2
-
-[node name="VBox" type="VBoxContainer" parent="CenterPanel/Margin/VBox/StatRow/NodeChip/Margin" unique_id=2022789119]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Caption" type="Label" parent="CenterPanel/Margin/VBox/StatRow/NodeChip/Margin/VBox" unique_id=1809684168]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.66, 0.68, 0.74, 0.58)
-theme_override_font_sizes/font_size = 11
-text = "节点"
-
-[node name="Value" type="Label" parent="CenterPanel/Margin/VBox/StatRow/NodeChip/Margin/VBox" unique_id=1085478036]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.93, 0.96, 0.98)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0)
-theme_override_constants/outline_size = 0
-theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 21
-text = "-"
-
-[node name="EnemyChip" type="PanelContainer" parent="CenterPanel/Margin/VBox/StatRow" unique_id=132911495]
-custom_minimum_size = Vector2(128, 52)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_chip")
-
-[node name="Margin" type="MarginContainer" parent="CenterPanel/Margin/VBox/StatRow/EnemyChip" unique_id=1342626195]
-layout_mode = 2
-
-[node name="VBox" type="VBoxContainer" parent="CenterPanel/Margin/VBox/StatRow/EnemyChip/Margin" unique_id=1772837122]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Caption" type="Label" parent="CenterPanel/Margin/VBox/StatRow/EnemyChip/Margin/VBox" unique_id=2032990498]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.66, 0.68, 0.74, 0.58)
-theme_override_font_sizes/font_size = 11
-text = "敌 / 精 / Boss"
-
-[node name="Value" type="Label" parent="CenterPanel/Margin/VBox/StatRow/EnemyChip/Margin/VBox" unique_id=1716398927]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.93, 0.96, 0.98)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0)
-theme_override_constants/outline_size = 0
-theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 21
-text = "-"
-
-[node name="CoinChip" type="PanelContainer" parent="CenterPanel/Margin/VBox/StatRow" unique_id=1120600158]
-custom_minimum_size = Vector2(128, 52)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_chip")
-
-[node name="Margin" type="MarginContainer" parent="CenterPanel/Margin/VBox/StatRow/CoinChip" unique_id=781176555]
-layout_mode = 2
-
-[node name="VBox" type="VBoxContainer" parent="CenterPanel/Margin/VBox/StatRow/CoinChip/Margin" unique_id=1533045398]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Caption" type="Label" parent="CenterPanel/Margin/VBox/StatRow/CoinChip/Margin/VBox" unique_id=592702252]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.66, 0.68, 0.74, 0.58)
-theme_override_font_sizes/font_size = 11
-text = "电力币"
-
-[node name="Value" type="Label" parent="CenterPanel/Margin/VBox/StatRow/CoinChip/Margin/VBox" unique_id=948962898]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.93, 0.96, 0.98)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0)
-theme_override_constants/outline_size = 0
-theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 21
-text = "-"
-
-[node name="LootChip" type="PanelContainer" parent="CenterPanel/Margin/VBox/StatRow" unique_id=2039269561]
-custom_minimum_size = Vector2(128, 52)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_chip")
-
-[node name="Margin" type="MarginContainer" parent="CenterPanel/Margin/VBox/StatRow/LootChip" unique_id=999835535]
-layout_mode = 2
-
-[node name="VBox" type="VBoxContainer" parent="CenterPanel/Margin/VBox/StatRow/LootChip/Margin" unique_id=1945285295]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Caption" type="Label" parent="CenterPanel/Margin/VBox/StatRow/LootChip/Margin/VBox" unique_id=304347186]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.66, 0.68, 0.74, 0.58)
-theme_override_font_sizes/font_size = 11
-text = "遗物 / 装备"
-
-[node name="Value" type="Label" parent="CenterPanel/Margin/VBox/StatRow/LootChip/Margin/VBox" unique_id=171961077]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.93, 0.96, 0.98)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0)
-theme_override_constants/outline_size = 0
-theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 21
-text = "-"
-
-[node name="SummaryText" type="RichTextLabel" parent="CenterPanel/Margin/VBox" unique_id=66447223]
+[node name="Scroll" type="ScrollContainer" parent="Screen/Report"]
+script = ExtResource("70_scroll")
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-focus_mode = 2
-theme_override_colors/default_color = Color(0.86, 0.88, 0.92, 0.94)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0)
-theme_override_constants/line_separation = 3
-theme_override_constants/outline_size = 0
-theme_override_font_sizes/normal_font_size = 15
-bbcode_enabled = true
-scroll_active = false
-selection_enabled = true
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Entries" type="VBoxContainer" parent="Screen/Report/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="BottomRule" type="ColorRect" parent="Screen/Report"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+color = Color(0.66, 0.78, 0.81, 0.4)
+
+[node name="Footer" type="HBoxContainer" parent="Screen/Report"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Seed" type="Button" parent="Screen/Report/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 50)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+text = "SEED  /  00000000"
+alignment = 0
+
+[node name="Gap" type="Control" parent="Screen/Report/Footer"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ReturnButton" type="Button" parent="Screen/Report/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(235, 64)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme = ExtResource("90_action_theme")
+theme_override_font_sizes/font_size = 24
+text = "返回标题"
+alignment = 0
+
+[node name="ActionFeedback" parent="Screen/Report/Footer/ReturnButton" instance=ExtResource("91_action_feedback")]
+layout_mode = 1

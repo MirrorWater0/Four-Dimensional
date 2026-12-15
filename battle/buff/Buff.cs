@@ -11,7 +11,14 @@ using Godot;
 public partial class Buff
 {
     public const float IconBaseSize = 40f;
+    private const int VulnerabilityMasteryBonusPerStack = 10;
+    private const int VulnerabilityMasteryMaxBonus = 50;
     private const string TextureIconInsetMeta = "texture_icon_inset";
+
+    private static readonly ShaderMaterial TextureIconMaterial = new()
+    {
+        Shader = GD.Load<Shader>("res://shader/Icon/BuffIcon/TextureIcon.gdshader"),
+    };
 
     private sealed class VisualBudgetState
     {
@@ -30,9 +37,6 @@ public partial class Buff
     private static ulong _ghostExplodeWindowStartMsec;
     private static int _ghostExplodeCountInWindow;
 
-    public static PackedScene HintScene = GD.Load<PackedScene>(
-        "res://LabelNode/BuffHintLabel.tscn"
-    );
     public static PackedScene BuffGainParticleScene = GD.Load<PackedScene>(
         "res://battle/Effect/BuffGainParticle.tscn"
     );
@@ -81,6 +85,10 @@ public partial class Buff
         [BuffName.DamageImmune] = new(
             "res://asset/svg/BuffIcon/Kenney/shield.svg",
             new Godot.Color(0.22f, 0.95f, 0.65f, 1f)
+        ),
+        [BuffName.VulnerabilityMastery] = new(
+            "res://asset/svg/BuffIcon/Kenney/card_target.svg",
+            new Godot.Color(1f, 0.68f, 0.32f, 1f)
         ),
         [BuffName.Vulnerable] = new(
             "res://asset/svg/BuffIcon/Kenney/suit_hearts_broken.svg",
@@ -209,13 +217,14 @@ public partial class Buff
             return TalentTree.GetByBuff(name).EffectDescription;
         if (name == BuffName.Divinity && owner?.BattleNode?.GetTalentDivinityMultiplier(owner) > 2f)
             return I18n.Tr("buff.divinity.talent_effect", "攻击伤害变为2.5倍；回合开始时消耗1层。");
-        if (name == BuffName.Vulnerable && owner?.BattleNode?.GetTalentVulnerableMultiplier(owner) > 1.5f)
+        if (name == BuffName.Vulnerable && owner?.BattleNode?.GetTalentVulnerableDamagePercent(owner) > 150)
             return I18n.Tr("buff.vulnerable.talent_effect", "受到攻击时，伤害提高70%；阵营回合开始时减少1层。");
         string fallback = name switch
         {
             BuffName.AttackCount => "已停用的旧攻击次数标识。",
             BuffName.TemporaryAttackCount => "已停用的旧临时攻击标识。",
             BuffName.RebirthI => "濒死时，回复最大生命的50%，消耗1层。",
+            BuffName.VulnerabilityMastery => "本场战斗，己方攻击时，目标每有1层易伤，伤害加成额外提高{bonus}%，最多额外提高{cap}%。",
             BuffName.DamageImmune => "受到伤害时，伤害变为0，消耗1层。",
             BuffName.Vulnerable => "受到攻击时，伤害提高50%；阵营回合开始时减少1层。",
             BuffName.Fear => "使用攻击技能时，每层受到1点伤害。",
@@ -229,19 +238,19 @@ public partial class Buff
             BuffName.ExtraPower => "获得力量时，每层额外获得1点力量。",
             BuffName.ExtraSurvivability => "获得生存时，每层额外获得1点生存。",
             BuffName.AutoArmor => "受到攻击后，每层获得1点格挡。",
-            BuffName.Barricade => "阵营回合开始时，每层少失去50%的格挡，最多减少100%（损失向下取整）。",
-            BuffName.Afterimage => "阵营回合开始时，格挡损失减半（损失向下取整），减少1层。",
-            BuffName.Weaken => "造成的伤害降低25%；阵营回合结束时减少1层。",
+            BuffName.Barricade => "己方回合开始时，每层使己方全阵少失去50%的格挡。与残影加算，最多减免100%（损失向下取整）。",
+            BuffName.Afterimage => "己方回合开始时，自身少失去50%的格挡（与壁垒加算，损失向下取整），随后减少1层。",
+            BuffName.Weaken => "造成的伤害降低20%；己方阵营回合结束时减少1层。",
             BuffName.Frail => "每次获得的格挡减少25%（向下取整）；己方阵营回合结束时减少1层，层数不影响减幅。",
             BuffName.Broken => "无法获得格挡；己方阵营回合开始时减少1层。",
             BuffName.Disaster => "己方阵营回合结束时，每层受到1点伤害，并消耗1层。",
             BuffName.Divinity => "攻击伤害变为2倍；回合开始时消耗1层。",
-            BuffName.Shadow => "每当有角色获得隐身时，己方全阵每层获得1点力量。",
+            BuffName.Shadow => "自身拥有隐身时，每打出一张其他队友的攻击牌，友方全阵各获得1点力量。",
             BuffName.Demon =>
                 "每累计消耗2张牌，己方全阵每层获得1点力量。",
             BuffName.Void =>
-                "己方每累计获得2点能量，己方全阵每层获得1点力量。",
-            BuffName.Echo => "每回合每层使前1张行动牌额外触发1次。",
+                "己方每累计获得{energy}点能量，己方全阵每层获得1点力量。",
+            BuffName.Echo => "每回合，己方打出的前N张非常驻卡各打出2次。N为己方回响总层数。",
             BuffName.Sanctuary => "每当有角色恢复或失去生命时，己方全阵每层获得1点力量。",
             BuffName.ExtraDraw => "回合开始时，消耗1层抽1张牌。",
             BuffName.Source => "己方阵营回合开始时，每层额外获得1点能量。",
@@ -277,8 +286,39 @@ public partial class Buff
                 fallback,
                 ("block", SpecialBuff.WeakeningFieldBlock)
             ),
+            BuffName.Void => I18n.Format(key, fallback, ("energy", EndActionBuff.VoidEnergyPerTrigger)),
+            BuffName.VulnerabilityMastery => I18n.Format(
+                key,
+                fallback,
+                ("bonus", VulnerabilityMasteryBonusPerStack),
+                ("cap", VulnerabilityMasteryMaxBonus)
+            ),
             _ => I18n.Tr(key, fallback),
         };
+    }
+
+    internal static float ApplyVulnerableDamage(float damage, Character target, Character attacker, int stacks)
+    {
+        if (damage <= 0 || stacks <= 0)
+            return damage;
+
+        Battle battle = target?.BattleNode;
+        int percent = battle?.GetTalentVulnerableDamagePercent(target) ?? 150;
+        if (battle != null && attacker != null && GodotObject.IsInstanceValid(attacker)
+            && attacker.IsPlayer != target.IsPlayer
+            && battle.GetTeamCharacters(attacker.IsPlayer, includeSummons: true).Any(ally =>
+                ally != null && GodotObject.IsInstanceValid(ally)
+                && ally.State != Character.CharacterState.Dying && ally.Life > 0
+                && ally.SpecialBuffs?.Any(buff => buff != null
+                    && buff.ThisBuffName == BuffName.VulnerabilityMastery && buff.Stack > 0) == true))
+        {
+            percent += (int)Math.Min(
+                VulnerabilityMasteryMaxBonus,
+                stacks * (long)VulnerabilityMasteryBonusPerStack
+            );
+        }
+
+        return damage * percent / 100f;
     }
 
     private static string GetLegacyBuffName(BuffName name)
@@ -639,6 +679,9 @@ public partial class Buff
 
         [Description("破碎")]
         Broken,
+
+        [Description("破绽精通")]
+        VulnerabilityMastery,
     }
 
     public Character Owner;
@@ -718,8 +761,6 @@ public partial class Buff
 
         target.BattleNode.RecordBuffGain(target, name, stack, source);
         target.BattleNode.NotifyTalentBuffGain(target, name, stack, source);
-        if (name == BuffName.Invisible && stack > 0)
-            target.BattleNode.NotifyCharacterGainedStealth(target);
     }
 
     private static void CleanupVisualBudget(ulong now)
@@ -809,6 +850,7 @@ public partial class Buff
             return;
 
         FlashBuffIconPulse();
+        Owner.PulseFormAura(ThisBuffName);
         Owner.PlayTargetLockPulse(new Godot.Color(1.36f, 1.08f, 1.82f, 1f), 0.82f);
         SpawnTriggerBodyVfx();
     }
@@ -970,18 +1012,9 @@ public partial class Buff
         BuffGainParticle.Spawn(Owner);
     }
 
-    public void Hint(BuffName name, BuffHintLabel.Which which)
-    {
-        if (!TryConsumeVisualBudget(Owner, consumeHint: true))
-            return;
-
-        string suffix = which switch
-        {
-            BuffHintLabel.Which.vanish => "[color=yellow]消失[/color]",
-            BuffHintLabel.Which.gain => "[color=yellow]获得[/color]",
-            _ => string.Empty,
-        };
-        BuffHintLabel.Spawn(Owner, $"{GetBuffDisplayName(name)}{suffix}", Owner.GlobalPosition);
+    private void Hint(int? stackChange) {
+        if (stackChange != 0 && TryConsumeVisualBudget(Owner, consumeHint: true))
+            BuffChangeHint.ShowChange(Owner, ThisBuffName, stackChange);
     }
 
     protected Label GetStackLabel() => FindStackLabel(BuffIcon);
@@ -1067,6 +1100,7 @@ public partial class Buff
         var textureIcon = new TextureRect
         {
             Name = "TextureIcon",
+            Material = TextureIconMaterial,
             Texture = texture,
             ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -1164,7 +1198,7 @@ public partial class Buff
         existingBuff.Stack += stack;
         existingBuff.UpdateStackLabel();
         existingBuff.TweenLabel();
-        existingBuff.Hint(existingBuff.ThisBuffName, BuffHintLabel.Which.gain);
+        existingBuff.Hint(stack);
         existingBuff.BuffAddAnimation();
         PlayBuffGainAudio(target, stack);
         if (stack > 0)
@@ -1185,7 +1219,7 @@ public partial class Buff
             return;
 
         buff.TweenLabel();
-        buff.Hint(buff.ThisBuffName, BuffHintLabel.Which.gain);
+        buff.Hint(buff.Stack);
         buff.UpdateStackLabel();
         target.StateIconContainer.AddChild(buff.BuffIcon);
         buff.BuffAddAnimation();
@@ -1235,7 +1269,7 @@ public partial class Buff
         NotifyHandPreviewContextChanged(Owner);
 
         if (showVanishHint)
-            Hint(ThisBuffName, BuffHintLabel.Which.vanish);
+            Hint(stackChange: null);
 
         return true;
     }
@@ -1332,7 +1366,7 @@ public partial class HurtBuff : Buff
             case BuffName.Vulnerable:
                 if (damageKind == Character.DamageKind.Attack && damage > 0)
                 {
-                    damage *= Owner.BattleNode?.GetTalentVulnerableMultiplier(Owner) ?? 1.5f;
+                    damage = ApplyVulnerableDamage(damage, Owner, attacker, Stack);
                     triggered = true;
                 }
                 break;
@@ -1382,7 +1416,8 @@ public partial class HurtBuff : Buff
         Stack--;
         UpdateStackLabel();
         TweenLabel();
-        TryRemoveIfEmpty(Owner.HurtBuffs);
+        if (!TryRemoveIfEmpty(Owner.HurtBuffs))
+            Owner.BattleNode?.NotifyHandPreviewContextChanged();
     }
 
     public void ConsumeOpposingTeamTurnEndStack()
@@ -1438,17 +1473,18 @@ public partial class StartActionBuff : Buff
     public StartActionBuff(Character owner, BuffName name, int stack)
         : base(owner, name, stack) { }
 
-    public int ModifyTurnStartBlockLoss(int blockLoss)
-    {
-        if (Stack <= 0)
-            return blockLoss;
+    internal static int TurnStartBlockLoss(Character target) {
+        int block = Math.Max(0, target.Block);
+        if (block == 0)
+            return 0;
 
-        return ThisBuffName switch
-        {
-            BuffName.Barricade => Stack >= 2 ? 0 : blockLoss / 2,
-            BuffName.Afterimage => blockLoss / 2,
-            _ => blockLoss,
-        };
+        var team = target.BattleNode?.GetTeamCharacters(target.IsPlayer) ?? new[] { target };
+        int barricadeStacks = team.Where(ally => GodotObject.IsInstanceValid(ally)
+                && ally.State != Character.CharacterState.Dying)
+            .Sum(ally => ally.StartActionBuffs?.Where(buff => buff?.ThisBuffName == BuffName.Barricade && buff.Stack > 0)
+                .Sum(buff => buff.Stack) ?? 0);
+        int halfReductions = barricadeStacks + (target.HasActiveStartActionBuff(BuffName.Afterimage) ? 1 : 0);
+        return halfReductions switch { 0 => block, 1 => block / 2, _ => 0 };
     }
 
     public void Trigger()
@@ -1558,7 +1594,7 @@ public partial class StartActionBuff : Buff
 
 public partial class AttackBuff : Buff
 {
-    private const float WeakenMultiplier = 0.75f;
+    internal const float WeakenMultiplier = 0.8f;
     private const float DivinityMultiplier = 2f;
 
     public sealed class PreviewState
@@ -1765,16 +1801,39 @@ public partial class SkillBuff : Buff
         _echoTriggeredCountThisTurn = 0;
     }
 
-    public bool TryTriggerEchoForActionCard(Skill skill)
+    internal static IEnumerable<SkillBuff> ForCardPlay(Skill skill)
     {
-        if (ThisBuffName != BuffName.Echo || skill?.IsActionCard != true
-            || Stack <= 0 || IsOwnerUnavailableForTrigger() || _echoTriggeredCountThisTurn >= Stack)
-            return false;
+        Character actor = skill.OwnerCharater;
+        foreach (var buff in actor.SkillBuffs)
+        {
+            if (buff != null && buff.ThisBuffName != BuffName.Echo)
+                yield return buff;
+        }
 
-        _echoTriggeredCountThisTurn++;
-        FlashTrigger();
-        return true;
+        if (skill.SkillType == Skill.SkillTypes.Permanent)
+            yield break;
+
+        // Spend only one allied Echo charge per play, even with multiple holders.
+        var team = actor.BattleNode?.GetTeamCharacters(actor.IsPlayer) ?? [actor];
+        foreach (var ally in team)
+        {
+            if (!GodotObject.IsInstanceValid(ally) || ally.SkillBuffs == null)
+                continue;
+
+            foreach (var buff in ally.SkillBuffs)
+            {
+                if (buff?.ThisBuffName != BuffName.Echo || !buff.CanEcho(skill))
+                    continue;
+
+                yield return buff;
+                yield break;
+            }
+        }
     }
+
+    private bool CanEcho(Skill skill) =>
+        !IsOwnerUnavailableForTrigger() && skill?.OwnerCharater?.IsPlayer == Owner.IsPlayer
+        && skill.SkillType != Skill.SkillTypes.Permanent && _echoTriggeredCountThisTurn < Stack;
 
     public async Task Trigger(Skill skill)
     {
@@ -1815,6 +1874,12 @@ public partial class SkillBuff : Buff
                 }
                 break;
             case BuffName.Echo:
+                if (CanEcho(skill))
+                {
+                    _echoTriggeredCountThisTurn++;
+                    skill.QueueExtraSkillExecutions(1);
+                    triggered = true;
+                }
                 break;
             case BuffName.Fear:
                 if (skill?.SkillType == Skill.SkillTypes.Attack && Owner != null && Stack > 0)
@@ -1856,6 +1921,8 @@ public partial class SkillBuff : Buff
 
 public partial class EndActionBuff : Buff
 {
+    internal const int VoidEnergyPerTrigger = 3;
+
     private int _voidEnergyRemainder;
     private int _demonExhaustRemainder;
 
@@ -1871,9 +1938,9 @@ public partial class EndActionBuff : Buff
             return 0;
 
         // Keep progress on the buff so energy gained before applying it never counts.
-        int remainder = _voidEnergyRemainder + gainedEnergy % 2;
-        int triggers = gainedEnergy / 2 + remainder / 2;
-        _voidEnergyRemainder = remainder % 2;
+        int remainder = _voidEnergyRemainder + gainedEnergy % VoidEnergyPerTrigger;
+        int triggers = gainedEnergy / VoidEnergyPerTrigger + remainder / VoidEnergyPerTrigger;
+        _voidEnergyRemainder = remainder % VoidEnergyPerTrigger;
         return triggers;
     }
 
@@ -2406,6 +2473,10 @@ public partial class SpecialBuff : Buff
         if (target?.SpecialBuffs == null)
             return;
 
+        if (name == BuffName.VulnerabilityMastery
+            && target.SpecialBuffs.Any(buff => buff != null && buff.ThisBuffName == name && buff.Stack > 0))
+            return;
+
         if (TryStackExisting(target.SpecialBuffs, name, stack, target, source))
             return;
 
@@ -2418,6 +2489,7 @@ public partial class SpecialBuff : Buff
             && name != BuffName.EnergyStorage
             && name != BuffName.Beacon
             && name != BuffName.WeakeningField
+            && name != BuffName.VulnerabilityMastery
             && name != BuffName.ExhaustShield
             && name != BuffName.Foresight
             && name != BuffName.Recycling

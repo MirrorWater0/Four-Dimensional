@@ -1,494 +1,188 @@
 [gd_scene format=3 uid="uid://c1td3x2a04val"]
-
-[ext_resource type="Texture2D" path="res://Map/UI/PartyPanelPaper.tres" id="party_paper"]
+[ext_resource type="PackedScene" path="res://Map/UI/PartyPanelBackdrop.tscn" id="party_paper"]
 [ext_resource type="Script" uid="uid://bibl21bxys62g" path="res://battle/UIScene/Reward/Reward.cs" id="1_t3jtr"]
-[ext_resource type="Shader" uid="uid://dy3v75hrfmq3v" path="res://shader/UI/StarRailBG.gdshader" id="2_f2bgc"]
 [ext_resource type="Script" uid="uid://bsmpg1cd6evq" path="res://Equipment/InventoryGrid.cs" id="3_f2bgc"]
-[ext_resource type="Shader" path="res://shader/UI/HSRPanel.gdshader" id="4_hsrpanel"]
-
 [ext_resource type="Theme" path="res://UI/ActionButtonTheme.tres" id="90_action_theme"]
 [ext_resource type="PackedScene" path="res://UI/ActionButtonFeedback.tscn" id="91_action_feedback"]
-
 [ext_resource type="PackedScene" path="res://battle/UIScene/Talent/TalentConsole.tscn" id="core"]
+[ext_resource type="Shader" path="res://shader/Icon/ElectricityIcon.gdshader" id="bolt"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
-shader = ExtResource("2_f2bgc")
-shader_parameter/bg_color_top = Color(0.16, 0.17, 0.19, 1)
-shader_parameter/bg_color_bottom = Color(0.012, 0.014, 0.018, 1)
-shader_parameter/triangle_color = Color(0.74, 0.76, 0.82, 0.12)
-shader_parameter/triangle_size_near = 0.26
-shader_parameter/triangle_size_far = 0.1
-shader_parameter/triangle_flatten_min = 0.52
-shader_parameter/triangle_flatten_max = 1.18
-shader_parameter/triangle_drift = 0.14
-shader_parameter/triangle_perspective = 0.18
-shader_parameter/edge_softness = 0.006
+[sub_resource type="ShaderMaterial" id="coin"]
+shader = ExtResource("bolt")
+shader_parameter/icon_color = Color(1, 0.886, 0.565, 1)
+shader_parameter/ring_thickness = 0.041
+shader_parameter/ring_radius = 0.45
+shader_parameter/bolt_scale = 0.604
+shader_parameter/smoothness = 0.03
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_frame"]
-shader = ExtResource("4_hsrpanel")
-shader_parameter/bg_top = Color(0.065, 0.07, 0.08, 0.9)
-shader_parameter/bg_bottom = Color(0.028, 0.03, 0.036, 0.9)
-shader_parameter/border_color = Color(0.72, 0.74, 0.8, 0.22)
-shader_parameter/cut_color = Color(0.92, 0.93, 0.97, 0.8)
-shader_parameter/rect_size = Vector2(518, 929)
-shader_parameter/cut_size = 20.0
-shader_parameter/border_width = 1.0
-shader_parameter/sheen = 0.03
-shader_parameter/grid_color = Color(0.72, 0.74, 0.8, 1)
-shader_parameter/grid_spacing = 34.0
-shader_parameter/grid_alpha = 0.03
-shader_parameter/sweep_color = Color(0.9, 0.91, 0.95, 1)
-shader_parameter/sweep_alpha = 0.035
-shader_parameter/sweep_speed = 0.08
-shader_parameter/vignette_strength = 0.15
-shader_parameter/corner_accent = 1.0
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_panel"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_inner"]
-bg_color = Color(0, 0, 0, 0)
-border_color = Color(0, 0, 0, 0)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_disabled"]
-bg_color = Color(0, 0, 0, 0)
-border_width_left = 2
-border_color = Color(0.5, 0.52, 0.58, 0.28)
-corner_radius_top_left = 0
-corner_radius_top_right = 0
-corner_radius_bottom_right = 0
-corner_radius_bottom_left = 0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_hover"]
-bg_color = Color(0.12, 0.125, 0.14, 0.48)
-border_width_left = 2
-border_color = Color(0.93, 0.94, 0.98, 0.8)
-corner_radius_top_left = 0
-corner_radius_top_right = 0
-corner_radius_bottom_right = 0
-corner_radius_bottom_left = 0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button"]
-bg_color = Color(0.055, 0.06, 0.07, 0.36)
-border_width_left = 2
-border_color = Color(0.68, 0.7, 0.75, 0.42)
-corner_radius_top_left = 0
-corner_radius_top_right = 0
-corner_radius_bottom_right = 0
-corner_radius_bottom_left = 0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_pressed"]
-bg_color = Color(0.12, 0.125, 0.14, 0.6)
-border_width_left = 2
-border_color = Color(0.88, 0.89, 0.93, 0.68)
-corner_radius_top_left = 0
-corner_radius_top_right = 0
-corner_radius_bottom_right = 0
-corner_radius_bottom_left = 0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_square_disabled"]
-bg_color = Color(0, 0, 0, 0)
-border_width_left = 2
-border_color = Color(0.5, 0.52, 0.58, 0.28)
-corner_radius_top_left = 0
-corner_radius_top_right = 0
-corner_radius_bottom_right = 0
-corner_radius_bottom_left = 0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_square_hover"]
-bg_color = Color(0.12, 0.125, 0.14, 0.48)
-border_width_left = 2
-border_color = Color(0.93, 0.94, 0.98, 0.8)
-corner_radius_top_left = 0
-corner_radius_top_right = 0
-corner_radius_bottom_right = 0
-corner_radius_bottom_left = 0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_square"]
-bg_color = Color(0.055, 0.06, 0.07, 0.36)
-border_width_left = 2
-border_color = Color(0.68, 0.7, 0.75, 0.42)
-corner_radius_top_left = 0
-corner_radius_top_right = 0
-corner_radius_bottom_right = 0
-corner_radius_bottom_left = 0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_square_pressed"]
-bg_color = Color(0.12, 0.125, 0.14, 0.6)
-border_width_left = 2
-border_color = Color(0.88, 0.89, 0.93, 0.68)
-corner_radius_top_left = 0
-corner_radius_top_right = 0
-corner_radius_bottom_right = 0
-corner_radius_bottom_left = 0
-
-[sub_resource type="Theme" id="Theme_button"]
-Button/colors/font_color = Color(0.9, 0.91, 0.95, 0.9)
-Button/colors/font_disabled_color = Color(0.55, 0.57, 0.63, 0.5)
-Button/colors/font_hover_color = Color(1, 1, 1, 1)
-Button/colors/font_pressed_color = Color(0.84, 0.85, 0.9, 1)
-Button/constants/outline_size = 0
-Button/styles/disabled = SubResource("StyleBoxFlat_button_disabled")
-Button/styles/hover = SubResource("StyleBoxFlat_button_hover")
-Button/styles/normal = SubResource("StyleBoxFlat_button")
-Button/styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+[sub_resource type="Gradient" id="rule_fade"]
+offsets = PackedFloat32Array(0, 0.09, 1)
+colors = PackedColorArray(0.75, 0.92, 0.97, 0.84, 0.67, 0.87, 0.92, 0.42, 0.55, 0.77, 0.86, 0)
 
 [node name="Reward" type="CanvasLayer" unique_id=941172096]
 script = ExtResource("1_t3jtr")
 
-[node name="BG" type="ColorRect" parent="." unique_id=771452579]
-z_index = -2
-material = SubResource("ShaderMaterial_bg")
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(1, 1, 1, 1)
+[node name="BG" parent="." instance=ExtResource("party_paper")]
+mouse_filter = 0
 
-[node name="Panel" type="Panel" parent="." unique_id=356725601]
-anchors_preset = -1
-anchor_left = 0.365
-anchor_top = 0.07
-anchor_right = 0.635
-anchor_bottom = 0.93
-theme_override_styles/panel = SubResource("StyleBoxEmpty_panel")
-
-[node name="FrameBG" type="ColorRect" parent="Panel"]
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="Mount" type="Control" parent="."]
 mouse_filter = 2
-material = SubResource("ShaderMaterial_frame")
-color = Color(1, 1, 1, 1)
 
-[node name="Inventory" type="Control" parent="Panel" unique_id=1347733859]
+[node name="Panel" type="Control" parent="Mount"]
+offset_left = -700.0
+offset_top = -412.0
+offset_right = 700.0
+offset_bottom = 412.0
+mouse_filter = 2
+
+[node name="Header" type="Control" parent="Mount/Panel"]
+offset_left = 307.0
+offset_top = 113.0
+offset_right = 1093.0
+offset_bottom = 229.0
+mouse_filter = 2
+
+[node name="Left" type="Line2D" parent="Mount/Panel/Header"]
+position = Vector2(253, 36)
+points = PackedVector2Array(-8, 0, -254, 0)
+width = 1.5
+gradient = SubResource("rule_fade")
+antialiased = true
+
+[node name="Diamond" type="Line2D" parent="Mount/Panel/Header/Left"]
+points = PackedVector2Array(0, -5, 5, 0, 0, 5, -5, 0, 0, -5)
+width = 1.5
+default_color = Color(0.79, 0.92, 0.97, 0.87)
+antialiased = true
+
+[node name="Right" type="Line2D" parent="Mount/Panel/Header"]
+position = Vector2(533, 36)
+points = PackedVector2Array(8, 0, 254, 0)
+width = 1.5
+gradient = SubResource("rule_fade")
+antialiased = true
+
+[node name="Diamond" type="Line2D" parent="Mount/Panel/Header/Right"]
+points = PackedVector2Array(0, -5, 5, 0, 0, 5, -5, 0, 0, -5)
+width = 1.5
+default_color = Color(0.79, 0.92, 0.97, 0.87)
+antialiased = true
+
+[node name="Victory" type="Label" parent="Mount/Panel/Header"]
+anchor_right = 1.0
+offset_bottom = 72.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 0.98, 1)
+theme_override_font_sizes/font_size = 46
+theme_override_constants/outline_size = 0
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "战斗胜利"
+
+[node name="Coins" type="HBoxContainer" parent="Mount/Panel/Header"]
+anchor_right = 1.0
+offset_top = 78.0
+offset_bottom = 118.0
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Icon" type="ColorRect" parent="Mount/Panel/Header/Coins"]
+material = SubResource("coin")
+custom_minimum_size = Vector2(30, 30)
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Amount" type="Label" parent="Mount/Panel/Header/Coins"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.875, 0.59, 1)
+theme_override_font_sizes/font_size = 26
+theme_override_constants/outline_size = 0
+vertical_alignment = 1
+
+[node name="List" type="Control" parent="Mount/Panel"]
+offset_left = 307.0
+offset_top = 180.0
+offset_right = 1093.0
+offset_bottom = 720.0
+mouse_filter = 2
 clip_contents = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 6.0
-offset_top = 6.0
-offset_right = -6.0
-offset_bottom = -6.0
-grow_horizontal = 2
-grow_vertical = 2
+
+[node name="Inventory" type="Control" parent="Mount/Panel/List"]
+mouse_filter = 2
 script = ExtResource("3_f2bgc")
-CardHeight = 84.0
+CardHeight = 98.0
 CardSpacing = 12.0
-ScrollStep = 70.0
-HorizontalPadding = 26.0
-TopPadding = 104.0
-BottomPadding = 26.0
-metadata/_edit_lock_ = true
+HorizontalPadding = 0.0
+BottomPadding = 0.0
 
-[node name="Button" type="Button" parent="Panel/Inventory" unique_id=1420635368]
-layout_mode = 0
-offset_left = 32.400024
-offset_top = 88.6
-offset_right = 413.40002
-offset_bottom = 142.6
-theme = SubResource("Theme_button")
-theme_override_styles/disabled = SubResource("StyleBoxFlat_button_square_disabled")
-theme_override_styles/hover = SubResource("StyleBoxFlat_button_square_hover")
-theme_override_styles/normal = SubResource("StyleBoxFlat_button_square")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_button_square_pressed")
-
-[node name="Decor" type="Control" parent="Panel" unique_id=1803058254]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="Message" type="Label" parent="Mount/Panel"]
+offset_left = 307.0
+offset_top = 615.0
+offset_right = 1093.0
+offset_bottom = 653.0
 mouse_filter = 2
-
-[node name="MicroTitle" type="Label" parent="Panel/Decor"]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_left = 24.0
-offset_top = 18.0
-offset_right = -24.0
-offset_bottom = 32.0
-grow_horizontal = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.68, 0.7, 0.75, 0.45)
-theme_override_font_sizes/font_size = 11
-text = "BATTLE REWARD"
-horizontal_alignment = 1
-
-[node name="Header" type="HBoxContainer" parent="Panel/Decor" unique_id=1083981846]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_left = 30.0
-offset_top = 34.0
-offset_right = -30.0
-offset_bottom = 64.0
-grow_horizontal = 2
-theme_override_constants/separation = 16
-alignment = 1
-
-[node name="HeaderLineLeft" type="ColorRect" parent="Panel/Decor/Header" unique_id=1650965803]
-custom_minimum_size = Vector2(0, 1)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-mouse_filter = 2
-color = Color(0.72, 0.74, 0.8, 0.35)
-
-[node name="HeaderTitle" type="Label" parent="Panel/Decor/Header" unique_id=1850350095]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.93, 0.96, 0.95)
-theme_override_font_sizes/font_size = 22
-text = "战斗奖励"
-
-[node name="HeaderLineRight" type="ColorRect" parent="Panel/Decor/Header" unique_id=1005716594]
-custom_minimum_size = Vector2(0, 1)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-mouse_filter = 2
-color = Color(0.72, 0.74, 0.8, 0.35)
-
-[node name="HeaderHint" type="Label" parent="Panel/Decor" unique_id=1311998967]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_left = 24.0
-offset_top = 68.0
-offset_right = -24.0
-offset_bottom = 84.0
-grow_horizontal = 2
-theme_override_colors/font_color = Color(0.68, 0.7, 0.75, 0.5)
-theme_override_font_sizes/font_size = 13
-text = "选择你的战斗奖励"
-horizontal_alignment = 1
-
-[node name="TopLine" type="ColorRect" parent="Panel/Decor" unique_id=364302489]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_left = 20.0
-offset_top = 94.0
-offset_right = -20.0
-offset_bottom = 95.0
-grow_horizontal = 2
-mouse_filter = 2
-color = Color(0.72, 0.74, 0.8, 0.28)
-
-[node name="BottomLine" type="ColorRect" parent="Panel/Decor" unique_id=1431859723]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 20.0
-offset_top = -78.0
-offset_right = -20.0
-offset_bottom = -77.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-color = Color(0.72, 0.74, 0.8, 0.22)
-
-[node name="SkipButton" type="Button" parent="Panel/Decor" unique_id=1156214760]
-layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -80.0
-offset_top = -62.0
-offset_right = 80.0
-offset_bottom = -28.0
-grow_horizontal = 2
-grow_vertical = 0
-theme = ExtResource("90_action_theme")
-theme_override_font_sizes/font_size = 15
-text = "跳过"
-alignment = 0
-clip_text = true
-mouse_default_cursor_shape = 2
-
-[node name="ActionFeedback" parent="Panel/Decor/SkipButton" instance=ExtResource("91_action_feedback")]
-layout_mode = 1
-
-[node name="CornerTL_H" type="ColorRect" parent="Panel/Decor" unique_id=318913950]
-layout_mode = 0
-offset_left = 14.0
-offset_top = 14.0
-offset_right = 38.0
-offset_bottom = 15.0
-mouse_filter = 2
-color = Color(0.74, 0.76, 0.82, 0.4)
-
-[node name="CornerTL_V" type="ColorRect" parent="Panel/Decor" unique_id=633905822]
-layout_mode = 0
-offset_left = 14.0
-offset_top = 14.0
-offset_right = 15.0
-offset_bottom = 38.0
-mouse_filter = 2
-color = Color(0.74, 0.76, 0.82, 0.4)
-
-[node name="CornerBL_H" type="ColorRect" parent="Panel/Decor" unique_id=548944679]
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 14.0
-offset_top = -15.0
-offset_right = 38.0
-offset_bottom = -14.0
-grow_vertical = 0
-mouse_filter = 2
-color = Color(0.64, 0.66, 0.72, 0.3)
-
-[node name="CornerBL_V" type="ColorRect" parent="Panel/Decor" unique_id=1649792962]
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 14.0
-offset_top = -38.0
-offset_right = 15.0
-offset_bottom = -14.0
-grow_vertical = 0
-mouse_filter = 2
-color = Color(0.64, 0.66, 0.72, 0.3)
-
-[node name="CornerBR_H" type="ColorRect" parent="Panel/Decor" unique_id=419826509]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -38.0
-offset_top = -15.0
-offset_right = -14.0
-offset_bottom = -14.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
-color = Color(0.64, 0.66, 0.72, 0.3)
-
-[node name="CornerBR_V" type="ColorRect" parent="Panel/Decor" unique_id=374172901]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -15.0
-offset_top = -38.0
-offset_right = -14.0
-offset_bottom = -14.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
-color = Color(0.64, 0.66, 0.72, 0.3)
-
-[node name="SkillMask" type="ColorRect" parent="." unique_id=513257457]
-visible = false
-z_index = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 1
-color = Color(0.01, 0.012, 0.016, 0.78)
-
-[node name="SkillRewardMicro" type="Label" parent="SkillMask"]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -320.0
-offset_top = 208.0
-offset_right = 320.0
-offset_bottom = 222.0
-grow_horizontal = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.68, 0.7, 0.75, 0.45)
-theme_override_font_sizes/font_size = 11
-text = "SELECT A SKILL CARD"
-horizontal_alignment = 1
-
-[node name="SkillRewardTitle" type="Label" parent="SkillMask"]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -320.0
-offset_top = 224.0
-offset_right = 320.0
-offset_bottom = 256.0
-grow_horizontal = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.93, 0.96, 0.95)
-theme_override_font_sizes/font_size = 24
-text = "选择一张技能卡"
-horizontal_alignment = 1
-
-[node name="SkillRewardTitleLine" type="ColorRect" parent="SkillMask"]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -130.0
-offset_top = 264.0
-offset_right = 130.0
-offset_bottom = 265.0
-grow_horizontal = 2
-mouse_filter = 2
-color = Color(0.72, 0.74, 0.8, 0.35)
-
-[node name="HBoxContainer" type="HBoxContainer" parent="." unique_id=1736903180]
-z_index = 2
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -560.0
-offset_top = -200.0
-offset_right = 560.0
-offset_bottom = 200.0
-theme_override_constants/separation = 60
-alignment = 1
-
-[node name="SkillRewardSkipButton" type="Button" parent="." unique_id=1941787308]
-visible = false
-z_index = 3
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -90.0
-offset_top = 315.0
-offset_right = 90.0
-offset_bottom = 359.0
-grow_horizontal = 2
-grow_vertical = 2
-theme = ExtResource("90_action_theme")
+theme_override_colors/font_color = Color(1, 0.76, 0.61, 1)
 theme_override_font_sizes/font_size = 18
-text = "跳过"
-alignment = 0
-clip_text = true
-mouse_default_cursor_shape = 2
+theme_override_constants/outline_size = 0
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="ActionFeedback" parent="SkillRewardSkipButton" instance=ExtResource("91_action_feedback")]
-layout_mode = 1
+[node name="Finish" type="Button" parent="Mount/Panel"]
+offset_left = 584.0
+offset_top = 656.0
+offset_right = 816.0
+offset_bottom = 714.0
+theme = ExtResource("90_action_theme")
+theme_override_font_sizes/font_size = 22
+mouse_default_cursor_shape = 2
+text = "跳过奖励"
+clip_text = true
+
+[node name="ActionFeedback" parent="Mount/Panel/Finish" instance=ExtResource("91_action_feedback")]
+
+[node name="Selection" type="Control" parent="Mount"]
+offset_left = -700.0
+offset_top = -412.0
+offset_right = 700.0
+offset_bottom = 412.0
+mouse_filter = 2
+visible = false
+
+[node name="Title" type="Label" parent="Mount/Selection"]
+offset_left = 100.0
+offset_top = 90.0
+offset_right = 1300.0
+offset_bottom = 164.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 0.98, 1)
+theme_override_font_sizes/font_size = 38
+theme_override_constants/outline_size = 0
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
+text = "选择一张技能卡"
+
+[node name="Cards" type="HBoxContainer" parent="Mount/Selection"]
+offset_left = 140.0
+offset_top = 226.0
+offset_right = 1260.0
+offset_bottom = 596.0
+mouse_filter = 2
+theme_override_constants/separation = 68
+alignment = 1
+
+[node name="Back" type="Button" parent="Mount/Selection"]
+offset_left = 580.0
+offset_top = 717.0
+offset_right = 820.0
+offset_bottom = 773.0
+theme = ExtResource("90_action_theme")
+mouse_default_cursor_shape = 2
+text = "返回奖励"
+clip_text = true
+
+[node name="ActionFeedback" parent="Mount/Selection/Back" instance=ExtResource("91_action_feedback")]
 
 [node name="TalentTreeOverlay" type="Control" parent="."]
 visible = false
@@ -499,12 +193,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Scrim" type="TextureRect" parent="TalentTreeOverlay"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-texture = ExtResource("party_paper")
-expand_mode = 1
-mouse_filter = 2
+[node name="Scrim" parent="TalentTreeOverlay" instance=ExtResource("party_paper")]
 
 [node name="Mount" type="Control" parent="TalentTreeOverlay"]
 anchor_left = 0.5
@@ -514,7 +203,7 @@ anchor_bottom = 0.5
 mouse_filter = 2
 
 [node name="TalentPanel" parent="TalentTreeOverlay/Mount" instance=ExtResource("core")]
-offset_left = -552.0
-offset_top = -350.0
-offset_right = 552.0
-offset_bottom = 350.0
+offset_left = -700.0
+offset_top = -452.0
+offset_right = 700.0
+offset_bottom = 452.0

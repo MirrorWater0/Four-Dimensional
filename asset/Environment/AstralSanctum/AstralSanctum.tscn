@@ -1,0 +1,377 @@
+[gd_scene format=3 uid="uid://c24d8wrok3qu2"]
+
+[ext_resource type="PackedScene" path="res://asset/Environment/AstralSanctum/Realtime/SanctumGeometry.scn" id="1"]
+[ext_resource type="Script" uid="uid://7eedqammyx16" path="res://asset/Environment/AstralSanctum/Realtime/PlanarCourt.gd" id="2"]
+[ext_resource type="Material" uid="uid://b6itixyaegntg" path="res://asset/Environment/AstralSanctum/Realtime/Materials/CloudPuff.tres" id="3"]
+[ext_resource type="Texture2D" path="res://asset/Environment/AstralSanctum/Realtime/court_radiance.res" id="4"]
+[ext_resource type="Shader" uid="uid://b8ijdy2drgu7c" path="res://asset/Environment/AstralSanctum/Realtime/Aether.gdshader" id="5_l54y1"]
+[ext_resource type="Material" path="res://asset/Environment/AstralSanctum/Realtime/Materials/Violet.tres" id="5_pulse"]
+[ext_resource type="Shader" uid="uid://kgewad2kx1i1" path="res://asset/Environment/AstralSanctum/Realtime/CloudBanks.gdshader" id="7_85cm3"]
+[ext_resource type="Texture2D" uid="uid://gbc5uqdo0am5" path="res://asset/Environment/AstralSanctum/Realtime/Fields/cloud_volume.png" id="8_cloud_field"]
+[ext_resource type="Texture2D" path="res://asset/Environment/AstralSanctum/Realtime/court_irradiance.res" id="9_court_light"]
+[ext_resource type="Shader" path="res://asset/Environment/AstralSanctum/Realtime/LightShaft.gdshader" id="10_shaft"]
+[ext_resource type="Texture2D" path="res://asset/Environment/AstralSanctum/Realtime/standalone_plate.res" id="11_hero_plate"]
+[ext_resource type="ArrayMesh" path="res://asset/Environment/AstralSanctum/Realtime/ChoirCity.res" id="12_city"]
+[ext_resource type="ArrayMesh" path="res://asset/Environment/AstralSanctum/Realtime/EclipseDial.res" id="13_dial"]
+[ext_resource type="Shader" path="res://asset/Environment/AstralSanctum/Realtime/CelestialCity.gdshader" id="14_city_shader"]
+[ext_resource type="Texture2D" path="res://asset/Environment/AstralSanctum/Realtime/Fields/marble_fields.res" id="15_relief"]
+
+[sub_resource type="ShaderMaterial" id="CityStone"]
+shader = ExtResource("14_city_shader")
+shader_parameter/stone_relief = ExtResource("15_relief")
+
+[sub_resource type="ShaderMaterial" id="DialBronze"]
+shader = ExtResource("14_city_shader")
+shader_parameter/armillary = true
+
+[sub_resource type="PanoramaSkyMaterial" id="ReflectedSky"]
+panorama = ExtResource("4")
+energy_multiplier = 0.59
+
+[sub_resource type="Sky" id="SkyLighting"]
+sky_material = SubResource("ReflectedSky")
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 1
+sky = SubResource("SkyLighting")
+ambient_light_source = 3
+ambient_light_color = Color(0.59, 0.67, 0.84, 1)
+ambient_light_energy = 0.23
+ambient_light_sky_contribution = 0.5
+reflected_light_source = 2
+tonemap_mode = 3
+tonemap_exposure = 0.93
+tonemap_white = 6.0
+glow_enabled = true
+glow_normalized = true
+glow_intensity = 0.42
+glow_strength = 1.05
+glow_blend_mode = 0
+glow_hdr_threshold = 1.55
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.25, 0.29, 0.4, 1)
+fog_light_energy = 0.55
+fog_density = 0.43
+fog_sky_affect = 0.0
+fog_depth_curve = 1.18
+fog_depth_begin = 32.0
+fog_depth_end = 110.0
+ssao_enabled = true
+ssao_radius = 0.85
+ssao_intensity = 1.28
+ssao_power = 1.38
+ssao_light_affect = 0.2
+
+[sub_resource type="CameraAttributesPractical" id="DistantFocus"]
+dof_blur_far_enabled = true
+dof_blur_far_distance = 58.0
+dof_blur_far_transition = 48.0
+dof_blur_amount = 0.072
+
+[sub_resource type="TorusMesh" id="FluxWave"]
+material = ExtResource("5_pulse")
+inner_radius = 0.47
+outer_radius = 0.56
+rings = 40
+ring_segments = 8
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_85cm3"]
+resource_name = "Violet"
+render_priority = 0
+shader = ExtResource("5_l54y1")
+shader_parameter/radiance = Vector3(2.35, 0.66, 5.2)
+shader_parameter/light_level = 1.0
+shader_parameter/motion_strength = 1.0
+shader_parameter/float_dust = false
+
+[sub_resource type="QuadMesh" id="Vapour"]
+material = ExtResource("3")
+size = Vector2(2, 2)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ue3cl"]
+resource_name = "CloudPuff"
+render_priority = -4
+shader = ExtResource("7_85cm3")
+shader_parameter/isolated = true
+shader_parameter/light_level = 1.0
+shader_parameter/motion_strength = 1.0
+shader_parameter/cloud_volume = ExtResource("8_cloud_field")
+
+[sub_resource type="QuadMesh" id="ShaftPlane"]
+size = Vector2(1, 1)
+
+[sub_resource type="ShaderMaterial" id="WestShaftScattering"]
+shader = ExtResource("10_shaft")
+shader_parameter/shaft_radiance = Vector3(0.88, 0.61, 0.34)
+shader_parameter/shaft_density = 0.12
+
+[sub_resource type="ShaderMaterial" id="EastShaftScattering"]
+shader = ExtResource("10_shaft")
+shader_parameter/shaft_radiance = Vector3(0.37, 0.57, 1.08)
+shader_parameter/shaft_density = 0.11
+
+[node name="AstralSanctum" type="Node3D" unique_id=1849191950]
+script = ExtResource("2")
+floor_brightness = 0.55
+court_irradiance = ExtResource("9_court_light")
+cycles_plate = ExtResource("11_hero_plate")
+
+[node name="Environment" type="WorldEnvironment" parent="." unique_id=273248609]
+environment = SubResource("Env")
+camera_attributes = SubResource("DistantFocus")
+
+[node name="Model" parent="." unique_id=1098454678 instance=ExtResource("1")]
+
+[node name="ChoirCity" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+material_override = SubResource("CityStone")
+mesh = ExtResource("12_city")
+
+[node name="EclipseDial" type="MeshInstance3D" parent="."]
+position = Vector3(0, 20.3, -30.8)
+rotation = Vector3(-0.15, 0.0, -0.23)
+layers = 5
+cast_shadow = 0
+material_override = SubResource("DialBronze")
+mesh = ExtResource("13_dial")
+
+[node name="HeroCamera" type="Camera3D" parent="." unique_id=752191605]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 23.4)
+keep_aspect = 0
+current = true
+fov = 73.7398
+near = 0.075
+far = 360.0
+
+[node name="Reflection" type="SubViewport" parent="." unique_id=288184037]
+handle_input_locally = false
+msaa_3d = 1
+screen_space_aa = 2
+use_hdr_2d = true
+positional_shadow_atlas_size = 1024
+size = Vector2i(874, 401)
+render_target_update_mode = 3
+
+[node name="ReflectedCamera" type="Camera3D" parent="Reflection" unique_id=480001948]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.65, 23.4)
+keep_aspect = 0
+cull_mask = 1048573
+current = true
+fov = 73.7398
+near = 0.075
+far = 360.0
+
+[node name="Illumination" type="Node3D" parent="." unique_id=278291886]
+
+[node name="WestMoon" type="DirectionalLight3D" parent="Illumination" unique_id=128012719]
+transform = Transform3D(0.4067366, 0.5239882, -0.7483327, 0, 0.81915206, 0.57357645, 0.9135455, -0.23329455, 0.33317915, 0, 0, 0)
+light_color = Color(0.76, 0.85, 1, 1)
+light_energy = 0.76
+
+[node name="BlueFill" type="SpotLight3D" parent="Illumination" unique_id=1585097996]
+transform = Transform3D(0.8320503, 0, -0.5547002, -0.1482499, 0.9636241, -0.2223748, 0.5345225, 0.2672613, 0.8017837, 13, 9, 5)
+light_color = Color(0.47, 0.68, 1, 1)
+light_energy = 0.57
+light_specular = 0.48
+spot_range = 36.0
+spot_attenuation = 0.86
+spot_angle = 38.0
+spot_angle_attenuation = 1.25
+
+[node name="WestOffering" type="OmniLight3D" parent="Illumination" unique_id=1638895546]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.45, 2.18, -12.95)
+light_color = Color(1, 0.77, 0.52, 1)
+light_energy = 1.6
+omni_range = 4.2
+
+[node name="EastOffering" type="OmniLight3D" parent="Illumination"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.45, 2.18, -12.95)
+light_color = Color(0.54, 0.75, 1, 1)
+light_energy = 1.6
+omni_range = 4.2
+
+[node name="AxialLight" type="OmniLight3D" parent="Illumination" unique_id=618252008]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.39, -30.3)
+light_color = Color(0.42, 0.56, 1, 1)
+light_energy = 6.6
+omni_range = 9.3
+
+[node name="EclipseBeamLight" type="OmniLight3D" parent="Illumination"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 14.5, -30.8)
+light_color = Color(0.62, 0.37, 1, 1)
+light_energy = 3.8
+omni_range = 8.7
+omni_attenuation = 0.82
+
+[node name="RelicBounce" type="OmniLight3D" parent="Illumination" unique_id=1473467690]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -32.15)
+light_color = Color(0.43, 0.58, 1, 1)
+light_energy = 2.1
+omni_range = 10.0
+
+[node name="AltarRimFill" type="OmniLight3D" parent="Illumination"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3, 3.0, -25.8)
+light_color = Color(0.58, 0.66, 1, 1)
+light_energy = 1.05
+omni_range = 11.0
+
+[node name="WestClerestory" type="SpotLight3D" parent="Illumination" unique_id=1562442437]
+transform = Transform3D(0.5518245, 0, 0.8339603, 0.4730422, 0.8235636, -0.313008, -0.6868193, 0.5672239, 0.4544625, -18.6, 16.6, 5.1)
+light_color = Color(1, 0.83, 0.66, 1)
+light_energy = 1.85
+light_specular = 0.57
+light_size = 0.72
+shadow_enabled = true
+shadow_bias = 0.045
+shadow_normal_bias = 0.63
+spot_range = 49.0
+spot_attenuation = 0.72
+spot_angle = 41.0
+spot_angle_attenuation = 0.96
+
+[node name="ApseWash" type="SpotLight3D" parent="Illumination" unique_id=250841519]
+transform = Transform3D(-0.8277084, -0.5611584, 0, 0.4189725, -0.6179843, 0.6652498, -0.3733105, 0.5506328, 0.7466209, -4, 13, -22.8)
+light_color = Color(1, 0.86, 0.67, 1)
+light_energy = 0.81
+spot_range = 20.0
+spot_attenuation = 0.7
+spot_angle = 35.0
+
+[node name="WestGalleryShaft" type="SpotLight3D" parent="Illumination"]
+transform = Transform3D(0.4961389, 0, 0.8682431, 0.8019377, 0.383279, -0.4582501, -0.3327794, 0.9236326, 0.1901597, -9.8, 13.6, -39.7)
+light_color = Color(1, 0.73, 0.44, 1)
+light_energy = 5.4
+light_specular = 0.5
+spot_range = 18.2
+spot_attenuation = 0.62
+spot_angle = 10.2
+spot_angle_attenuation = 1.05
+
+[node name="Scattering" type="MeshInstance3D" parent="Illumination/WestGalleryShaft"]
+transform = Transform3D(5.3, 0, 0, 0, 0, 14.72, 0, -1, 0, 0, 0, -7.36)
+layers = 5
+extra_cull_margin = 3.0
+cast_shadow = 0
+material_override = SubResource("WestShaftScattering")
+mesh = SubResource("ShaftPlane")
+
+[node name="EastChoirShaft" type="SpotLight3D" parent="Illumination"]
+transform = Transform3D(0.5221539, 0, -0.8528513, -0.813691, 0.2995421, -0.4981782, 0.2554649, 0.9540831, 0.1564071, 14.6, 18.3, -57.5)
+light_color = Color(0.46, 0.64, 1, 1)
+light_energy = 6.2
+light_specular = 0.48
+spot_range = 24.5
+spot_attenuation = 0.59
+spot_angle = 8.5
+spot_angle_attenuation = 1.14
+
+[node name="Scattering" type="MeshInstance3D" parent="Illumination/EastChoirShaft"]
+transform = Transform3D(5.7, 0, 0, 0, 0, 19.18, 0, -1, 0, 0, 0, -9.59)
+layers = 5
+extra_cull_margin = 3.0
+cast_shadow = 0
+material_override = SubResource("EastShaftScattering")
+mesh = SubResource("ShaftPlane")
+
+[node name="PulseTrain" type="Node3D" parent="." unique_id=665198778]
+
+[node name="First" type="MeshInstance3D" parent="PulseTrain" unique_id=322322126]
+visible = false
+layers = 5
+cast_shadow = 0
+mesh = SubResource("FluxWave")
+surface_material_override/0 = SubResource("ShaderMaterial_85cm3")
+
+[node name="Second" type="MeshInstance3D" parent="PulseTrain" unique_id=661103856]
+visible = false
+layers = 5
+cast_shadow = 0
+mesh = SubResource("FluxWave")
+surface_material_override/0 = SubResource("ShaderMaterial_85cm3")
+
+[node name="GroundClouds" type="Node3D" parent="." unique_id=465820282]
+
+[node name="Bank01" type="MeshInstance3D" parent="GroundClouds" unique_id=774511132]
+transform = Transform3D(4.4, 0, 0, 0, 1.13, 0, 0, 0, 1, -10, 0.5, -7)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank02" type="MeshInstance3D" parent="GroundClouds" unique_id=352364256]
+transform = Transform3D(3.9253194, 0, 0.19233236, 0, 1.9, 0, -0.7693294, 0, 0.98132986, -11.4, 1.1, -12)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank03" type="MeshInstance3D" parent="GroundClouds" unique_id=225266625]
+transform = Transform3D(5.477977, 0, 0.20761716, 0, 3.6, 0, -1.1626561, 0, 0.97821015, -14, 2.4, -17)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank04" type="MeshInstance3D" parent="GroundClouds" unique_id=1347665945]
+transform = Transform3D(4.4976296, 0, 0.0324519, 0, 4.5, 0, -0.14603356, 0, 0.9994733, -17, 4, -18)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank05" type="MeshInstance3D" parent="GroundClouds" unique_id=1655779233]
+transform = Transform3D(2.9546669, 0, -0.17318693, 0, 4.7, 0, 0.5195608, 0, 0.984889, -19.2, 4.7, -18)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank06" type="MeshInstance3D" parent="GroundClouds" unique_id=1409623842]
+transform = Transform3D(3.2200632, 0, -0.21876885, 0, 1.3, 0, 0.7219372, 0, 0.97577673, -8, 0.42, -22)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank07" type="MeshInstance3D" parent="GroundClouds" unique_id=123409574]
+transform = Transform3D(3.0936005, 0, -0.06422134, 0, 1.05, 0, 0.19908614, 0, 0.99793565, 9.2, 0.36, -5.9)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank08" type="MeshInstance3D" parent="GroundClouds" unique_id=1774005230]
+transform = Transform3D(4.053281, 0, 0.15053253, 0, 1.86, 0, -0.6171833, 0, 0.9886051, 10.8, 1, -10)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank09" type="MeshInstance3D" parent="GroundClouds" unique_id=470484822]
+transform = Transform3D(6.8195505, 0, 0.2255937, 0, 3.6, 0, -1.5791559, 0, 0.97422147, 15, 2.2, -16)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank10" type="MeshInstance3D" parent="GroundClouds" unique_id=493482728]
+transform = Transform3D(5.6744127, 0, 0.09464538, 0, 5.9, 0, -0.53947866, 0, 0.99551105, 18.7, 4.5, -19)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank11" type="MeshInstance3D" parent="GroundClouds" unique_id=847008779]
+transform = Transform3D(3.9687283, 0, -0.12479862, 0, 6.4, 0, 0.49919447, 0, 0.9921821, 22.2, 5.1, -18)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank12" type="MeshInstance3D" parent="GroundClouds" unique_id=532532377]
+transform = Transform3D(4.381501, 0, -0.22797534, 0, 1.66, 0, 1.025889, 0, 0.9736669, 7, 0.72, -23)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank13" type="MeshInstance3D" parent="GroundClouds" unique_id=1530871491]
+transform = Transform3D(4.7634935, 0, -0.123098746, 0, 2, 0, 0.590874, 0, 0.99239445, -8, 0.9, -49)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")
+
+[node name="Bank14" type="MeshInstance3D" parent="GroundClouds" unique_id=875691905]
+transform = Transform3D(6.1710715, 0, 0.09648807, 0, 2.6, 0, -0.598226, 0, 0.99533415, 8, 1.2, -54)
+cast_shadow = 0
+mesh = SubResource("Vapour")
+surface_material_override/0 = SubResource("ShaderMaterial_ue3cl")

@@ -59,7 +59,7 @@ public partial class AngerEliteRegedit : EnemyRegedit
     {
         CharacterName = "愤怒";
         PortaitPath = "res://asset/EnemyCharater/AngerElite.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/AngerElite.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/AngerElite.tscn";
         HasAttackVulnerableIntention = true;
         SkillIDs = [SkillID.AngerEliteAttack];
         // 已有易伤，作为覆盖率补位；第四轮弧刃才追加全阵脆弱。

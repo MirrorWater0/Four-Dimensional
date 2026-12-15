@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://asset/Environment/AstralSanctum/Realtime/CarvedStone.gdshader" id="1"]
+
+[resource]
+resource_name = "Electrum"
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/pigment = Vector3(0.56, 0.355, 0.155)
+shader_parameter/metallicity = 0.76
+shader_parameter/polish = 0.27

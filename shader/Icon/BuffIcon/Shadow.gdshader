@@ -21,8 +21,8 @@ float circle_mask(vec2 point, float radius, float blur) {
     return 1.0 - smoothstep(radius, radius + max(blur, aa), dist);
 }
 
-void fragment() {
-    vec2 uv = UV - 0.5;
+vec4 buff_icon_sample(vec2 icon_uv) {
+    vec2 uv = icon_uv - 0.5;
     float time = TIME * animation_speed;
     float dist = length(uv);
     float angle = atan(uv.y, uv.x);
@@ -58,5 +58,7 @@ void fragment() {
     float alpha = clamp(shape + void_core * 0.45, 0.0, 1.0);
     alpha *= smoothstep(0.5, 0.43, dist);
 
-    COLOR *= vec4(color, alpha);
+    return vec4(color, alpha);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

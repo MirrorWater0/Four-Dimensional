@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://battle/UIScene/BattleHandCard.tscn" id="Card"]
+[ext_resource type="PackedScene" path="res://battle/UIScene/Reward/SkillCard.tscn" id="Card"]
 
 [node name="CardSlot" type="Control"]
 custom_minimum_size = Vector2(216, 333)

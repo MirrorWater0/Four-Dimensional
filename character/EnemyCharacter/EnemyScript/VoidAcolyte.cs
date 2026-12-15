@@ -33,7 +33,7 @@ public partial class VoidAcolyteRegedit : EnemyRegedit
     {
         CharacterName = "虚空侍从";
         PortaitPath = "res://asset/EnemyCharater/VoidAcolyte.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/VoidAcolyte.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/VoidAcolyte.tscn";
         SkillIDs =
         [
             SkillID.VoidAcolyteAttack,

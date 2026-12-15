@@ -74,7 +74,6 @@ public partial class DebugConsole : CanvasLayer
     [
         SkillID.BasicAttack,
         SkillID.BasicDefense,
-        SkillID.BasicGuard,
         SkillID.BasicSpecial,
     ];
 

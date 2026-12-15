@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 
 public static class SkillTuning {
@@ -114,9 +115,22 @@ public static class SkillTuning {
         return true;
     }
 
-    public static bool Reload(out string message) {
+    // Only the resource read runs in the background. Validation and publishing stay on the main thread.
+    internal static async Task PrepareAsync(SceneTree tree) {
+        if (_loaded || ResourceLoader.LoadThreadedRequest(CatalogPath, cacheMode: ResourceLoader.CacheMode.IgnoreDeep) != Error.Ok)
+            return;
+        while (ResourceLoader.LoadThreadedGetStatus(CatalogPath) == ResourceLoader.ThreadLoadStatus.InProgress)
+            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        var catalog = ResourceLoader.LoadThreadedGet(CatalogPath) as CardTuningCatalog;
+        if (!_loaded && catalog != null)
+            Reload(out _, catalog);
+    }
+
+    public static bool Reload(out string message) => Reload(out message, null);
+
+    private static bool Reload(out string message, CardTuningCatalog catalog) {
         try {
-            var catalog = ResourceLoader.Load<CardTuningCatalog>(CatalogPath, cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
+            catalog ??= ResourceLoader.Load<CardTuningCatalog>(CatalogPath, cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
             if (catalog == null)
                 throw new InvalidOperationException($"无法加载 {CatalogPath}");
             var defaults = new Dictionary<string, CardTuningResource>(StringComparer.OrdinalIgnoreCase);

@@ -37,7 +37,7 @@ public partial class GraveWraithRegedit : EnemyRegedit
     {
         CharacterName = "冥骨游魂";
         PortaitPath = "res://asset/EnemyCharater/GraveWraith.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/GraveWraith.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/GraveWraith.tscn";
         SkillIDs =
         [
             SkillID.GraveWraithAttack,

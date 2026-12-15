@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://gojmi7pvk62u"]
+
+[ext_resource type="Shader" uid="uid://c3lwiwmbdagcv" path="res://asset/Environment/AstralSanctum/Realtime/CourtMarble.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://asset/Environment/AstralSanctum/Realtime/Fields/marble_fields.res" id="2_relief"]
+
+[resource]
+resource_name = "Mirror02"
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/body = Vector3(0.62, 0.6, 0.55)
+shader_parameter/floor_brightness = 1.0
+shader_parameter/mortar = false
+shader_parameter/use_planar_reflection = false
+shader_parameter/use_baked_irradiance = false
+shader_parameter/stone_relief = ExtResource("2_relief")

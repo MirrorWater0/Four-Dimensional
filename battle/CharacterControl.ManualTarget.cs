@@ -21,12 +21,12 @@ public partial class CharacterControl
         DetachDrawEntryForInteraction(index, card);
         SuppressCardButtonPressForCurrentLeftPress();
         _liftedCardIndex = index;
+        HandCursor?.TrackHand(this);
         BattleNode?.ActionCardsUi?.ClearHoverPreviews();
         _liftedCardSkill = skill;
         _liftedCard = card;
         BattleNode?.ActionCardsUi?.ShowReplacementPreview(skill);
         AudioManager.PlayCardPickup(card);
-        _liftedCardMouseOffset = GetSkillCardCenterOffset(card);
         SetHandInputBlockerVisible(true);
         BlockOtherHandCardInputWhileLifted(index);
 
@@ -34,6 +34,14 @@ public partial class CharacterControl
             ResetCardMotion(_hoveredCardIndex, instant: false);
         _hoveredCardIndex = -1;
 
+        _liftedCardMouseOffset = BeginHandPickupVisual(index, card);
+        SetProcess(true);
+        LayoutActionCards(instant: false);
+    }
+
+    // Gameplay supplies a real pointer; a spectator supplies a fixed path in the same canvas.
+    private Vector2 BeginHandPickupVisual(int index, SkillCard card)
+    {
         card.StopBattleMotion();
         card.SetRelatedCardPreviewSuppressed(true);
         card.SetHoverUiEnabled(false);
@@ -64,13 +72,11 @@ public partial class CharacterControl
             card.Rotation = liftedGlobalRotation;
             card.Scale = liftedScale;
             SetCardPivotCenterAt(card, liftedPivotCenter);
-            _liftedCardMouseOffset = GetBattleCardCenterOffset(liftedScale);
         }
 
         card.HoverHint.Visible = false;
         card.ZIndex = LiftedCardZIndex;
-        SetProcess(true);
-        LayoutActionCards(instant: false);
+        return GetSkillCardCenterOffset(card);
     }
 
     private void ClearLiftedCard(bool instant)
@@ -225,20 +231,23 @@ public partial class CharacterControl
         if (BattleNode?.IsHistoryPlayback == true || MobilePlatform.IsTouchPrimary || _manualTargetArrowMouseHidden)
             return;
 
-        GetTree()?.Root.GetNodeOrNull<MouseTrail>("MouseTrail")?.SetCursorSuppressed(true);
         _manualTargetArrowPreviousMouseMode = Input.MouseMode;
-        Input.MouseMode = Input.MouseModeEnum.Hidden;
+        if (HandCursor is { } cursor)
+            cursor.SetCursorSuppressed(true);
+        else
+            Input.MouseMode = Input.MouseModeEnum.Hidden;
         _manualTargetArrowMouseHidden = true;
     }
 
     private void RestoreMouseAfterManualTargetArrowSelection()
     {
-        if (BattleNode?.IsHistoryPlayback == true) return;
-        GetTree()?.Root.GetNodeOrNull<MouseTrail>("MouseTrail")?.SetCursorSuppressed(false);
         if (!_manualTargetArrowMouseHidden)
             return;
 
-        Input.MouseMode = _manualTargetArrowPreviousMouseMode;
+        if (HandCursor is { } cursor)
+            cursor.SetCursorSuppressed(false);
+        else
+            Input.MouseMode = _manualTargetArrowPreviousMouseMode;
         _manualTargetArrowMouseHidden = false;
     }
 
@@ -312,7 +321,9 @@ public partial class CharacterControl
             return play.Skill.HasManualTargetSelection();
         }
 
-        Character target = await ShowManualTargetArrowPickerAsync(play.Skill, play.Card);
+        Character target = BattleNode.IsHistoryPlayback
+            ? await AwaitRecordedTargetAsync(play)
+            : await ShowManualTargetArrowPickerAsync(play.Skill, play.Card);
         BattleNode?.RecordDecision("target", skill: play.Skill, target: target);
         if (target == null || !GodotObject.IsInstanceValid(target))
             return false;
@@ -610,8 +621,18 @@ public partial class CharacterControl
         Vector2 mousePosition = GetViewport().GetMousePosition();
         if (_statusLabel != null && _manualTargetArrowSelectionActive)
             _statusLabel.Text = _manualTargetArrowStatusText;
+        DrawAimTo(owner, playedCard, mousePosition, _manualTargetArrowSourcePosition);
+        if (_manualTargetArrowLastPointerPosition != mousePosition)
+        {
+            _manualTargetArrowLastPointerPosition = mousePosition;
+            SetManualTargetArrowHoveredTarget(ResolveManualTargetArrowHoveredTarget(mousePosition));
+        }
+    }
+
+    private void DrawAimTo(Character owner, SkillCard playedCard, Vector2 mousePosition, Vector2? sourcePosition = null)
+    {
         Vector2 startPosition = GetManualTargetArrowStartPosition(
-            _manualTargetArrowSourcePosition,
+            sourcePosition,
             owner,
             playedCard
         );
@@ -621,11 +642,6 @@ public partial class CharacterControl
             GetManualTargetArrowStartTangent(startPosition, mousePosition, owner, playedCard),
             GetManualTargetArrowEndTangent(startPosition, mousePosition)
         );
-        if (_manualTargetArrowLastPointerPosition != mousePosition)
-        {
-            _manualTargetArrowLastPointerPosition = mousePosition;
-            SetManualTargetArrowHoveredTarget(ResolveManualTargetArrowHoveredTarget(mousePosition));
-        }
     }
 
     public void NotifyManualTargetHover(Character target, bool hovered)
@@ -659,7 +675,7 @@ public partial class CharacterControl
 
         _manualTargetArrowHoveredTarget = target;
         if (_manualTargetArrowLayer != null && GodotObject.IsInstanceValid(_manualTargetArrowLayer))
-            _manualTargetArrowLayer.SetHeadHighlighted(_manualTargetArrowHoveredTarget != null);
+            _manualTargetArrowLayer.SetHeadHighlighted(target != null, friendly: target?.IsPlayer == true);
         RefreshManualTargetArrowPreviews(_manualTargetArrowHoveredTarget);
         RefreshManualTargetArrowEffectPreview(_manualTargetArrowHoveredTarget);
     }
@@ -983,7 +999,10 @@ public partial class CharacterControl
     )
     {
         if (playedCard != null && GodotObject.IsInstanceValid(playedCard))
-            return playedCard.GetGlobalRect().GetCenter();
+        {
+            Control face = playedCard.CardVisualScaleHost;
+            return face.GetGlobalTransformWithCanvas() * new Vector2(face.Size.X * 0.5f, 0f);
+        }
 
         if (sourcePosition.HasValue)
             return sourcePosition.Value;

@@ -1,0 +1,14 @@
+{
+  "SacredOnslaught": {
+    "plate": "../../asset/generated/echo_image25_clean/SacredOnslaught.krea-input.png",
+    "plate_sha256": "6591c17e1dbafe6998991d19691ff067a1dbefcdf1fa515de54effcff7025ad4",
+    "mask": "masks/SacredOnslaught.png",
+    "action": "Keep the extended gloved arm and lowered bare hand exactly in place. The palm glint lights the facing sleeve edge. Keep both open, rightward pressure arcs and their reflection intact."
+  },
+  "ResonantSlash": {
+    "plate": "../../asset/generated/echo_image25_resonant/ResonantSlash.input.png",
+    "plate_sha256": "36f75a284b7355e31e05fc72d2b4eebd14f71c856cfafbb5ca9348ab9287987b",
+    "mask": "masks/ResonantSlash.png",
+    "action": "Preserve the profile, the bent arm crossing the torso and the gloved fingertips. The single thin diagonal light ribbon passes in front of the skirt from lower left to upper right. Keep the lavender bounce along the lower sleeve."
+  }
+}

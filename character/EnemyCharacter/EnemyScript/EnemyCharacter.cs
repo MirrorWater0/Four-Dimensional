@@ -68,6 +68,8 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         Hoverframe.MouseExited += OnIntentionPreviewHoverExited;
         EffectQueue.MouseEntered += OnIntentionPreviewHoverEntered;
         EffectQueue.MouseExited += OnIntentionPreviewHoverExited;
+        TargetSummary.MouseEntered += OnIntentionPreviewHoverEntered;
+        TargetSummary.MouseExited += OnIntentionPreviewHoverExited;
         StaggerIntentionFloat();
     }
 

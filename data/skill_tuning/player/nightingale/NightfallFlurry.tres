@@ -7,7 +7,7 @@ script = ExtResource("1_script")
 SkillKey = "NightfallFlurry"
 DisplayName = "夜幕连袭"
 Values = Dictionary[String, int]({
-"BaseDamage": 10,
+"BaseDamage": 14,
 "EnemyEnergyCost": 2,
 "EnergyCost": 2,
 "ExhaustAfterExecutions": 1,

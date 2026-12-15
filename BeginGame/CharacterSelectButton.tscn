@@ -1,124 +1,70 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://BeginGame/CharacterSelectButton.cs" id="1_script"]
+[ext_resource type="Shader" path="res://shader/UI/CharacterSelect/HeroFeather.gdshader" id="2_hero"]
+
+[sub_resource type="ShaderMaterial" id="Portrait"]
+resource_local_to_scene = true
+shader = ExtResource("2_hero")
 
 [sub_resource type="SystemFont" id="Font_ui"]
 font_names = PackedStringArray("Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC")
-font_weight = 400
 
-[sub_resource type="SystemFont" id="Font_technical"]
+[sub_resource type="SystemFont" id="Font_number"]
 font_names = PackedStringArray("Bahnschrift", "Arial", "Noto Sans")
-font_weight = 600
-font_stretch = 90
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button"]
-bg_color = Color(0.06, 0.07, 0.09, 0.18)
-border_width_left = 2
-border_color = Color(0.68, 0.72, 0.78, 0.25)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_hover"]
-bg_color = Color(0.10, 0.12, 0.15, 0.32)
-border_width_left = 3
-border_color = Color(0.92, 0.95, 0.98, 0.85)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_icon"]
-bg_color = Color(0, 0, 0, 0)
-border_color = Color(0, 0, 0, 0)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_badge"]
-bg_color = Color(0, 0, 0, 0)
-border_color = Color(0, 0, 0, 0)
 
 [node name="CharacterSelectButton" type="Button"]
-clip_contents = true
-custom_minimum_size = Vector2(340, 104)
-offset_right = 376.0
-offset_bottom = 104.0
+custom_minimum_size = Vector2(340, 122)
 focus_mode = 0
-theme_override_styles/normal = SubResource("StyleBoxFlat_button")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_button_hover")
-theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
-theme_override_styles/focus = SubResource("StyleBoxFlat_button_hover")
+mouse_default_cursor_shape = 2
 script = ExtResource("1_script")
 
-[node name="Content" type="MarginContainer" parent="."]
+[node name="Content" type="HBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_left = 10.0
+offset_right = -56.0
 mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 52
-theme_override_constants/margin_bottom = 12
+theme_override_constants/separation = 18
 
-[node name="Row" type="HBoxContainer" parent="Content"]
+[node name="Icon" type="TextureRect" parent="Content"]
+material = SubResource("Portrait")
+custom_minimum_size = Vector2(126, 116)
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
-alignment = 0
-
-[node name="IconFrame" type="PanelContainer" parent="Content/Row"]
-custom_minimum_size = Vector2(84, 80)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_icon")
-
-[node name="IconMargin" type="MarginContainer" parent="Content/Row/IconFrame"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
-
-[node name="Icon" type="TextureRect" parent="Content/Row/IconFrame/IconMargin"]
-custom_minimum_size = Vector2(60, 60)
-layout_mode = 2
-mouse_filter = 2
+texture_filter = 4
 expand_mode = 1
-stretch_mode = 6
 
-[node name="TextStack" type="VBoxContainer" parent="Content/Row"]
+[node name="TextStack" type="VBoxContainer" parent="Content"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
-[node name="NameLabel" type="Label" parent="Content/Row/TextStack"]
+[node name="NameLabel" type="Label" parent="Content/TextStack"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.94, 0.96, 0.98, 1)
-theme_override_fonts/font = SubResource("Font_technical")
-theme_override_font_sizes/font_size = 24
-text = "Character"
-
-[node name="StatsLabel" type="Label" parent="Content/Row/TextStack"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.76, 0.82, 0.85)
 theme_override_fonts/font = SubResource("Font_ui")
+theme_override_font_sizes/font_size = 23
+text = "回声"
+
+[node name="StatsLabel" type="Label" parent="Content/TextStack"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.70, 0.76, 0.82, 1)
+theme_override_fonts/font = SubResource("Font_number")
 theme_override_font_sizes/font_size = 15
-clip_text = true
-text = "OPERATOR  /  ECHO"
+text = "ECHO"
 
 [node name="SelectedBadge" type="Label" parent="."]
-visible = false
 layout_mode = 1
-anchors_preset = -1
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -54.0
-offset_top = 12.0
-offset_right = -14.0
-offset_bottom = -12.0
-theme_override_colors/font_color = Color(0.91, 0.98, 0.97, 1)
-theme_override_fonts/font = SubResource("Font_technical")
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("StyleBoxFlat_badge")
-text = "1"
+offset_left = -58.0
+offset_right = -12.0
+theme_override_fonts/font = SubResource("Font_number")
+theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
 vertical_alignment = 1

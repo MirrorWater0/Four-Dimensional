@@ -210,7 +210,7 @@ public partial class CharacterControl
         card.Button.Pressed += () =>
         {
             int cardIndex = GetBattleCardSignalIndex(card);
-            if (IsCardIndexValid(cardIndex))
+            if (IsCardIndexValid(cardIndex) && !IsHandInputBlockedByOverlay())
                 TryStartHandCardPress(cardIndex);
         };
         card.Button.MouseEntered += () =>
@@ -218,6 +218,7 @@ public partial class CharacterControl
             int cardIndex = GetBattleCardSignalIndex(card);
             if (
                 IsCardIndexValid(cardIndex)
+                && !IsHandInputBlockedByOverlay()
                 && CanHoverHandCardAt(cardIndex)
                 && SetCardHovered(cardIndex, true)
             )

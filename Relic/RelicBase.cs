@@ -23,6 +23,7 @@ public partial class Relic
     private const int GuardBadgePartySurvivability = 1;
     private const int VitalityCapsulePartyMaxLife = 5;
     private const int KingsSwordPartyPower = 3;
+    private const int ArrayExpanderSlotBonus = 1;
     private const int RefractometerDamageImmuneStacks = 1;
     private const int PurifierDebuffImmunityStacks = 1;
     private const int PulseControllerStunStacks = 1;
@@ -125,6 +126,7 @@ public partial class Relic
             RelicID.EternalGlass => new Relic(RelicID.EternalGlass),
             RelicID.KingsSword => new Relic(RelicID.KingsSword),
             RelicID.PulseController => new Relic(RelicID.PulseController),
+            RelicID.ArrayExpander => new Relic(RelicID.ArrayExpander),
             _ => new Relic(RelicID.curse),
         };
     }
@@ -136,6 +138,7 @@ public partial class Relic
             RelicID.EternalGlass,
             RelicID.KingsSword,
             RelicID.PulseController,
+            RelicID.ArrayExpander,
         ];
     }
 
@@ -193,23 +196,28 @@ public partial class Relic
             RelicID.EternalGlass => "res://asset/svg/RelicIcon/EternalGlass.svg",
             RelicID.KingsSword => "res://asset/svg/RelicIcon/KingsSword.svg",
             RelicID.PulseController => "res://asset/svg/RelicIcon/PulseController.svg",
+            RelicID.ArrayExpander => "res://asset/svg/RelicIcon/ArrayExpander.svg",
             RelicID.curse => "res://asset/svg/RelicIcon/Curse.svg",
             _ => null,
         };
     }
 
-    public static void ApplyIconVisual(Control icon, RelicID relicID)
+    public static void ApplyIconVisual(Control icon, RelicID relicID, float inset = 1f)
     {
         if (icon == null)
             return;
 
         ClearGeneratedTextureIcon(icon);
 
-        string texturePath = GetIconTexturePath(relicID);
-        Texture2D texture = string.IsNullOrWhiteSpace(texturePath)
-            ? null
-            : GD.Load<Texture2D>(texturePath);
-        if (texture != null)
+        var textureIcon = new TextureRect
+        {
+            Name = "GeneratedTextureIcon",
+            ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        textureIcon.Texture = CreateIconTexture(textureIcon, relicID, SmallIconPixels);
+        if (textureIcon.Texture != null)
         {
             if (icon is ColorRect colorRect)
             {
@@ -217,24 +225,17 @@ public partial class Relic
                 colorRect.Material = null;
             }
 
-            var textureIcon = new TextureRect
-            {
-                Name = "GeneratedTextureIcon",
-                Texture = texture,
-                ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                MouseFilter = Control.MouseFilterEnum.Ignore,
-            };
             textureIcon.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            textureIcon.OffsetLeft = 1f;
-            textureIcon.OffsetTop = 1f;
-            textureIcon.OffsetRight = -1f;
-            textureIcon.OffsetBottom = -1f;
+            textureIcon.OffsetLeft = inset;
+            textureIcon.OffsetTop = inset;
+            textureIcon.OffsetRight = -inset;
+            textureIcon.OffsetBottom = -inset;
             icon.AddChild(textureIcon);
             icon.MoveChild(textureIcon, 0);
             return;
         }
 
+        textureIcon.Free();
         if (icon is ColorRect shaderIcon)
         {
             shaderIcon.Color = Colors.White;
@@ -387,6 +388,9 @@ public partial class Relic
         return HasRelic(character.BattleNode, RelicID.PhilosophersStone) ? PhilosophersStoneEnergyBonus : 0;
     }
 
+    internal static int GetActionCardSlotBonus(Battle battle) =>
+        HasRelic(battle, RelicID.ArrayExpander) ? ArrayExpanderSlotBonus : 0;
+
     public static int GetTurnStartDrawBonus(Battle battle, Character visualTarget = null)
     {
         int bonus = 0;
@@ -472,9 +476,14 @@ public partial class Relic
     public void IconAdd(PlayerResourceState playerResourceState)
     {
         var icon = IconScene.Instantiate() as ColorRect;
-        ApplyIconVisual(icon, ID);
+        // Let the transparent model margins extend beyond the dock's hit area.
+        icon.CustomMinimumSize = new Vector2(56, 56);
+        ApplyIconVisual(icon, ID, inset: -4f);
         icon.GetNodeOrNull<Control>("Panel")?.Hide();
-        icon.GetNode<Label>("Label").Text = GetIconCountText();
+        var counter = icon.GetNode<Label>("Label");
+        counter.Text = GetIconCountText();
+        counter.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight, Control.LayoutPresetMode.KeepSize);
+        counter.GrowHorizontal = Control.GrowDirection.Begin;
         WireRelicTip(icon, playerResourceState);
         playerResourceState.RelicContainer.AddChild(icon);
         IconNode = icon;
@@ -535,6 +544,7 @@ public partial class Relic
                 break;
             case RelicID.EternalGlass:
             case RelicID.KingsSword:
+            case RelicID.ArrayExpander:
                 break;
             case RelicID.PulseController:
                 ApplyPulseControllerEffect(battle);
@@ -563,11 +573,11 @@ public partial class Relic
         IconNode.GetNode<Label>("Label").Text = GetIconCountText();
     }
 
-    private static string GetRelicName(RelicID relicID)
+    internal static string GetRelicName(RelicID relicID)
     {
         return relicID switch
         {
-            RelicID.Blessing => "祝福",
+            RelicID.Blessing => I18n.Tr("relic.blessing.name", "祝福"),
             RelicID.BattleBanner => "战旗",
             RelicID.GuardBadge => "守护徽章",
             RelicID.VitalityCapsule => "活力胶囊",
@@ -592,6 +602,7 @@ public partial class Relic
             RelicID.EternalGlass => "亘古琉璃",
             RelicID.KingsSword => "王者之剑",
             RelicID.PulseController => "脉冲控制仪",
+            RelicID.ArrayExpander => I18n.Tr("relic.array_expander.name", "阵列扩展器"),
             _ => "诅咒",
         };
     }
@@ -600,7 +611,8 @@ public partial class Relic
     {
         return relicID switch
         {
-            RelicID.Blessing => $"战斗开始时对所有敌人造成{BlessingDamage}伤害。",
+            RelicID.Blessing => I18n.Format("relic.blessing.effect", "战斗开始时对所有敌人造成 {damage} 点伤害。",
+                ("damage", BlessingDamage)),
             RelicID.BattleBanner => $"拾起时全阵获得{BattleBannerPartyPower}点力量。",
             RelicID.GuardBadge => $"拾起时全阵获得{GuardBadgePartySurvivability}点生存。",
             RelicID.VitalityCapsule => $"拾起时全阵获得{VitalityCapsulePartyMaxLife}点生命上限，并恢复{VitalityCapsulePartyMaxLife}点生命。",
@@ -624,6 +636,11 @@ public partial class Relic
             RelicID.PhilosophersStone => $"回合开始时获得的能量+{PhilosophersStoneEnergyBonus}。战斗开始时所有敌人获得{PhilosophersStoneEnemyPower}点力量。",
             RelicID.EternalGlass => $"回合开始时抽牌数+{EternalGlassDrawBonus}。",
             RelicID.KingsSword => $"拾起时全体角色增加{KingsSwordPartyPower}点力量。",
+            RelicID.ArrayExpander => I18n.Format(
+                "relic.array_expander.effect",
+                "己方每名角色额外获得{count}个常驻卡槽。",
+                ("count", ArrayExpanderSlotBonus)
+            ),
             RelicID.PulseController => $"战斗开始时随机一名敌人获得{PulseControllerStunStacks}层{Buff.BuffName.Stun.GetDescription()}。",
             _ => "暂无效果。",
         };
@@ -898,7 +915,7 @@ public partial class Relic
                     unchecked((int)0x51A7C011), battle.RunSeed, battle.RunLevel
                 )
                 : battle.RunSeed ^ unchecked((int)0x51A7C011);
-        var rng = new Random(seed);
+        var rng = battle.CreateGameplayStream(seed);
         Character target = candidates[rng.Next(candidates.Length)];
         ShowRelicTriggerPopup(target, RelicID.PulseController);
         SkillBuff.BuffAdd(Buff.BuffName.Stun, target, PulseControllerStunStacks, target);
@@ -991,7 +1008,7 @@ public partial class Relic
         battle.TryDrawPlayerTeamBattleCards(SpiralAcceleratorDrawCount, refreshUi);
     }
 
-    private static void ShowRelicTriggerPopup(
+    internal static void ShowRelicTriggerPopup(
         Character target,
         RelicID relicID,
         float horizontalOffset = 0f
@@ -1228,4 +1245,5 @@ public enum RelicID
     EnergyStorageTank,
     SpiralAccelerator,
     IonizedVoice,
+    ArrayExpander,
 }

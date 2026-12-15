@@ -52,7 +52,7 @@ public partial class BlackHawkRegedit : EnemyRegedit
     {
         CharacterName = "BlackHawk";
         PortaitPath = "res://asset/EnemyCharater/BlackHawk.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/BlackHawk.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/BlackHawk.tscn";
         HasAttackVulnerableIntention = true;
         SkillIDs = [SkillID.BlackHawkAttack, SkillID.BlackHawkSpecial];
         // 第四轮回翔随机施加脆弱，第五轮全阵风暴保证压到脆弱角色。

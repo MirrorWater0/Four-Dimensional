@@ -17,6 +17,9 @@ public partial class CharacterControl : Control
 
     public Battle BattleNode => field ??= FindBattleNode();
     public bool IsManualTargetArrowSelectionActive => _manualTargetArrowSelectionActive;
+    internal Character SelectedCardIndicatorOwner => _manualTargetArrowSelectionActive
+        ? _manualTargetArrowSkill?.OwnerCharater
+        : _liftedCardIndex >= 0 ? _liftedCardSkill?.OwnerCharater : _spectatorHeldOwner;
 
     internal bool ShouldSuppressInstalledCardInteraction(Vector2 pointerPosition) =>
         _liftedCardIndex >= 0 || _manualTargetArrowSelectionActive || _isDiscardSelectionActive
@@ -52,6 +55,7 @@ public partial class CharacterControl : Control
     }
     public override void _Ready()
     {
+        TreeExiting += RestoreMouseAfterManualTargetArrowSelection;
         SkillCard.PrewarmExhaustEffect();
         BuildActionAreaUi();
         StartHandHoverValidationTimer();
@@ -65,7 +69,7 @@ public partial class CharacterControl : Control
     {
         float frameDelta = (float)delta;
         UpdateHandLayoutFollowers(frameDelta);
-        UpdateLiftedCardPosition(frameDelta);
+        if (_spectatorHeldSlot < 0) UpdateLiftedCardPosition(frameDelta);
         UpdatePileOverlaySmoothScroll(frameDelta);
         if (_isDiscardSelectionActive)
             ValidateHandHoverUnderMouse(force: true);
@@ -434,8 +438,10 @@ public partial class CharacterControl : Control
             return;
 
         BuildActionAreaUi();
-        bool preserveHandDisplay =
-            _activePlayer == player && HasAnySkill(GetActiveHandSkills());
+        // Enemy effects can add cards before a surviving teammate takes over the shared hand.
+        bool preserveHandDisplay = HasAnySkill(
+            _activePlayer == player ? GetActiveHandSkills() : BattleNode?.GetPlayerTeamBattleHand()
+        );
         _activePlayer = player;
         _isResolvingCard = false;
         _isProcessingCardQueue = false;
@@ -610,15 +616,9 @@ public partial class CharacterControl : Control
             if (oldSlot == null || !GodotObject.IsInstanceValid(oldSlot))
                 continue;
 
-            if (TryDetachDrawEntryStateForHandReorder(oldIndex, out Vector2 drawEntryStart))
-            {
-                _pendingHandReorderStarts[skill] = (
-                    drawEntryStart,
-                    oldSlot.Rotation,
-                    HandDrawEntryPixelsPerSecond
-                );
+            // An entering card already follows its own slot. Only its landing point changes.
+            if (IsCardDrawEntryBusy(oldIndex))
                 continue;
-            }
 
             _pendingHandReorderStarts[skill] = (
                 NormalizeHandReorderStartPosition(oldSlot.Position),

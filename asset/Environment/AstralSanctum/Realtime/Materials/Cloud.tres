@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://diay1u4t35feb"]
+
+[ext_resource type="Shader" uid="uid://kgewad2kx1i1" path="res://asset/Environment/AstralSanctum/Realtime/CloudBanks.gdshader" id="1"]
+[ext_resource type="Texture2D" uid="uid://gbc5uqdo0am5" path="res://asset/Environment/AstralSanctum/Realtime/Fields/cloud_volume.png" id="2_field"]
+
+[resource]
+resource_name = "Cloud"
+render_priority = -3
+shader = ExtResource("1")
+shader_parameter/isolated = false
+shader_parameter/light_level = 1.0
+shader_parameter/motion_strength = 0.0
+shader_parameter/cloud_volume = ExtResource("2_field")

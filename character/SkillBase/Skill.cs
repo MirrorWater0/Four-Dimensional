@@ -89,7 +89,6 @@ public partial class Skill
     public bool ExhaustsAfterUse => ExhaustAfterExecutions > 0;
     public virtual bool ExhaustsAtTurnEndInHand => false;
     public virtual bool IntrinsicRetainsAtTurnEndInHand => false;
-    public virtual bool HasImmediateKeyword => HasBattleCardKeyword(BattleCardKeyword.Immediate);
     public virtual bool RetainsAtTurnEndInHand =>
         IntrinsicRetainsAtTurnEndInHand || HasToolboxRetainFeature() || HasBattleRetainFeature();
     public virtual bool TriggersAtTurnEndInHand => false;
@@ -151,7 +150,7 @@ public partial class Skill
         if (OwnerCharater == null || !GodotObject.IsInstanceValid(OwnerCharater)
             || OwnerCharater.BattleNode?.ShouldAbortSkillResolution() == true)
             return;
-        using var _ = OwnerCharater?.BattleNode?.PushEffectSource(OwnerCharater, SkillName);
+        using var _ = OwnerCharater?.BattleNode?.PushEffectSource(OwnerCharater, SkillName, this);
         bool effectExecuted = false;
         try
         {
@@ -182,9 +181,11 @@ public partial class Skill
 
             effectExecuted = true;
             RecordSkillUse();
-            if (actionBattle != null)
+            if (actionBattle != null) {
+                await actionBattle.TriggerShadowOnCardPlayedAsync(this);
                 await actionBattle.ResolvePendingBattleEffectsAsync();
-            foreach (var buff in OwnerCharater.SkillBuffs.ToArray())
+            }
+            foreach (var buff in SkillBuff.ForCardPlay(this).ToArray())
             {
                 if (actionBattle != null)
                     await actionBattle.ExecuteBattleEffectAsync(() => buff.Trigger(this), buff.ThisBuffName.ToString());
@@ -386,6 +387,8 @@ public partial class Skill
     public bool RequiresExternalEnergyPayment => RequiredEnergyCost != 0;
     internal bool IsEnergyCostWaived => _energyCostWaiverDepth > 0;
 
+    protected virtual bool PreviewDependsOnEnemyTargets => false;
+
     public int ComputePreviewCacheRevision()
     {
         Character owner = OwnerCharater;
@@ -405,6 +408,17 @@ public partial class Skill
         hash.Add(survivability);
         hash.Add(Description, StringComparer.Ordinal);
         hash.Add(owner?.BattleNode?.HandPreviewContextRevision ?? 0);
+        if (PreviewDependsOnEnemyTargets && owner?.BattleNode is Battle battle)
+        {
+            foreach (Character ally in battle.GetTeamCharacters(owner.IsPlayer, includeSummons: true))
+            {
+                if (ally != null && GodotObject.IsInstanceValid(ally))
+                {
+                    hash.Add(ally.GetInstanceId());
+                    hash.Add(battle.IsEnemyAttackTarget(ally));
+                }
+            }
+        }
         return hash.ToHashCode();
     }
 
@@ -1077,7 +1091,13 @@ public partial class Skill
         return targets[0];
     }
 
-    private void SpawnAttackHitEffect(Character target, SwordSlashSequence sequence = null, int hitIndex = 0)
+    private Task PlayAttackWindupAsync() {
+        if (OwnerCharater?.MagicAttackEffect == null)
+            CharacterEffect.Spawn(OwnerCharater, "explode");
+        return Task.Delay(300);
+    }
+
+    internal void SpawnAttackHitEffect(Character target, SwordSlashSequence sequence = null, int hitIndex = 0)
     {
         if (!GodotObject.IsInstanceValid(target) || !target.IsInsideTree()
             || target.IsQueuedForDeletion() || target.WarmupMode
@@ -1087,11 +1107,17 @@ public partial class Skill
         Node2D parent = target.GetParent() as Node2D ?? target;
         Transform2D toLocal = parent.GetGlobalTransformWithCanvas().AffineInverse();
         Vector2 center = toLocal * target.GetVisualCenterGlobalPosition();
+        float height = 400f;
         Control frame = target.GetNodeOrNull<Control>("Hoverframe");
         if (GodotObject.IsInstanceValid(frame) && frame.IsInsideTree() && frame.Size.Y > 0f)
         {
             Transform2D frameToParent = toLocal * frame.GetGlobalTransformWithCanvas();
             center = frameToParent * (frame.Size * 0.5f);
+            height = frameToParent.Y.Length() * frame.Size.Y;
+        }
+        if (OwnerCharater?.MagicAttackEffect is { } magic) {
+            MagicAttackVfx.Spawn(magic, parent, center, height, hitIndex, sequence?.HitCount ?? 1);
+            return;
         }
         SwordSlashVfx.Spawn(parent, center,
             flipHorizontally: GodotObject.IsInstanceValid(OwnerCharater) && !OwnerCharater.IsPlayer,
@@ -1141,6 +1167,9 @@ public partial class Skill
             if (!CanContinueAttack(OwnerCharater, target))
                 break;
 
+            // AttackAnimation already plays the opening sound, even when its visual is deferred.
+            if (i > 0)
+                PlayAttackSound(OwnerCharater);
             if (playHitEffectForFirstHit || i > 0)
                 SpawnAttackHitEffect(target, slashSequence, i);
 
@@ -1186,15 +1215,21 @@ public partial class Skill
         await AttackAreaAsync(targets.Take(count).ToArray(), damage, times, prepareEveryHit: true);
     }
 
+    internal static void PlayAttackSound(Character attacker) {
+        if (attacker?.MagicAttackEffect != null)
+            AudioManager.PlayMagicAttack(attacker);
+        else
+            AudioManager.PlayAttack(attacker);
+    }
+
     public async Task AttackAnimation(Character target, SwordSlashSequence sequence = null,
         bool playHitEffect = true)
     {
         if (target == null || IsDummyTarget(this, target))
             return;
 
-        CharacterEffect.Spawn(OwnerCharater, "explode");
-        await Task.Delay(300);
-        AudioManager.PlayAttack(OwnerCharater);
+        await PlayAttackWindupAsync();
+        PlayAttackSound(OwnerCharater);
         if (playHitEffect)
             SpawnAttackHitEffect(target, sequence);
     }

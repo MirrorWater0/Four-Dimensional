@@ -92,6 +92,43 @@ public partial class HandGroupingDebugRunner
             await WaitForHandEntriesAsync(control);
             CheckSettledHand(battle, "insertion during active flight");
 
+            // Play twice while a new batch is still entering, as the queued-play path does.
+            oldHand = battle.GetPlayerTeamBattleHand().ToArray();
+            for (int i = 0; i < 3; i++)
+                InsertCard(battle, CardFor(players[0]));
+            control.QueueBatchDrawMakeRoomAnimation(oldHand, battle.GetPlayerTeamBattleHand());
+            control.RefreshCurrentTurnUi();
+            var flying = GetPrivate<Dictionary<int, SkillCard>>(control, "_drawEntryPreviewCards");
+            var pending = GetPrivate<HashSet<int>>(control, "_pendingDrawEntryAnimations");
+            var slots = GetPrivate<Control[]>(control, "_cardSlots");
+            Check(flying.Count > 0 && pending.Count > 0, "batch has flying and delayed cards");
+            int tracked = flying.Keys.Max();
+            float normalProgress = MeasureDrawProgress(control, slots[tracked], tracked);
+            for (int play = 0; play < 2; play++)
+            {
+                var flights = flying.Select(pair => (index: pair.Key, card: pair.Value,
+                    slot: slots[pair.Key], position: slots[pair.Key].Position)).ToArray();
+                int[] waiting = pending.ToArray();
+                battle.RemovePlayerTeamBattleHandCardAt(0, queueReorderAnimation: false);
+                control.RefreshCurrentTurnUi();
+                foreach (var flight in flights)
+                {
+                    int next = flight.index - 1;
+                    Check(flying.TryGetValue(next, out var current) && current == flight.card,
+                        $"play {play}: draw flight survives compaction at {next}");
+                    Check(slots[next] == flight.slot && slots[next].Position.IsEqualApprox(flight.position),
+                        $"play {play}: moving card keeps its position");
+                }
+                Check(waiting.All(index => pending.Contains(index - 1)), "delayed cards remain pending");
+                tracked--;
+                float progress = MeasureDrawProgress(control, slots[tracked], tracked);
+                Check(Mathf.IsEqualApprox(progress, normalProgress),
+                    $"play {play}: draw progress changed from {normalProgress:P2} to {progress:P2}");
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            await WaitForHandEntriesAsync(control);
+            CheckSettledHand(battle, "rapid plays during staggered entry");
+
             // Exercise the real turn-start path: empty draw pile, shuffle discard, continue drawing.
             foreach (int i in Enumerable.Range(0, PlayerCharacter.MaxBattleHandSize).Reverse())
                 battle.RemovePlayerTeamBattleHandCardAt(i, queueReorderAnimation: false);
@@ -124,6 +161,10 @@ public partial class HandGroupingDebugRunner
             Check(index == 5 && ReferenceEquals(battle.GetPlayerTeamBattleHand()[5], appended), "disabled appends");
             SetGrouping(true);
             GD.Print("[HandGroupingDebugRunner] PASS stable owner order and disabled append");
+
+            battle.RemovePlayerTeamBattleHandCardAt(5, queueReorderAnimation: false);
+            await CheckDiscardDuringShuffleAsync(battle, players[2]);
+            await CheckWoundsAcrossTurnAsync(battle, players, enemy);
         }
         finally
         {
@@ -132,6 +173,124 @@ public partial class HandGroupingDebugRunner
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
+    }
+
+    private async Task CheckWoundsAcrossTurnAsync(Battle battle, PlayerCharacter[] players, EnemyCharacter enemy)
+    {
+        var control = battle.CharacterControl;
+        foreach (int i in Enumerable.Range(0, PlayerCharacter.MaxBattleHandSize).Reverse())
+            battle.RemovePlayerTeamBattleHandCardAt(i, queueReorderAnimation: false);
+        control.RefreshCurrentTurnUi();
+        control.DisablePlayerActions(players[0]);
+        SetPrivate(battle, "_isResolvingPlayerTeamActionPhase", false);
+        players[0].State = players[1].State = Character.CharacterState.Dying;
+        control.RefreshHandAfterDyingRemoval();
+        battle.AddPlayerBattleStatusCardsToHand(null, SkillID.WoundStatus, 2, enemy, HandCardEntryOrigin.PlayedCard);
+        await WaitSecondsAsync(0.15);
+        var wounds = battle.GetPlayerTeamBattleHand().Take(2).ToArray();
+        var visuals = new[] { control.GetCardSlot(0), control.GetCardSlot(1) };
+        void CheckWounds(string phase)
+        {
+            for (int i = 0; i < wounds.Length; i++)
+            {
+                int slot = Array.IndexOf(battle.GetPlayerTeamBattleHand(), wounds[i]);
+                Check(slot >= 0 && wounds[i]?.SkillId == SkillID.WoundStatus, $"{phase}: wound {i} in hand");
+                var card = control.GetCardSlot(slot);
+                Check(card != null && card.IsVisibleInTree(), $"{phase}: wound {i} visible");
+                Check(card == visuals[i] && ReferenceEquals(card.CurrentSkill, wounds[i]), $"{phase}: wound {i} identity");
+            }
+        }
+        CheckWounds("enemy turn");
+        SetPrivate(battle, "_isResolvingPlayerTeamActionPhase", true);
+        SetPrivate(battle, "_isPreparingPlayerTeamHand", true);
+        control.ShowPlayerTurn(players[2]);
+        control.SetPlayerInputsEnabled(players[2], false);
+        CheckWounds("survivor takes turn");
+        Skill[] oldHand = battle.GetPlayerTeamBattleHand().ToArray();
+        InsertCard(battle, CardFor(players[2]));
+        control.QueueBatchDrawMakeRoomAnimation(oldHand, battle.GetPlayerTeamBattleHand());
+        control.RefreshCurrentTurnUi();
+        CheckWounds("turn draw pending");
+        SetPrivate(battle, "_isPreparingPlayerTeamHand", false);
+        control.SetPlayerInputsEnabled(players[2], true);
+        await WaitForHandEntriesAsync(control);
+        CheckWounds("turn draw complete");
+        GD.Print("[HandGroupingDebugRunner] PASS both wounds remain visible across team context change");
+    }
+
+    private async Task CheckDiscardDuringShuffleAsync(Battle battle, PlayerCharacter player)
+    {
+        var control = battle.CharacterControl;
+        var hand = battle.GetPlayerTeamBattleHand();
+        Skill last = hand[4];
+        control.PlayBattleDeckShuffleAnimation(10);
+        // The first draw was visible before the shuffle; the rest of its batch is still waiting.
+        Skill[] beforeShuffleDraw = hand.ToArray();
+        Skill delayed = CardFor((PlayerCharacter)last.OwnerCharater);
+        InsertCard(battle, delayed);
+        control.QueueBatchDrawMakeRoomAnimation(beforeShuffleDraw, battle.GetPlayerTeamBattleHand());
+        Task<int> choice = control.SelectAndDiscardHandCardsAsync(player, 2);
+        var select = typeof(CharacterControl).GetMethod("HandleDiscardSelectionCardPressedAsync", PrivateInstance);
+        foreach (int index in new[] { 2, 3 })
+            await (Task)select.Invoke(control, new object[] { index });
+        var discard = (Task)typeof(CharacterControl).GetMethod("CompleteDiscardSelectionAsync", PrivateInstance)
+            .Invoke(control, null);
+        control.RefreshCurrentTurnUi();
+        Check(!control.GetCardSlot(5).Visible, "shuffle holds the rest of the draw during discard");
+        CheckCenteredTargets(control, 0, 1, 4);
+        await discard;
+        Check(await choice == 2, "two middle cards discarded");
+        control.RefreshCurrentTurnUi();
+        CheckCenteredTargets(control, 0, 1, 2);
+
+        // A queued draw must not reserve space until the shuffle releases it.
+        Skill[] beforeDraw = battle.GetPlayerTeamBattleHand().ToArray();
+        Skill incoming = CardFor(player);
+        InsertCard(battle, incoming);
+        control.QueueBatchDrawMakeRoomAnimation(beforeDraw, battle.GetPlayerTeamBattleHand());
+        control.RefreshCurrentTurnUi();
+        CheckCenteredTargets(control, 0, 2, 3);
+        battle.RemovePlayerTeamBattleHandCardAt(Array.IndexOf(battle.GetPlayerTeamBattleHand(), last),
+            queueReorderAnimation: false);
+        control.RefreshCurrentTurnUi();
+        int hidden = Array.IndexOf(battle.GetPlayerTeamBattleHand(), incoming);
+        Check(!control.GetCardSlot(hidden).Visible, "pending draw stays hidden while shuffling");
+        Check(hidden == 1, "grouped pending draw is between the two visible cards");
+        CheckCenteredTargets(control, 0, 2);
+        var visible = (int[])typeof(CharacterControl).GetMethod("GetVisibleHandSlotIndexes", PrivateInstance)
+            .Invoke(control, new object[] { false });
+        Check(visible.SequenceEqual(new[] { 0, 2 }), "key shortcuts skip the pending draw");
+        await WaitForHandEntriesAsync(control);
+        CheckSettledHand(battle, "discard and play during shuffle");
+        CheckCenteredTargets(control, 0, 1, 2, 3);
+    }
+
+    private static void CheckCenteredTargets(CharacterControl control, params int[] visible)
+    {
+        var row = control.GetNode<BattleHandLayout>("ActionAreaRoot/CardRow");
+        var targets = GetPrivate<Vector2?[]>(control, "_cardSlotLayoutTargets");
+        Vector2 size = GetPrivate<Control[]>(control, "_cardSlots")[visible[0]].Size;
+        float step = row.GetCardStep(visible.Length, size, row.Size.X);
+        float start = (row.Size.X - size.X - step * (visible.Length - 1)) * 0.5f;
+        for (int order = 0; order < visible.Length; order++)
+        {
+            float expected = start + step * order;
+            float? actual = targets[visible[order]]?.X;
+            Check(actual.HasValue && Mathf.IsEqualApprox(actual.Value, expected),
+                $"slots {string.Join(",", visible)}: expected x={expected}, got {actual} at {order}");
+        }
+    }
+
+    private static float MeasureDrawProgress(CharacterControl control, Control slot, int index)
+    {
+        // Compare the fraction of the remaining distance covered in the same simulated frame.
+        Vector2 target = GetPrivate<Vector2?[]>(control, "_cardSlotLayoutTargets")[index].Value;
+        float before = slot.Position.DistanceTo(target);
+        typeof(CharacterControl).GetMethod("UpdateHandLayoutFollowers", PrivateInstance)
+            .Invoke(control, new object[] { 1f / 60f });
+        float after = slot.Position.DistanceTo(target);
+        Check(after > 0f && after < before, "draw advances without snapping to the destination");
+        return 1f - after / before;
     }
 
     private void CheckSettledHand(Battle battle, string scenario)

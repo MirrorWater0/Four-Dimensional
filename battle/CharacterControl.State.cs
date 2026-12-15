@@ -7,7 +7,7 @@ public partial class CharacterControl
 {
     private static readonly NodePath BlockingMenuNodePath = "/root/Map/MenuLayer/Menu";
     private static readonly PackedScene SkillCardScene = GD.Load<PackedScene>(
-        "res://battle/UIScene/BattleHandCard.tscn"
+        "res://battle/UIScene/Reward/SkillCard.tscn"
     );
     private static readonly Vector2 BattleCardBaseSize = new(240f, 370f);
 
@@ -141,7 +141,7 @@ public partial class CharacterControl
         _manualTargetArrowDamageEntriesByTarget = new();
     private readonly Dictionary<Character, RebirthPreviewState> _manualRebirthTargetPreviewStates =
         new();
-    private readonly HashSet<int> _turnEndStatusTriggerCardIndexes = new();
+    private readonly HashSet<Skill> _turnEndTriggerSkills = new();
     private readonly HashSet<int> _pendingHandStatusExhaustIndexes = new();
     private Button _endTurnButton;
     private SkillCard[] _cards = new SkillCard[HandCardCapacity];

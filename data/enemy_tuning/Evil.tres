@@ -8,7 +8,7 @@ EnemyKey = "Evil"
 Values = Dictionary[String, int]({
 "BasePowerContribution": 0,
 "BaseSurvivabilityContribution": 0,
-"MaxLife": 41,
+"MaxLife": 38,
 "PassiveTriggerInterval": 2,
 "Power": 0,
 "RebirthStacks": 1,

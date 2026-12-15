@@ -8,9 +8,7 @@ public partial class Tip : Control
     public const string TipLayerName = "TipLayer";
     public const int TipLayerOrder = 200;
 
-    private static readonly Vector2 BackgroundPadding = new Vector2(40f, 40f);
-    private static readonly Color DefaultTextColor = new Color(0.88f, 0.9f, 0.92f, 0.96f);
-    private static readonly Color DefaultOutlineColor = new Color(0f, 0f, 0f, 0f);
+    private static readonly Vector2 BackgroundPadding = new Vector2(36f, 28f);
     private const float FadeInDuration = 0.12f;
     private const float DefaultFadeOutDuration = 0.1f;
     private const string BuffIconTagPrefix = "[buff_icon=";
@@ -19,12 +17,10 @@ public partial class Tip : Control
     private const float BuffTooltipIconSourceSize = 40f;
     private const float DefaultMinAutoContentWidth = 72f;
     private const float DefaultMaxAutoContentWidth = 420f;
-    private const float CjkCharacterWidthRatio = 1.0f;
-    private const float AsciiCharacterWidthRatio = 0.58f;
-    private const float WhitespaceCharacterWidthRatio = 0.34f;
 
     [Export]
     public bool FollowMouse = true;
+    internal Vector2 PanelSize => bg.Size;
 
     [Export(PropertyHint.Range, "0,1,0.01")]
     public float FadeOutDuration = DefaultFadeOutDuration;
@@ -58,7 +54,6 @@ public partial class Tip : Control
     private int _sceneBoldFontSize;
     private int _sceneItalicsFontSize;
     private int _sceneBoldItalicsFontSize;
-    private int NormalFontSize => _sceneFontSize;
 
     private Vector2 _manualAnchorPosition = Vector2.Zero;
     private bool _layoutDirty = true;
@@ -81,377 +76,230 @@ public partial class Tip : Control
     }
 
     public Panel bg => field ??= GetNode<Panel>("bg");
-    private ColorRect PlateOuter => field ??= GetNodeOrNull<ColorRect>("bg/PlateOuter");
-    public RichTextLabel Description => field ??= GetNode<RichTextLabel>("Description");
+    private RichTextLabel Heading => field ??= GetNode<RichTextLabel>("Heading");
+    private Control BodyWindow => field ??= GetNode<Control>("Window");
+    private Control Content => field ??= GetNode<Control>("Window/Content");
+    public RichTextLabel Description => field ??= Content.GetNode<RichTextLabel>("Description");
+    private ColorRect Rule => field ??= bg.GetNode<ColorRect>("Rule");
+    private ColorRect Accent => field ??= bg.GetNode<ColorRect>("Accent");
+    private ColorRect ScrollMark => field ??= bg.GetNode<ColorRect>("ScrollMark");
+    private bool _hiding;
+    private float _overflow, _scrollTime;
+    private int _sceneHeadingSize;
+    private const float Margin = 12f;
+    private const float HeadingInset = 22f;
 
-    public override void _Ready()
-    {
+    public override void _Ready() {
         _sceneFontSize = Description.GetThemeFontSize("normal_font_size");
         _sceneBoldFontSize = Description.GetThemeFontSize("bold_font_size");
         _sceneItalicsFontSize = Description.GetThemeFontSize("italics_font_size");
         _sceneBoldItalicsFontSize = Description.GetThemeFontSize("bold_italics_font_size");
+        _sceneHeadingSize = Heading.GetThemeFontSize("normal_font_size");
         EnsureTipLayerOrder();
-
-        if (Description != null)
-        {
-            ApplyDescriptionTheme();
-        }
-
-        if (bg != null)
-            bg.Position = Vector2.Zero;
-        SetPlateOuterOpacity(1f);
-
+        Description.Text = Heading.Text = string.Empty;
         Visible = false;
-
-        // Connect to size changed signal to update tooltip size
-        if (Description != null)
-        {
-            Description.Resized += OnDescriptionResized;
-        }
+        SetProcess(false);
+        GetViewport().SizeChanged += MarkLayoutDirty;
     }
 
-    private void OnDescriptionResized()
-    {
-        MarkLayoutDirty();
+    public override void _ExitTree() {
+        GetViewport().SizeChanged -= MarkLayoutDirty;
     }
 
-    public override void _Process(double delta)
-    {
-        base._Process(delta);
+    public override void _Process(double delta) {
+        if (_hiding || !Visible) return;
+        if (_layoutDirty) UpdateTooltipLayout();
+        if (FollowMouse || _positionDirty) UpdateTooltipPosition();
+        if (_overflow <= 0f) return;
 
-        // Only position if visible
-        if (!Visible)
-            return;
-
-        if (_layoutDirty)
-            UpdateTooltipLayout();
-
-        if (FollowMouse || _positionDirty)
-            UpdateTooltipPosition();
+        // Keep the heading fixed while long explanations and their icons travel together.
+        float travel = _overflow / 36f;
+        _scrollTime = (_scrollTime + (float)delta) % (travel + 3.6f);
+        float progress = Mathf.Clamp((_scrollTime - 1.8f) / travel, 0f, 1f);
+        Content.Position = new Vector2(0, -Mathf.Round(progress * _overflow));
+        ScrollMark.Position = new Vector2(bg.Size.X - 5f, BodyWindow.Position.Y
+            + (BodyWindow.Size.Y - ScrollMark.Size.Y) * progress).Round();
     }
 
-    /// <summary>
-    /// Get the actual tooltip size (description size)
-    /// </summary>
-    private Vector2 GetTooltipSize()
-    {
-        if (bg != null)
-            return bg.Size;
-
-        if (Description != null)
-            return Description.Size;
-
-        return Size;
+    public void SetText(string text, bool followMouse = true) {
+        ShowTooltip(text, followMouse, Vector2.Zero);
     }
 
-    /// <summary>
-    /// Calculate tooltip position relative to the anchor point, clamping to viewport bounds.
-    /// </summary>
-    private Vector2 CalculateAnchorPosition(
-        Vector2 anchorPos,
-        Vector2 tooltipSize,
-        Vector2 viewportSize
-    )
-    {
-        const float margin = 10f;
-
-        float x = anchorPos.X + AnchorOffset.X;
-        float y = anchorPos.Y + AnchorOffset.Y;
-
-        if (AnchorOffset.X < 0)
-            x -= tooltipSize.X;
-        if (AnchorOffset.Y < 0)
-            y -= tooltipSize.Y;
-
-        if (AnchorHeightRatio > 0f)
-            y -= tooltipSize.Y * AnchorHeightRatio;
-
-        float minX = margin;
-        float maxX = viewportSize.X - tooltipSize.X - margin;
-        float minY = margin;
-        float maxY = viewportSize.Y - tooltipSize.Y - margin;
-
-        // If the tooltip is larger than the viewport, avoid invalid Clamp(min > max).
-        x = maxX < minX ? minX : Mathf.Clamp(x, minX, maxX);
-        y = maxY < minY ? minY : Mathf.Clamp(y, minY, maxY);
-        return new Vector2(x, y);
-    }
-
-    /// <summary>
-    /// Set the tooltip text and make it visible
-    /// </summary>
-    public void SetText(string text, bool followMouse = true)
-    {
-        ShowTooltip(text, followMouse, manualAnchorPosition: default);
-    }
-
-    public void SetAnchorPosition(Vector2 globalPosition)
-    {
+    public void SetAnchorPosition(Vector2 globalPosition) {
         FollowMouse = false;
         _manualAnchorPosition = globalPosition;
         _positionDirty = true;
     }
 
-    public void PreloadText(string text)
-    {
-        if (Description == null)
-            return;
-
-        ApplyDescriptionTheme();
-        string normalizedText = text ?? string.Empty;
-        if (!string.Equals(_lastText, normalizedText, StringComparison.Ordinal))
-        {
-            Description.Text = ExtractBuffIconTags(normalizedText);
-            _lastText = normalizedText;
+    public void PreloadText(string text) {
+        text ??= string.Empty;
+        if (_lastText != text) {
+            _lastText = text;
+            int split = text.IndexOf('\n');
+            string first = split > 0 ? text[..split].TrimEnd() : string.Empty;
+            bool hasHeading = split < text.Length - 1 && IsStandaloneHeading(first, text);
+            Heading.Text = hasHeading ? first : string.Empty;
+            Description.Text = ExtractBuffIconTags(hasHeading ? text[(split + 1)..].TrimStart('\r', '\n') : text);
             RebuildBuffTooltipIcons();
             MarkLayoutDirty();
         }
-
-        if (_layoutDirty)
-            UpdateTooltipLayout();
+        if (_layoutDirty) UpdateTooltipLayout();
     }
 
-    public void RefreshTextSizeFromSettings()
-    {
-        ApplyDescriptionTheme();
+    private static bool IsStandaloneHeading(string first, string text) {
+        if (first.Length == 0 || first.Contains(BuffIconTagPrefix, StringComparison.Ordinal)) return false;
+
+        // A list of skill keywords has no overall heading. Keep the entries at the same level.
+        const string outline = "[outline_size=0]";
+        const string endOutline = "[/outline_size]";
+        if (first.StartsWith(outline, StringComparison.Ordinal) && first.EndsWith(endOutline, StringComparison.Ordinal)) {
+            if (text.Contains("\n\n" + outline, StringComparison.Ordinal)) return false;
+            first = first[outline.Length..^endOutline.Length];
+        }
+        if (first.StartsWith("[b]", StringComparison.Ordinal)) return first.EndsWith("[/b]", StringComparison.Ordinal);
+        const string endColor = "[/color]";
+        return first.StartsWith("[color=", StringComparison.Ordinal) && first.EndsWith(endColor, StringComparison.Ordinal)
+            && first.IndexOf(endColor, StringComparison.Ordinal) == first.Length - endColor.Length && first.Length < 80;
+    }
+
+    public void RefreshTextSizeFromSettings() {
         MarkLayoutDirty();
-        if (Visible)
-        {
+        if (Visible) {
             UpdateTooltipLayout();
             UpdateTooltipPosition();
         }
     }
 
-    /// <summary>
-    /// Hide the tooltip
-    /// </summary>
-    public void HideTooltip()
-    {
+    public void HideTooltip() {
+        if (!Visible || _hiding) return;
         _fadeTween?.Kill();
-
-        if (!Visible)
-        {
-            _positionDirty = true;
+        _hiding = true;
+        SetProcess(false);
+        if (FadeOutDuration <= 0f || !IsInsideTree()) {
+            Hide();
             return;
         }
-
-        if (FadeOutDuration <= 0f || !IsInsideTree())
-        {
-            Visible = false;
-            _positionDirty = true;
-            return;
-        }
-
         _fadeTween = CreateTween();
-        _fadeTween.SetParallel(true);
-        _fadeTween.TweenProperty(this, "modulate:a", 0f, FadeOutDuration)
-            .SetEase(Tween.EaseType.In)
-            .SetTrans(Tween.TransitionType.Quad);
-        TweenPlateOuterOpacity(_fadeTween, 0f, FadeOutDuration, Tween.EaseType.In);
-        _fadeTween.Chain().TweenCallback(
-            Callable.From(() =>
-            {
-                Visible = false;
-                _positionDirty = true;
-            })
-        );
+        _fadeTween.TweenProperty(this, "modulate:a", 0f, FadeOutDuration).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        _fadeTween.TweenCallback(Callable.From(Hide));
     }
 
-    /// <summary>
-    /// Set tooltip text and show it at a specific position
-    /// </summary>
-    public void ShowAtPosition(string text, Vector2 position)
-    {
-        ShowTooltip(text, followMouse: false, manualAnchorPosition: position);
+    public void ShowAtPosition(string text, Vector2 position) {
+        ShowTooltip(text, false, position);
     }
 
-    public void ShowPreloaded(bool followMouse = true, Vector2? manualAnchorPosition = null)
-    {
+    private void ShowTooltip(string text, bool followMouse, Vector2 anchor) {
+        PreloadText(text);
+        ShowPreloaded(followMouse, anchor);
+    }
+
+    public void ShowPreloaded(bool followMouse = true, Vector2? manualAnchorPosition = null) {
+        if (string.IsNullOrWhiteSpace(_lastText)) { HideTooltip(); return; }
         EnsureTipLayerOrder();
         FollowMouse = followMouse;
         _manualAnchorPosition = manualAnchorPosition ?? Vector2.Zero;
-        if (_layoutDirty)
-            UpdateTooltipLayout();
+        if (_layoutDirty) UpdateTooltipLayout();
         UpdateTooltipPosition();
+        if (Visible && !_hiding) return;
+
         _fadeTween?.Kill();
-        Modulate = new Color(1f, 1f, 1f, 0f);
-        SetPlateOuterOpacity(0f);
-        Visible = true;
-        _fadeTween = CreateTween();
-        _fadeTween.SetParallel(true);
-        _fadeTween.TweenProperty(this, "modulate:a", 1f, FadeInDuration)
-            .SetEase(Tween.EaseType.Out)
-            .SetTrans(Tween.TransitionType.Quad);
-        TweenPlateOuterOpacity(_fadeTween, 1f, FadeInDuration);
-    }
-
-    private void ShowTooltip(string text, bool followMouse, Vector2 manualAnchorPosition)
-    {
-        if (Description == null)
-            return;
-
-        EnsureTipLayerOrder();
-        FollowMouse = followMouse;
-        _manualAnchorPosition = manualAnchorPosition;
-        string normalizedText = text ?? string.Empty;
-        bool textChanged = false;
-        if (!string.Equals(_lastText, normalizedText, StringComparison.Ordinal))
-        {
-            ApplyDescriptionTheme();
-            Description.Text = ExtractBuffIconTags(normalizedText);
-            _lastText = normalizedText;
-            RebuildBuffTooltipIcons();
-            MarkLayoutDirty();
-            textChanged = true;
+        if (!Visible) {
+            Modulate = Colors.White with { A = 0f };
+            Accent.Scale = new Vector2(.12f, 1f);
+            _scrollTime = 0f;
         }
-
-        bool needsLayoutRefresh = _layoutDirty || textChanged;
-        if (needsLayoutRefresh)
-            UpdateTooltipLayout();
-
-        UpdateTooltipPosition();
-        _fadeTween?.Kill();
-        Modulate = new Color(1f, 1f, 1f, 0f);
-        SetPlateOuterOpacity(0f);
-        Visible = true;
-        _fadeTween = CreateTween();
-        _fadeTween.SetParallel(true);
-        _fadeTween.TweenProperty(this, "modulate:a", 1f, FadeInDuration)
-            .SetEase(Tween.EaseType.Out)
-            .SetTrans(Tween.TransitionType.Quad);
-        TweenPlateOuterOpacity(_fadeTween, 1f, FadeInDuration);
-        if (needsLayoutRefresh)
-            CallDeferred(nameof(RefreshTooltipAfterShow));
+        _hiding = false;
+        Show();
+        SetProcess(true);
+        _fadeTween = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quart);
+        _fadeTween.TweenProperty(this, "modulate:a", 1f, FadeInDuration);
+        _fadeTween.TweenProperty(Accent, "scale:x", 1f, .22f);
     }
 
-    private void RefreshTooltipAfterShow()
-    {
-        if (!Visible)
-            return;
-
-        MarkLayoutDirty();
-        UpdateTooltipLayout();
-        UpdateTooltipPosition();
+    private static float NaturalWidth(RichTextLabel label) {
+        label.AutowrapMode = TextServer.AutowrapMode.Off;
+        float width = label.GetContentWidth();
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return width + 2f;
     }
 
-    private void UpdateTooltipLayout()
-    {
-        if (Description == null)
-            return;
+    private static float FitHeight(RichTextLabel label, float width) {
+        label.Size = new Vector2(width, 1f);
+        label.Size = new Vector2(width, label.GetContentHeight() + 2f);
+        return label.Size.Y;
+    }
 
-        ApplyDescriptionTheme();
-        // Keep the scene's symmetric inset when callers change the padding.
-        Description.Position = ContentPadding * 0.5f;
-        float preferredContentWidth = GetPreferredContentWidth();
-        Description.CustomMinimumSize = new Vector2(preferredContentWidth, 0);
-        Description.Size = new Vector2(preferredContentWidth, 0);
+    private void UpdateTooltipLayout() {
+        int headingFont = UserSettings.ScaleTextFontSize(_sceneHeadingSize);
+        Heading.AddThemeFontSizeOverride("normal_font_size", headingFont);
+        Heading.AddThemeFontSizeOverride("bold_font_size", headingFont);
+        Description.AddThemeFontSizeOverride("normal_font_size", UserSettings.ScaleTextFontSize(_sceneFontSize));
+        Description.AddThemeFontSizeOverride("bold_font_size", UserSettings.ScaleTextFontSize(_sceneBoldFontSize));
+        Description.AddThemeFontSizeOverride("italics_font_size", UserSettings.ScaleTextFontSize(_sceneItalicsFontSize));
+        Description.AddThemeFontSizeOverride("bold_italics_font_size", UserSettings.ScaleTextFontSize(_sceneBoldItalicsFontSize));
 
-        float contentWidth = Math.Max(
-            Description.CustomMinimumSize.X,
-            Description.GetCombinedMinimumSize().X
-        );
-        float contentHeight = Math.Max(
-            Description.GetCombinedMinimumSize().Y,
-            Description.GetContentHeight()
-        );
-
-        if (contentWidth <= 0f)
-            contentWidth = Description.Size.X;
-        if (contentHeight <= 0f)
-            contentHeight = Description.Size.Y;
-
-        Description.Size = new Vector2(contentWidth, contentHeight);
-
-        if (bg != null)
-            bg.Size = new Vector2(contentWidth, contentHeight) + ContentPadding;
-
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        Vector2 inset = (ContentPadding * .5f).Round();
+        bool headed = Heading.Text.Length > 0;
+        float width = MinContentWidth;
+        if (FitMinWidthToText || width <= 0f) {
+            float natural = NaturalWidth(Description);
+            if (headed) natural = Math.Max(natural, NaturalWidth(Heading) + HeadingInset);
+            float autoWidth = Mathf.Clamp(natural, MinAutoContentWidth, Math.Max(MinAutoContentWidth, MaxAutoContentWidth));
+            width = Math.Max(width, autoWidth);
+        }
+        width = Math.Max(1f, Math.Min(Mathf.Ceil(width), viewport.X - 2f * Margin - ContentPadding.X));
+        float top = inset.Y;
+        Heading.Visible = Rule.Visible = headed;
+        if (headed) {
+            Heading.Position = inset + new Vector2(HeadingInset, 0f);
+            float height = FitHeight(Heading, Math.Max(1f, width - HeadingInset));
+            Rule.Position = new Vector2(inset.X, top + height + 8f);
+            Rule.Size = new Vector2(width, 1f);
+            Rule.GetNode<Line2D>("Mark").Position = new Vector2(6, -8f - Mathf.Round(height * .5f));
+            top = Rule.Position.Y + 11f;
+        }
+        float bodyHeight = FitHeight(Description, width);
+        float available = Math.Max(1f, viewport.Y - 2f * Margin - top - inset.Y);
+        BodyWindow.Position = new Vector2(inset.X, top);
+        BodyWindow.Size = new Vector2(width, Math.Min(bodyHeight, available));
+        Content.Position = Vector2.Zero;
+        bg.Size = new Vector2(width + ContentPadding.X, top + BodyWindow.Size.Y + inset.Y);
+        _overflow = bodyHeight - BodyWindow.Size.Y;
+        _scrollTime = 0f;
+        ScrollMark.Visible = _overflow > 0f;
+        if (ScrollMark.Visible) {
+            ScrollMark.Position = new Vector2(bg.Size.X - 5f, top);
+            ScrollMark.Size = new Vector2(2f, BodyWindow.Size.Y * BodyWindow.Size.Y / bodyHeight);
+        }
         PositionBuffTooltipIcons();
         _layoutDirty = false;
         _positionDirty = true;
     }
 
-    private void ApplyDescriptionTheme()
-    {
-        Description.CustomMinimumSize = new Vector2(GetPreferredContentWidth(), 0);
-        // Accessibility text scaling is the only runtime font adjustment.
-        Description.AddThemeFontSizeOverride("normal_font_size", UserSettings.ScaleTextFontSize(_sceneFontSize));
-        Description.AddThemeFontSizeOverride("bold_font_size", UserSettings.ScaleTextFontSize(_sceneBoldFontSize));
-        Description.AddThemeFontSizeOverride("italics_font_size", UserSettings.ScaleTextFontSize(_sceneItalicsFontSize));
-        Description.AddThemeFontSizeOverride("bold_italics_font_size", UserSettings.ScaleTextFontSize(_sceneBoldItalicsFontSize));
-    }
-
-    private float GetPreferredContentWidth()
-    {
-        float explicitMinWidth = Math.Max(0f, MinContentWidth);
-        if (!FitMinWidthToText)
-            return explicitMinWidth;
-
-        float textWidth = EstimateTextContentWidth(_lastText);
-        float autoMinWidth = Math.Max(0f, MinAutoContentWidth);
-        float autoMaxWidth = Math.Max(autoMinWidth, MaxAutoContentWidth);
-        float fittedWidth = Mathf.Clamp(textWidth, autoMinWidth, autoMaxWidth);
-        return Math.Max(explicitMinWidth, fittedWidth);
-    }
-
-    private float EstimateTextContentWidth(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-            return Math.Max(0f, MinAutoContentWidth);
-
-        int fontSize = UserSettings.ScaleTextFontSize(NormalFontSize);
-        float maxLineWidth = 0f;
-        float currentLineWidth = 0f;
-        bool readingTag = false;
-        for (int i = 0; i < text.Length; i++)
-        {
-            char character = text[i];
-            if (character == '[')
-            {
-                readingTag = true;
-                continue;
-            }
-            if (readingTag)
-            {
-                if (character == ']')
-                    readingTag = false;
-                continue;
-            }
-
-            if (character == '\r')
-                continue;
-            if (character == '\n')
-            {
-                maxLineWidth = Math.Max(maxLineWidth, currentLineWidth);
-                currentLineWidth = 0f;
-                continue;
-            }
-
-            currentLineWidth += GetEstimatedCharacterWidth(character, fontSize);
+    private void UpdateTooltipPosition() {
+        var viewport = GetViewport();
+        Vector2 anchor = FollowMouse ? viewport.GetMousePosition() : _manualAnchorPosition;
+        Vector2 bounds = viewport.GetVisibleRect().Size;
+        Vector2 size = bg.Size;
+        Vector2 pos = anchor + AnchorOffset;
+        if (AnchorOffset.X < 0) pos.X -= size.X;
+        if (AnchorOffset.Y < 0) pos.Y -= size.Y;
+        pos.Y -= size.Y * AnchorHeightRatio;
+        // Preserve explicit anchors. A pointer-following tip can flip to avoid covering its source.
+        if (FollowMouse) {
+            if (pos.X + size.X > bounds.X - Margin && anchor.X > bounds.X * .5f)
+                pos.X = anchor.X - Math.Abs(AnchorOffset.X) - size.X;
+            else if (pos.X < Margin && anchor.X < bounds.X * .5f)
+                pos.X = anchor.X + Math.Abs(AnchorOffset.X);
+            if (pos.Y + size.Y > bounds.Y - Margin && anchor.Y > bounds.Y * .5f)
+                pos.Y = anchor.Y - Math.Abs(AnchorOffset.Y) - size.Y;
+            else if (pos.Y < Margin && anchor.Y < bounds.Y * .5f)
+                pos.Y = anchor.Y + Math.Abs(AnchorOffset.Y);
         }
-
-        maxLineWidth = Math.Max(maxLineWidth, currentLineWidth);
-        return maxLineWidth + 2f;
-    }
-
-    private static float GetEstimatedCharacterWidth(char character, int fontSize)
-    {
-        if (char.IsWhiteSpace(character))
-            return fontSize * WhitespaceCharacterWidthRatio;
-        if (character <= 0x007f)
-            return fontSize * AsciiCharacterWidthRatio;
-        return fontSize * CjkCharacterWidthRatio;
-    }
-
-    private void UpdateTooltipPosition()
-    {
-        Viewport viewport = GetViewport();
-        if (viewport == null)
-            return;
-
-        Vector2 anchorPos = FollowMouse ? viewport.GetMousePosition() : _manualAnchorPosition;
-        Vector2 tooltipSize = GetTooltipSize();
-        Vector2 viewportSize = viewport.GetVisibleRect().Size;
-        Position = CalculateAnchorPosition(anchorPos, tooltipSize, viewportSize);
+        pos.X = Mathf.Clamp(pos.X, Margin, Math.Max(Margin, bounds.X - size.X - Margin));
+        pos.Y = Mathf.Clamp(pos.Y, Margin, Math.Max(Margin, bounds.Y - size.Y - Margin));
+        Position = pos.Round();
         _positionDirty = false;
     }
 
@@ -527,7 +375,7 @@ public partial class Tip : Control
             icon.ZIndex = 1;
             icon.Size = new Vector2(BuffTooltipIconSourceSize, BuffTooltipIconSourceSize);
             icon.Scale = Vector2.One * (BuffTooltipIconSize / BuffTooltipIconSourceSize);
-            AddChild(icon);
+            Content.AddChild(icon);
             _buffTooltipIcons.Add(icon);
         }
     }
@@ -608,30 +456,6 @@ public partial class Tip : Control
         _positionDirty = true;
     }
 
-    private void SetPlateOuterOpacity(float opacity)
-    {
-        if (PlateOuter == null)
-            return;
-
-        Color modulate = PlateOuter.SelfModulate;
-        modulate.A = Mathf.Clamp(opacity, 0f, 1f);
-        PlateOuter.SelfModulate = modulate;
-    }
-
-    private void TweenPlateOuterOpacity(
-        Tween tween,
-        float opacity,
-        float duration,
-        Tween.EaseType ease = Tween.EaseType.Out
-    )
-    {
-        if (tween == null || PlateOuter == null)
-            return;
-
-        tween.TweenProperty(PlateOuter, "self_modulate:a", opacity, duration)
-            .SetEase(ease)
-            .SetTrans(Tween.TransitionType.Quad);
-    }
 
     private void EnsureTipLayerOrder()
     {

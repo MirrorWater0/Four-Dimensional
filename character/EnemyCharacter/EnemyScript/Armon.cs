@@ -51,7 +51,7 @@ public partial class ArmonRegedit : EnemyRegedit
     {
         CharacterName = "Armon";
         PortaitPath = "res://asset/EnemyCharater/Armon.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/Armon.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/Armon.tscn";
         SkillIDs = [SkillID.ArmonAttack, SkillID.ArmonSpecial];
         // 第三轮护盾随机施加脆弱，由另外两名队友利用；不随机起始到后段。
         IntentionCycle = [random, SkillID.ArmonSpecial, SkillID.ArmonSurvive];

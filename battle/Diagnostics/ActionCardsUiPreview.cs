@@ -13,12 +13,6 @@ public partial class ActionCardsUiPreview : Control {
     public override async void _Ready() {
         GD.Print("[ActionCardsUiPreview] ready");
         _racks = [GetNode<ActionCardRack>("Echo"), GetNode<ActionCardRack>("Mariya"), GetNode<ActionCardRack>("Kasiya")];
-        foreach (var selected in _racks)
-            selected.CardPressed += _ => {
-                foreach (var other in _racks)
-                    if (other != selected)
-                        other.ClearPinnedPreview();
-            };
         foreach (int count in new[] { 2, 3, 4, 5 }) {
             int capturedCount = count;
             GetNode<Button>($"Controls/Count{count}").Pressed += () => Populate(capturedCount);
@@ -55,8 +49,8 @@ public partial class ActionCardsUiPreview : Control {
             ["破甲", "战意", "重击", "蓄力", "追猎"]
         ];
         string[][] pictures = [
-            ["Echo/BasicAttack", "Echo/EchoBasicSpecial", "Echo/BasicDefense", "Echo/BasicGuard", "Echo/BasicAttack"],
-            ["Mariya/BasicGuard", "Mariya/RebirthPrayer", "Mariya/SanctuaryForm", "Mariya/FinalGuard", "Mariya/CrystalGuard"],
+            ["Echo/BasicAttack", "Echo/EchoBasicSpecial", "Echo/BasicDefense", "Echo/ResonantWard", "Echo/BasicAttack"],
+            ["Mariya/BasicDefense", "Mariya/RebirthPrayer", "Mariya/SanctuaryForm", "Mariya/FinalGuard", "Mariya/CrystalGuard"],
             ["Kasiya/VulnerabilityStrike", "Kasiya/WarGodWill", "Kasiya/Smite", "Kasiya/Charge", "Kasiya/ReadyStance"]
         ];
         string[][] descriptions = [
@@ -148,7 +142,7 @@ public partial class ActionCardsUiPreview : Control {
         var rack = _racks[0];
         var first = new ActionCardRack.CardEntry(Skill.GetSkill(SkillID.BasicAttack));
         var second = new ActionCardRack.CardEntry(Skill.GetSkill(SkillID.BasicDefense));
-        var third = new ActionCardRack.CardEntry(Skill.GetSkill(SkillID.BasicGuard));
+        var third = new ActionCardRack.CardEntry(Skill.GetSkill(SkillID.BasicDefense));
         var slot0 = rack.GetNode<Control>("Cards/Card0");
         var slot2 = rack.GetNode<Control>("Cards/Card2");
         rack.SetCards([first]);

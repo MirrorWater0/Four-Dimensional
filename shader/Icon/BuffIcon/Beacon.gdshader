@@ -37,8 +37,8 @@ float ray_mask(vec2 point, float width, float length) {
     return body * fade;
 }
 
-void fragment() {
-    vec2 uv = UV - 0.5;
+vec4 buff_icon_sample(vec2 icon_uv) {
+    vec2 uv = icon_uv - 0.5;
     float time = TIME * animation_speed;
     float dist = length(uv);
     float aa = max(fwidth(dist), 0.0015);
@@ -73,5 +73,7 @@ void fragment() {
     float alpha = clamp(max(max(max(tower, roof), base), lantern) + beams * 0.58 + ring * 0.72 + glow * 0.20, 0.0, 1.0);
     alpha *= smoothstep(0.52, 0.44, dist);
 
-    COLOR *= vec4(rgb, alpha);
+    return vec4(rgb, alpha);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

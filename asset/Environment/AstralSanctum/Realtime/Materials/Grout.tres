@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://dmdex0ot54fgv"]
+
+[ext_resource type="Shader" uid="uid://c3lwiwmbdagcv" path="res://asset/Environment/AstralSanctum/Realtime/CourtMarble.gdshader" id="1"]
+
+[resource]
+resource_name = "Grout"
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/body = Vector3(0.095, 0.089, 0.081)
+shader_parameter/floor_brightness = 1.0
+shader_parameter/mortar = true
+shader_parameter/use_planar_reflection = false

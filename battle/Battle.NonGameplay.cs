@@ -10,13 +10,15 @@ public partial class Battle
 
     private sealed class EffectSourceContext
     {
-        public EffectSourceContext(int contextId, Character sourceCharacter, string actionName)
+        public EffectSourceContext(int contextId, Character sourceCharacter, string actionName, Skill card)
         {
+            Card = card;
             ContextId = contextId;
             SourceCharacter = sourceCharacter;
             ActionName = actionName;
         }
 
+        public Skill Card { get; }
         public int ContextId { get; }
         public Character SourceCharacter { get; }
         public string ActionName { get; }
@@ -110,10 +112,6 @@ public partial class Battle
     private const string RecordDamageColor = "#ff7b7b";
     private const string RecordHealColor = "#6bff8f";
     private const string RecordNeutralColor = "#d9e2f2";
-    [ExportGroup("Preview Layout")]
-    [Export] public Vector2 IncomingDamagePreviewOffset = new(0f, -300f);
-    private const float IncomingDamagePreviewFloatAmplitude = 20f;
-    private const float IncomingDamagePreviewFloatHalfDuration = 1.5f;
     private bool _recordInitialized;
     private bool _recordVisible;
     public bool IsBattleRecordOpen => _recordVisible;
@@ -128,8 +126,10 @@ public partial class Battle
     private readonly List<EffectSourceContext> _effectSourceStack = new();
     private readonly List<DamageRecordEntry> _damageRecords = new();
     private readonly Dictionary<Character, int> _playerDamageTotals = new();
-    private readonly Dictionary<ulong, VBoxContainer> _incomingDamagePreviewPanelsByTarget = new();
-    private readonly Dictionary<VBoxContainer, Tween> _incomingDamagePreviewTweens = new();
+    private readonly Dictionary<ulong, IncomingDamageReadout> _incomingDamageReadouts = new();
+    private HashSet<Character> _enemyAttackTargets = new();
+    internal event Action EnemyAttackTargetsChanged;
+    internal bool IsEnemyAttackTarget(Character character) => _enemyAttackTargets.Contains(character);
     private bool _suppressIncomingDamagePreview;
 
     public bool HasEffectSourceContext => _effectSourceStack.Count > 0;
@@ -168,81 +168,101 @@ public partial class Battle
             RefreshIncomingDamagePreview();
     }
 
-    private void RefreshIncomingDamagePreview()
+    private void RefreshIncomingDamagePreview(TurnEndAttackPreview[] outcomes = null)
     {
         UserSettings.EnsureLoaded();
-        if (_suppressIncomingDamagePreview || !UserSettings.ShowIncomingDamagePreview || !IsBattleAlive())
+        if (!IsBattleAlive())
         {
             HideIncomingDamagePreview();
             return;
         }
 
-        var incomingDamageEntries = BuildIncomingDamagePreviewEntries();
-        if (incomingDamageEntries.Length == 0)
+        // An executing intention still describes every hit, including those already applied.
+        // Keep tracking its targets, but only show the forecast while the player is planning.
+        bool showNumbers = !_suppressIncomingDamagePreview && UserSettings.ShowIncomingDamagePreview
+            && CanShowActionDamagePreview();
+        outcomes ??= showNumbers ? BuildActionOutcomePreview() : [];
+        var targets = new HashSet<Character>();
+        var entries = BuildIncomingDamagePreviewEntries(outcomes, targets);
+        if (!_enemyAttackTargets.SetEquals(targets))
+        {
+            _enemyAttackTargets = targets;
+            EnemyAttackTargetsChanged?.Invoke();
+        }
+        if (!showNumbers)
         {
             HideIncomingDamagePreview();
             return;
         }
 
         var usedTargets = new HashSet<ulong>();
-        foreach (Skill.PreviewEffectEntry entry in incomingDamageEntries)
+        foreach (var entry in entries)
         {
             Character target = entry.Target;
-            if (target == null || !GodotObject.IsInstanceValid(target))
+            if (target.Life <= 0)
                 continue;
-
-            usedTargets.Add(target.GetInstanceId());
-            VBoxContainer panel = GetOrCreateIncomingDamagePreviewPanel(target);
-            if (panel == null)
-                continue;
-
-            bool preservePosition = panel.Visible;
-            PreviewEffectDisplay.ShowPanel(
-                panel,
-                new[] { entry },
-                Vector2.Zero,
-                IncomingDamagePreviewOffset,
-                preservePosition: preservePosition
-            );
-            EnsureIncomingDamagePreviewFloat(
-                panel,
-                GetIncomingDamagePreviewFloatPhase(target),
-                restart: !preservePosition
-            );
+            ulong id = target.GetInstanceId();
+            usedTargets.Add(id);
+            if (!_incomingDamageReadouts.TryGetValue(id, out var readout) || !IsInstanceValid(readout))
+            {
+                readout = new IncomingDamageReadout();
+                target.LifeBar.AddChild(readout);
+                _incomingDamageReadouts[id] = readout;
+            }
+            readout.UpdateForecast(target, entry.Value, Math.Min(entry.Loss, target.Life), entry.BlockGained);
+            if (!target.IsPlayer) readout.SetDamageTooltip(entry.Outcome);
         }
 
-        PruneIncomingDamagePreviewPanels(usedTargets);
-    }
-
-    private static int GetIncomingDamagePreviewFloatPhase(Character target) =>
-        target?.PositionIndex ?? 0;
-
-    private void PruneIncomingDamagePreviewPanels(HashSet<ulong> usedTargets)
-    {
-        foreach (var pair in _incomingDamagePreviewPanelsByTarget.ToArray())
+        foreach (var (id, readout) in _incomingDamageReadouts.ToArray())
         {
-            VBoxContainer panel = pair.Value;
-            if (!GodotObject.IsInstanceValid(panel))
-            {
-                StopIncomingDamagePreviewFloat(panel);
-                _incomingDamagePreviewPanelsByTarget.Remove(pair.Key);
-                continue;
-            }
-
-            if (usedTargets.Contains(pair.Key))
-                continue;
-
-            panel.Visible = false;
-            StopIncomingDamagePreviewFloat(panel);
+            if (!IsInstanceValid(readout))
+                _incomingDamageReadouts.Remove(id);
+            else if (!usedTargets.Contains(id))
+                readout.Hide();
         }
     }
 
     private bool CanShowActionDamagePreview() => IsBattleAlive() && !HasBattleEnded()
         && IsResolvingPlayerTeamActionPhase && CharacterControl?.CanShowTurnEndAttackPreview == true;
 
-    private Skill.PreviewEffectEntry[] BuildIncomingDamagePreviewEntries()
+    private sealed class IncomingDamageForecast(Character target, TurnEndAttackPreview outcome = null)
     {
-        var totals = new Dictionary<Character, int>();
+        public Character Target { get; } = target;
+        public TurnEndAttackPreview Outcome { get; } = outcome;
+        public int Value { get; private set; } = outcome?.IncomingDamage ?? 0;
+        public int Loss { get; private set; } = outcome?.Damage ?? 0;
+        public int BlockGained { get; } = outcome?.BlockGained ?? 0;
+        private int _block = outcome?.RemainingBlock ?? target.Block;
+        private int _immunity = outcome?.RemainingImmunity ?? 0;
+
+        public void AddAttack(Skill.PreviewEffectEntry entry)
+        {
+            Value += entry.Value;
+            // A stack cancels one hit before block, not the whole skill. As in the action
+            // simulation, any division remainder belongs to the first hits of this step.
+            int hits = entry.HitCount;
+            int immuneHits = Math.Min(_immunity, hits);
+            _immunity -= immuneHits;
+            int prevented = (entry.Value / hits) * immuneHits + Math.Min(entry.Value % hits, immuneHits);
+            int damage = entry.Value - prevented;
+            int blocked = Math.Min(_block, damage);
+            _block -= blocked;
+            Loss += damage - blocked;
+        }
+    }
+
+    private IncomingDamageForecast[] BuildIncomingDamagePreviewEntries(
+        TurnEndAttackPreview[] outcomes = null, HashSet<Character> enemyTargets = null)
+    {
+        var totals = new Dictionary<Character, IncomingDamageForecast>();
+        bool preserveHitOrder = false;
+        if (outcomes != null)
+            foreach (var outcome in outcomes)
+            {
+                // Enemy hits have already been resolved by the installed-card simulation.
+                totals[outcome.Target] = new IncomingDamageForecast(outcome.Target, outcome);
+                preserveHitOrder |= outcome.RemainingImmunity > 0;
+            }
         foreach (var source in GetIncomingDamagePreviewSources())
         {
             Character sourceCharacter = source?.SourceCharacter;
@@ -254,7 +274,9 @@ public partial class Battle
                 continue;
 
             skill.OwnerCharater = sourceCharacter;
-            foreach (Skill.PreviewEffectEntry entry in skill.GetPreviewEffectEntries())
+            // The hover summary combines unequal damage steps and loses their order.
+            var effects = preserveHitOrder ? skill.GetOrderedIntentionEffects() : skill.GetPreviewEffectEntries();
+            foreach (Skill.PreviewEffectEntry entry in effects)
             {
                 if (
                     entry.Kind != Skill.PreviewEffectKind.Damage
@@ -263,24 +285,26 @@ public partial class Battle
                     || !entry.Target.IsPlayer
                     || entry.Target.State != Character.CharacterState.Normal
                     || !Skill.IsCurrentlyHostileTargetable(sourceCharacter, entry.Target)
-                    || entry.Value <= 0
                 )
                 {
                     continue;
                 }
 
-                totals[entry.Target] = totals.TryGetValue(entry.Target, out int current)
-                    ? current + entry.Value
-                    : entry.Value;
+                // Targeting is independent of blocked damage and of friendly turn-end effects.
+                if (!sourceCharacter.IsPlayer && entry.Target.Life > 0)
+                    enemyTargets?.Add(entry.Target);
+                if (entry.Value < 0)
+                    continue;
+
+                if (!totals.TryGetValue(entry.Target, out var forecast))
+                    totals[entry.Target] = forecast = new IncomingDamageForecast(entry.Target);
+                forecast.AddAttack(entry);
             }
         }
 
-        return totals
-            .Where(pair => pair.Value > 0)
-            .OrderBy(pair => pair.Key.PositionIndex)
-            .Select(pair =>
-                Skill.PreviewEffectEntry.Damage(pair.Key, pair.Value, 1, 1, source: null)
-            )
+        return totals.Values
+            .Where(entry => entry.Value > 0)
+            .OrderBy(entry => entry.Target.PositionIndex)
             .ToArray();
     }
 
@@ -349,111 +373,15 @@ public partial class Battle
 
     private void HideIncomingDamagePreview()
     {
-        foreach (VBoxContainer panel in _incomingDamagePreviewPanelsByTarget.Values)
-        {
-            if (!GodotObject.IsInstanceValid(panel))
-                continue;
-
-            panel.Visible = false;
-            StopIncomingDamagePreviewFloat(panel);
-        }
+        foreach (var readout in _incomingDamageReadouts.Values)
+            if (IsInstanceValid(readout)) readout.Hide();
     }
 
     private void FreeIncomingDamagePreviewLabels()
     {
-        foreach (VBoxContainer panel in _incomingDamagePreviewPanelsByTarget.Values)
-        {
-            if (GodotObject.IsInstanceValid(panel))
-            {
-                StopIncomingDamagePreviewFloat(panel);
-                panel.QueueFree();
-            }
-        }
-
-        _incomingDamagePreviewPanelsByTarget.Clear();
-        _incomingDamagePreviewTweens.Clear();
-    }
-
-    private void EnsureIncomingDamagePreviewFloat(
-        VBoxContainer panel,
-        int phaseIndex,
-        bool restart = false
-    )
-    {
-        if (panel == null || !GodotObject.IsInstanceValid(panel))
-            return;
-
-        if (
-            !restart
-            && _incomingDamagePreviewTweens.TryGetValue(panel, out Tween activeTween)
-            && GodotObject.IsInstanceValid(activeTween)
-        )
-        {
-            return;
-        }
-
-        StartIncomingDamagePreviewFloat(panel, phaseIndex);
-    }
-
-    private void StartIncomingDamagePreviewFloat(VBoxContainer panel, int phaseIndex)
-    {
-        if (panel == null || !GodotObject.IsInstanceValid(panel))
-            return;
-
-        StopIncomingDamagePreviewFloat(panel);
-
-        Vector2 basePosition = panel.Position;
-        Vector2 floatPosition = basePosition + new Vector2(0f, -IncomingDamagePreviewFloatAmplitude);
-        float phaseDelay = 0.12f * (phaseIndex % 3);
-
-        Tween tween = panel.CreateTween();
-        tween.SetLoops();
-        if (phaseDelay > 0f)
-            tween.TweenInterval(phaseDelay);
-        tween
-            .TweenProperty(panel, "position", floatPosition, IncomingDamagePreviewFloatHalfDuration)
-            .SetEase(Tween.EaseType.InOut)
-            .SetTrans(Tween.TransitionType.Sine);
-        tween
-            .TweenProperty(panel, "position", basePosition, IncomingDamagePreviewFloatHalfDuration)
-            .SetEase(Tween.EaseType.InOut)
-            .SetTrans(Tween.TransitionType.Sine);
-
-        _incomingDamagePreviewTweens[panel] = tween;
-    }
-
-    private void StopIncomingDamagePreviewFloat(VBoxContainer panel)
-    {
-        if (panel == null)
-            return;
-
-        if (_incomingDamagePreviewTweens.TryGetValue(panel, out Tween tween))
-        {
-            if (GodotObject.IsInstanceValid(tween))
-                tween.Kill();
-            _incomingDamagePreviewTweens.Remove(panel);
-        }
-    }
-
-    private VBoxContainer GetOrCreateIncomingDamagePreviewPanel(Character target)
-    {
-        if (target == null || !GodotObject.IsInstanceValid(target))
-            return null;
-
-        ulong targetId = target.GetInstanceId();
-        if (
-            _incomingDamagePreviewPanelsByTarget.TryGetValue(targetId, out VBoxContainer panel)
-            && GodotObject.IsInstanceValid(panel)
-            && panel.GetParent() == target
-        )
-        {
-            return panel;
-        }
-
-        panel = PreviewEffectDisplay.CreatePanel(showRowBackground: false);
-        target.AddChild(panel);
-        _incomingDamagePreviewPanelsByTarget[targetId] = panel;
-        return panel;
+        foreach (var readout in _incomingDamageReadouts.Values)
+            if (IsInstanceValid(readout)) readout.QueueFree();
+        _incomingDamageReadouts.Clear();
     }
 
     private static Vector2 GetTargetScreenPosition(Character target)
@@ -577,10 +505,10 @@ public partial class Battle
             : character.CharacterName;
     }
 
-    public IDisposable PushEffectSource(Character sourceCharacter, string actionName = null)
+    public IDisposable PushEffectSource(Character sourceCharacter, string actionName = null, Skill card = null)
     {
         _effectSourceStack.Add(
-            new EffectSourceContext(++_nextEffectSourceContextId, sourceCharacter, actionName)
+            new EffectSourceContext(++_nextEffectSourceContextId, sourceCharacter, actionName, card)
         );
         return new EffectSourceScope(this);
     }
@@ -685,8 +613,12 @@ public partial class Battle
         return actor;
     }
 
-    private void AppendRecordLine(string line, bool indent = false)
+    private void AppendRecordLine(string line, bool indent = false, string kind = "effect", Character source = null, Character target = null, int amount = 0, int blocked = 0)
     {
+        if (kind != "effect" && kind != "damage" && (IsRecordingActions || IsHistoryPlayback)) {
+            var context = GetCurrentEffectSourceContext();
+            NoteCardSettlement(kind, context?.Card, source ?? context?.SourceCharacter, target, amount, blocked);
+        }
         var record = BattleRecord;
         if (record == null || string.IsNullOrWhiteSpace(line))
             return;
@@ -702,9 +634,17 @@ public partial class Battle
         );
     }
 
-    public void NotifyCharacterGainedStealth(Character target)
-    {
-        QueueBattleEffect(() => TriggerShadowOnStealthGainedAsync(target), "影：获得隐身触发");
+    internal IEnumerable<PlayerCharacter> ShadowFormOwnersForPlay(Skill skill) {
+        if (skill?.SkillType != Skill.SkillTypes.Attack || skill.OwnerCharater is not PlayerCharacter attacker
+            || !attacker.TriggersSkillUseEvents || attacker.BattleNode != this || HasBattleEnded() || !IsBattleAlive())
+            yield break;
+
+        foreach (var owner in GetTeamCharacters(true, includeSummons: false).OfType<PlayerCharacter>()) {
+            if (owner != attacker && GodotObject.IsInstanceValid(owner) && IsCharacterAlive(owner)
+                && owner.HasActiveStartActionBuff(Buff.BuffName.Invisible)
+                && owner.AttackBuffs.Any(buff => buff?.ThisBuffName == Buff.BuffName.Shadow && buff.Stack > 0))
+                yield return owner;
+        }
     }
 
     public void RecordDamage(
@@ -728,6 +668,7 @@ public partial class Battle
                 blockedDamage
             )
         );
+        NoteCardSettlement("damage", context?.Card, resolvedSource, target, actualDamage, blockedDamage);
         RecordPlayerDamageTotal(target, actualDamage);
         RecordAutomationEvent(
             "damage",
@@ -750,7 +691,7 @@ public partial class Battle
         if (blockedDamage > 0)
             line += $"(格挡吸收 [color={RecordNeutralColor}]{blockedDamage}[/color])";
 
-        AppendRecordLine(line, indent: true);
+        AppendRecordLine(line, true, "damage", resolvedSource, target, actualDamage, blockedDamage);
         if (actualDamage > 0)
             QueueBattleEffect(() => TriggerSanctuaryOnLifeChangedAsync(target), "圣域：生命变化");
     }
@@ -840,7 +781,7 @@ public partial class Battle
         string line = actualHeal > 0
             ? $"{sourceText} -> {targetText}  回复  [color={RecordHealColor}]{actualHeal}[/color] 点生命"
             : $"{sourceText} -> {targetText}  受到治疗（生命已满）";
-        AppendRecordLine(line, indent: true);
+        AppendRecordLine(line, true, "heal", source, target, actualHeal);
         RecordAutomationEvent(
             "heal",
             new Dictionary<string, object>
@@ -863,7 +804,7 @@ public partial class Battle
         string targetText = FormatRecordActor(target, RecordTargetColor, "未知目标");
         AppendRecordLine(
             $"{sourceText} -> {targetText}  获得  [color={RecordNeutralColor}]{blockGain}[/color] 点格挡",
-            indent: true
+            true, "block", source, target, blockGain
         );
         RecordAutomationEvent(
             "block_gain",
@@ -886,7 +827,7 @@ public partial class Battle
         string action = delta > 0 ? "获得" : "失去";
         AppendRecordLine(
             $"{sourceText} -> {targetText}  {action}  [color={RecordNeutralColor}]{Math.Abs(delta)}[/color] 点能量",
-            indent: true
+            true, "energy", source, target, delta
         );
         RecordAutomationEvent(
             "character_energy_change",
@@ -908,7 +849,7 @@ public partial class Battle
         string action = delta > 0 ? "获得" : "失去";
         AppendRecordLine(
             $"{sourceText} -> [color={RecordTargetColor}]玩家能量[/color]  {action}  [color={RecordNeutralColor}]{Math.Abs(delta)}[/color] 点能量",
-            indent: true
+            true, "energy", source, null, delta
         );
         RecordAutomationEvent(
             "player_energy_change",
@@ -936,7 +877,7 @@ public partial class Battle
         int amount = Math.Abs(delta);
         AppendRecordLine(
             $"{sourceText} -> {targetText}  {action}  [color={RecordNeutralColor}]{amount}[/color] 点{Skill.GetColoredPropertyLabel(type)}",
-            indent: true
+            true, "stat", source, target, delta
         );
 
         if (delta > 0)
@@ -967,7 +908,7 @@ public partial class Battle
         string targetText = FormatRecordActor(target, RecordTargetColor, "未知目标");
         AppendRecordLine(
             $"{sourceText} -> {targetText}  获得  [color={RecordNeutralColor}]{stacks}[/color] 层{buffName.GetDescription()}",
-            indent: true
+            true, "buff", source, target, stacks
         );
         RecordAutomationEvent(
             "buff_gain",
@@ -1032,7 +973,7 @@ public partial class Battle
             };
         AppendRecordLine(
             $"{sourceText} -> {targetText}  向{destination}塞入  [color={RecordNeutralColor}]{count}[/color] 张[color={RecordSkillColor}]{skillName}[/color]",
-            indent: true
+            true, "insert", source, target, count
         );
         RecordAutomationEvent(
             "status_card_insert",
@@ -1055,7 +996,7 @@ public partial class Battle
 
         string sourceText = FormatRecordSource(source);
         string targetText = FormatRecordActor(summon, RecordTargetColor, "召唤物");
-        AppendRecordLine($"{sourceText} -> {targetText}  召唤登场", indent: true);
+        AppendRecordLine($"{sourceText} -> {targetText}  召唤登场", true, "summon", source, summon);
         RecordAutomationEvent(
             "summon",
             new Dictionary<string, object>
@@ -1076,12 +1017,12 @@ public partial class Battle
             source ?? GetCurrentEffectSourceContext()?.SourceCharacter ?? CurrentActionCharacter;
         if (resolvedSource == null)
         {
-            AppendRecordLine($"{targetText}  进入濒死", indent: true);
+            AppendRecordLine($"{targetText}  进入濒死", true, "dying", target: target);
             return;
         }
 
         string sourceText = FormatRecordSource(source);
-        AppendRecordLine($"{sourceText} -> {targetText}  使其进入濒死", indent: true);
+        AppendRecordLine($"{sourceText} -> {targetText}  使其进入濒死", true, "dying", resolvedSource, target);
         RecordAutomationEvent(
             "dying",
             new Dictionary<string, object>
@@ -1172,66 +1113,16 @@ public partial class Battle
         }
     }
 
-    private async Task TriggerShadowOnStealthGainedAsync(Character target)
-    {
-        if (
-            target == null
-            || !GodotObject.IsInstanceValid(target)
-            || target.BattleNode != this
-            || HasBattleEnded()
-            || !IsBattleAlive()
-        )
-        {
-            return;
-        }
-
-        Character[] formOwners = GetTeamCharacters(true, includeSummons: true)
-            .Concat(GetTeamCharacters(false, includeSummons: true))
-            .Where(character =>
-                character != null
-                && GodotObject.IsInstanceValid(character)
-                && IsCharacterAlive(character)
-            )
-            .Where(character =>
-                character.AttackBuffs?.Any(buff =>
-                    buff != null
-                    && buff.ThisBuffName == Buff.BuffName.Shadow
-                    && buff.Stack > 0
-                ) == true
-            )
-            .ToArray();
-
-        for (int i = 0; i < formOwners.Length; i++)
-        {
-            Character formOwner = formOwners[i];
-            if (formOwner == null || !GodotObject.IsInstanceValid(formOwner) || !IsCharacterAlive(formOwner))
-                continue;
-
-            int shadowStacks =
-                formOwner
-                    .AttackBuffs?.Where(buff =>
-                        buff != null
-                        && buff.ThisBuffName == Buff.BuffName.Shadow
-                        && buff.Stack > 0
-                    )
-                    .Sum(buff => buff.Stack) ?? 0;
-            if (shadowStacks <= 0)
-                continue;
-
-            Buff.FlashTriggersOnOwner(formOwner, Buff.BuffName.Shadow);
-            using var _ = formOwner.BeginEffectSource(Buff.GetBuffDisplayName(Buff.BuffName.Shadow));
-            Character[] team = GetTeamCharacters(formOwner.IsPlayer, includeSummons: true).ToArray();
-            for (int j = 0; j < team.Length; j++)
-            {
-                Character ally = team[j];
-                if (ally == null || !GodotObject.IsInstanceValid(ally) || !IsCharacterAlive(ally))
-                    continue;
-
-                await ally.IncreaseProperties(PropertyType.Power, shadowStacks, formOwner);
+    internal async Task TriggerShadowOnCardPlayedAsync(Skill skill) {
+        foreach (var owner in ShadowFormOwnersForPlay(skill).ToArray()) {
+            Buff.FlashTriggersOnOwner(owner, Buff.BuffName.Shadow);
+            using var source = owner.BeginEffectSource(Buff.GetBuffDisplayName(Buff.BuffName.Shadow));
+            foreach (Character ally in GetTeamCharacters(isPlayer: true, includeSummons: true).ToArray()) {
+                if (HasBattleEnded() || !IsBattleAlive())
+                    return;
+                if (GodotObject.IsInstanceValid(ally) && IsCharacterAlive(ally))
+                    await ally.IncreaseProperties(PropertyType.Power, 1, owner);
             }
-
-            if (HasBattleEnded() || !IsBattleAlive())
-                return;
         }
     }
 

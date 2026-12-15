@@ -1,5 +1,18 @@
 public partial class MariyaSpecialSkill { }
 
+public partial class MariyaBasicSpecial : Skill
+{
+    public override SkillTypes SkillType => SkillTypes.Special;
+
+    public override string SkillName { get; set; } =
+        I18n.Tr("skill.mariya_basic_special.name", "治愈");
+
+    protected override SkillPlan BuildPlan()
+    {
+        return new SkillPlan(this, HealStep(V("Heal"), TargetReference.ManualFriendly));
+    }
+}
+
 public partial class QuietVeil : Skill
 {
     public override SkillRarity Rarity => SkillRarity.Uncommon;
@@ -146,6 +159,6 @@ public partial class SacredLink : Skill
 
     protected override SkillPlan BuildPlan()
     {
-        return new SkillPlan(this, PlayDrawPileCardStep(SkillTypes.none));
+        return new SkillPlan(this, ChooseNonAbilityDrawPileCardStep());
     }
 }

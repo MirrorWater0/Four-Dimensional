@@ -87,7 +87,8 @@ public static class CardPileOverlayUi
         string characterKey,
         int power,
         int survivability,
-        int playerIndex = -1
+        int playerIndex = -1,
+        bool fitDescription = false
     )
     {
         Skill skill = Skill.GetSkill(skillId);
@@ -100,7 +101,7 @@ public static class CardPileOverlayUi
         card.ConfigureDisplayScale(CardScale);
         card.AutoPressEffect = false;
         card.UseDefaultHoverEffect = true;
-        card.AutoAdjustDescriptionTextSize = false;
+        card.AutoAdjustDescriptionTextSize = fitDescription;
         card.PreviewCharacterName = characterName;
         card.PreviewCharacterKey = characterKey;
         card.Button.ToggleMode = false;

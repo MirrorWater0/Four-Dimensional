@@ -17,9 +17,9 @@ float aa_width(float sdf)
     return max(fwidth(sdf), 0.0015);
 }
 
-void fragment() {
+vec4 buff_icon_sample(vec2 icon_uv) {
     // 1. 坐标中心化 (范围 -0.5 到 0.5)
-    vec2 uv = UV - 0.5;
+    vec2 uv = icon_uv - 0.5;
     uv *= 0.8;
     // 时间变量
     float t = TIME * animation_speed;
@@ -84,5 +84,7 @@ void fragment() {
     // 圆滑地裁剪掉四个角的溢出
     final_alpha *= smoothstep(0.5, 0.35, length(uv));
 
-    COLOR *= vec4(final_rgb, final_alpha);
+    return vec4(final_rgb, final_alpha);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

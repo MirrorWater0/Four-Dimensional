@@ -5,6 +5,23 @@ using Godot;
 
 public partial class NightingaleSpecialSkill { }
 
+public partial class NightingaleBasicSpecial : Skill
+{
+    public override SkillTypes SkillType => SkillTypes.Special;
+
+    public override string SkillName { get; set; } =
+        I18n.Tr("skill.nightingale_basic_special.name", "隐藏");
+
+    protected override SkillPlan BuildPlan()
+    {
+        return new SkillPlan(
+            this,
+            ApplyBuffFriendly(Buff.BuffName.Invisible, V("InvisibleStacks")),
+            DrawCardsStep(V("DrawCount"))
+        );
+    }
+}
+
 public partial class VeilStep : Skill
 {
     private int InvisibleStacks => V(nameof(InvisibleStacks));
@@ -66,8 +83,8 @@ public partial class NightingaleEnergy : Skill
     {
         return new SkillPlan(
             this,
-            EnergyStep(V("EnergyGain")),
-            ModifyPropertyStep(PropertyType.Power, V("PowerGain"))
+            ApplyBuffHostile(Buff.BuffName.Vulnerable,1,HostileTargetReference.Manual),
+            EnergyStep(V("EnergyGain"))
         );
     }
 }
@@ -85,8 +102,7 @@ public partial class RequiemBloom : Skill
         return new SkillPlan(
             this,
             DrawCardsStep(V("DrawCount")),
-            DiscardCardsStep(V("DiscardCount")),
-            ModifyPropertyStep(PropertyType.Power, PowerGain,TargetReference.All)
+            DiscardCardsStep(V("DiscardCount"))
         );
     }
 }
@@ -102,8 +118,7 @@ public partial class LongNight : Skill
     {
         return new SkillPlan(
             this,
-            PlayDrawPileCardStep(SkillTypes.Attack),
-            PlayDrawPileCardStep(SkillTypes.Attack)
+            PlayDrawPileCardStep(SkillTypes.Attack, count: 2)
         );
     }
 }
@@ -153,7 +168,7 @@ public partial class SunMoonCycle : Skill
             ApplyBuffFriendly(
                 buffName: Buff.BuffName.ExtraDraw,
                 stacks: CardRefreshStacks,
-                target: TargetReference.All
+                target: TargetReference.Self
             )
         );
     }
@@ -230,5 +245,45 @@ public partial class BrightestMoment : Skill
         OwnerCharater.InvalidateBuffTooltipCache();
         OwnerCharater.BattleNode?.RetargetEnemyDamageIntentionsAfterInvisibleEnds(OwnerCharater);
         OwnerCharater.BattleNode?.NotifyHandPreviewContextChanged();
+    }
+}
+
+public partial class BladeDance : Skill
+{
+    private int BladeCount => V(nameof(BladeCount));
+
+    public override SkillTypes SkillType => SkillTypes.Special;
+
+    public override string SkillName { get; set; } = "刀刃之舞";
+
+    protected override SkillPlan BuildPlan()
+    {
+        return new SkillPlan(
+            this,
+            AddCardsToHandStep(SkillID.Blade, BladeCount,TargetReference.ManualFriendly)
+        );
+    }
+}
+
+public partial class WardGift : Skill
+{
+    private int BaseBlock => V(nameof(BaseBlock));
+    private int BrokenStacks => V(nameof(BrokenStacks));
+
+    public override SkillTypes SkillType => SkillTypes.Special;
+
+    public override string SkillName { get; set; } = "护障转赠";
+
+    protected override SkillPlan BuildPlan()
+    {
+        return new SkillPlan(
+            this,
+            BlockStep(target: TargetReference.ManualFriendly, baseBlock: BaseBlock, multiplier: V("Multiplier")),
+            ApplyBuffFriendly(
+                buffName: Buff.BuffName.Broken,
+                stacks: BrokenStacks,
+                target: TargetReference.Self
+            )
+        );
     }
 }

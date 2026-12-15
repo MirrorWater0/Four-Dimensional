@@ -76,7 +76,7 @@ public partial class TurbineRegedit : EnemyRegedit
     {
         CharacterName = "Turbine";
         PortaitPath = "res://asset/EnemyCharater/Turbine.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/Turbine.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/Turbine.tscn";
         SkillIDs = [SkillID.TurbineAttack, SkillID.TurbineSurvive, SkillID.TurbineSpecial];
         // 支援邻位，冲击强化，随机调整后以超压额外打出攻击卡。
         IntentionCycle = [SkillID.TurbineSurvive, SkillID.TurbineAttack, random, SkillID.TurbineSpecial, SkillID.TurbineAttack];

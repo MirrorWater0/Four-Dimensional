@@ -34,9 +34,9 @@ float sd_isosceles(vec2 point, vec2 size)
     return distance * sign(sign_mask);
 }
 
-void fragment()
+vec4 buff_icon_sample(vec2 icon_uv)
 {
-    vec2 uv = UV - 0.5;
+    vec2 uv = icon_uv - 0.5;
     float time = TIME * animation_speed;
     float dist = length(uv);
     float aa = max(fwidth(dist), 0.0015);
@@ -82,5 +82,7 @@ void fragment()
     color += eye_color.rgb * eyes * 1.2;
     color += ember_color.rgb * smoke * 0.25;
 
-    COLOR *= vec4(color, alpha);
+    return vec4(color, alpha);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

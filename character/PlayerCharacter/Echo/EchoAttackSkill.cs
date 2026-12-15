@@ -1,6 +1,4 @@
-using System;
 using System.Linq;
-using System.Threading.Tasks;
 using Godot;
 
 public partial class SacredOnslaught : Skill
@@ -15,55 +13,36 @@ public partial class SacredOnslaught : Skill
     {
         return new SkillPlan(
             this,
-            AttackStep(
-                baseDamage: BaseDamage,
-                multiplier: V("Multiplier"),
-                times: V("HitCount")
-            ),
-            CustomStep(
-                _ =>
-                {
-                    ApplyVulnerableByTargetWeaken();
-                    return Task.CompletedTask;
-                },
-                _ =>
-                {
-                    return new[]
-                    {
-                        $"给予攻击目标等同于目标{Buff.BuffName.Weaken.GetDescription()}层数的{Buff.BuffName.Vulnerable.GetDescription()}。",
-                    }.Where(line => !string.IsNullOrWhiteSpace(line));
-                }
+            RepeatPerStep(
+                I18n.Tr(
+                    "skill.sacred_onslaught.text.repeat_condition",
+                    "己方每有1层伤害免疫"
+                ),
+                times: GetTeamDamageImmuneStacks,
+                baseTimes: 1,
+                loopSteps:
+                [
+                    AttackStep(baseDamage: BaseDamage, multiplier: V("Multiplier"), times: V("HitCount")),
+                ]
             )
         );
     }
 
-    private void ApplyVulnerableByTargetWeaken()
+    private int GetTeamDamageImmuneStacks()
     {
-        foreach (var target in GetAttackTargets())
-        {
-            if (
-                target == null
-                || !GodotObject.IsInstanceValid(target)
-                || target.State == Character.CharacterState.Dying
-            )
-            {
-                continue;
-            }
+        Character owner = OwnerCharater;
+        if (owner == null || !GodotObject.IsInstanceValid(owner) || owner.BattleNode == null)
+            return 0;
 
-            int weakenStacks = GetWeakenStacks(target);
-            if (weakenStacks <= 0)
-                continue;
-
-            HurtBuff.BuffAdd(Buff.BuffName.Vulnerable, target, weakenStacks, OwnerCharater);
-        }
+        return owner.BattleNode.GetTeamCharacters(owner.IsPlayer, includeSummons: true)
+            .Where(member => member != null
+                && GodotObject.IsInstanceValid(member)
+                && member.State != Character.CharacterState.Dying
+                && member.HurtBuffs != null)
+            .SelectMany(member => member.HurtBuffs)
+            .Where(buff => buff != null && buff.ThisBuffName == Buff.BuffName.DamageImmune && buff.Stack > 0)
+            .Sum(buff => buff.Stack);
     }
-
-    private static int GetWeakenStacks(Character target) =>
-        target
-            ?.AttackBuffs?.Where(buff =>
-                buff != null && buff.ThisBuffName == Buff.BuffName.Weaken && buff.Stack > 0
-            )
-            .Sum(buff => buff.Stack) ?? 0;
 }
 
 public partial class ResonantSlash : Skill
@@ -292,13 +271,8 @@ public class ReverbChain : Skill
     {
         return new SkillPlan(
             this,
-            TextStep(
-                I18n.Tr(
-                    "skill.reverb_chain.text.loop_by_allied_actions",
-                    "释放x次(x为本场战斗经过的回合数)。"
-                )
-            ),
-            WhileStep(
+            RepeatPerStep(
+                I18n.Tr("skill.reverb_chain.text.repeat_condition", "本场战斗每经过1回合"),
                 times: GetLoopTimes,
                 loopSteps: [AttackStep(baseDamage: BaseDamage, multiplier: V("Multiplier"), times: V("HitCount"))]
             )

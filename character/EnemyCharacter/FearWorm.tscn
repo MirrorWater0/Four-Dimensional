@@ -25,6 +25,7 @@ shader_parameter/tip_softness = 1.5
 [node name="FearWorm" unique_id=1123852147 node_paths=PackedStringArray("Sprite") instance=ExtResource("1_de7ns")]
 script = ExtResource("2_02sp4")
 Sprite = NodePath("SpineSprite")
+StageFootOffset = Vector2(0, 0)
 
 [node name="Sprite" parent="." index="7" unique_id=968479023]
 visible = false

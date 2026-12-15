@@ -1,0 +1,1253 @@
+{
+  "last_node_id": 114,
+  "last_link_id": 33,
+  "nodes": [
+    {
+      "type": "LoadImage",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            3,
+            14,
+            18,
+            21,
+            29
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.26.0",
+        "Node name for S&R": "LoadImage"
+      },
+      "id": 72,
+      "title": "A  ·  完整底图   1120 × 800",
+      "pos": [
+        40,
+        80
+      ],
+      "size": [
+        350,
+        354
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "widgets_values": [
+        "SacredOnslaught.plate.png",
+        "image"
+      ]
+    },
+    {
+      "type": "LoadImage",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            5,
+            15,
+            19,
+            22
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.26.0",
+        "Node name for S&R": "LoadImage"
+      },
+      "id": 74,
+      "title": "B  ·  Echo 原立绘裁图   固定",
+      "pos": [
+        40,
+        509
+      ],
+      "size": [
+        350,
+        370
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "widgets_values": [
+        "Echo.identity.png",
+        "image"
+      ]
+    },
+    {
+      "type": "LoadImage",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            7
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.26.0",
+        "Node name for S&R": "LoadImage"
+      },
+      "id": 75,
+      "title": "C  ·  白色重绘 / 黑色保留   对应 A",
+      "pos": [
+        40,
+        957
+      ],
+      "size": [
+        350,
+        345
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "widgets_values": [
+        "SacredOnslaught.style.png",
+        "image"
+      ]
+    },
+    {
+      "type": "UNETLoader",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.26.0",
+        "Node name for S&R": "UNETLoader"
+      },
+      "id": 55,
+      "title": "Krea 2 Turbo  ·  FP8",
+      "pos": [
+        500,
+        80
+      ],
+      "size": [
+        350,
+        95
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "widgets_values": [
+        "krea2_turbo_fp8_scaled.safetensors",
+        "default"
+      ]
+    },
+    {
+      "type": "LoraLoaderModelOnly",
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.26.0",
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "id": 71,
+      "title": "01  ·  身份约束",
+      "pos": [
+        500,
+        251
+      ],
+      "size": [
+        350,
+        108
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "widgets_values": [
+        "krea2_identity_edit_v2_r128.safetensors",
+        0.6
+      ]
+    },
+    {
+      "type": "LoraLoaderModelOnly",
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            10
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.26.0",
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "id": 107,
+      "title": "02  ·  统一笔触与色阶",
+      "pos": [
+        500,
+        432
+      ],
+      "size": [
+        350,
+        108
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "widgets_values": [
+        "kazutake-hazano_k2_v1.safetensors",
+        0.95
+      ]
+    },
+    {
+      "type": "CLIPLoader",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            17,
+            20
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.26.0",
+        "Node name for S&R": "CLIPLoader"
+      },
+      "id": 56,
+      "title": "Qwen3-VL  ·  图文条件",
+      "pos": [
+        500,
+        616
+      ],
+      "size": [
+        350,
+        110
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "widgets_values": [
+        "qwen3vl_4b_fp8_scaled.safetensors",
+        "krea2",
+        "default"
+      ]
+    },
+    {
+      "type": "VAELoader",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            4,
+            6,
+            13,
+            28
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.26.0",
+        "Node name for S&R": "VAELoader"
+      },
+      "id": 57,
+      "title": "Qwen Image VAE",
+      "pos": [
+        500,
+        811
+      ],
+      "size": [
+        350,
+        72
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "widgets_values": [
+        "qwen_image_vae.safetensors"
+      ]
+    },
+    {
+      "type": "VAEEncode",
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 3
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            8,
+            11
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEEncode",
+        "cnr_id": "comfy-core"
+      },
+      "id": 73,
+      "title": "A  ·  底图潜变量",
+      "pos": [
+        500,
+        954
+      ],
+      "size": [
+        350,
+        83
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "widgets_values": []
+    },
+    {
+      "type": "VAEEncode",
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 5
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 6
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            12
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEEncode",
+        "cnr_id": "comfy-core"
+      },
+      "id": 76,
+      "title": "B  ·  立绘潜变量",
+      "pos": [
+        500,
+        1098
+      ],
+      "size": [
+        350,
+        83
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "widgets_values": []
+    },
+    {
+      "type": "ImageToMask",
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            9,
+            31
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ImageToMask",
+        "cnr_id": "comfy-core"
+      },
+      "id": 77,
+      "title": "C  ·  取灰度值，不读取透明度",
+      "pos": [
+        500,
+        1241
+      ],
+      "size": [
+        350,
+        75
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "widgets_values": [
+        "red"
+      ]
+    },
+    {
+      "type": "SetLatentNoiseMask",
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 8
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            16,
+            26
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SetLatentNoiseMask",
+        "cnr_id": "comfy-core"
+      },
+      "id": 78,
+      "title": "限制采样范围",
+      "pos": [
+        955,
+        1195
+      ],
+      "size": [
+        435,
+        96
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "widgets_values": []
+    },
+    {
+      "type": "Krea2EditModelPatch",
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 10
+        },
+        {
+          "name": "source_latent",
+          "type": "LATENT",
+          "link": 11
+        },
+        {
+          "name": "source_latent_b",
+          "shape": 7,
+          "type": "LATENT",
+          "link": 12
+        },
+        {
+          "name": "ref_boost_mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": 13
+        },
+        {
+          "name": "source_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 14
+        },
+        {
+          "name": "source_image_b",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 15
+        },
+        {
+          "name": "target_latent",
+          "shape": 7,
+          "type": "LATENT",
+          "link": 16
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            23
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Krea2EditModelPatch",
+        "cnr_id": "comfyui-krea2edit",
+        "aux_id": "lbouaraba/comfyui-krea2edit",
+        "ver": "2.0.0"
+      },
+      "id": 79,
+      "title": "03  ·  A 锁构图，B 提供角色特征",
+      "pos": [
+        955,
+        80
+      ],
+      "size": [
+        435,
+        353
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "widgets_values": [
+        1.15,
+        1.0,
+        "fit",
+        "beside (right of target)",
+        "aligned (trained)"
+      ]
+    },
+    {
+      "type": "Krea2EditGroundedEncode",
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 17
+        },
+        {
+          "name": "image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 18
+        },
+        {
+          "name": "image_b",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 19
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            24
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Krea2EditGroundedEncode",
+        "cnr_id": "comfyui-krea2edit",
+        "aux_id": "lbouaraba/comfyui-krea2edit",
+        "ver": "2.0.0"
+      },
+      "id": 84,
+      "title": "04  ·  全组固定风格 + 本卡动作",
+      "pos": [
+        955,
+        509
+      ],
+      "size": [
+        435,
+        390
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "widgets_values": [
+        "4x0style. One continuous anime illustration. Image 1 is the finished scene: retain its camera, pose, silhouette, garment construction and spell lighting. Image 2 is the same adult Echo, for identity and costume only. Keep her pale violet eyes, silver-white hair, angular black feather headpiece, detached violet sleeves, charcoal gown and fine red cords. Change only the rendering: tapered cool ink, broad connected locks with lavender-gray shadow planes, two crisp values per cloth fold, restrained ivory edge light. Leave the smooth blue-gray architecture quiet. No new ornaments, lettering, frame or extra effects.",
+        768,
+        ""
+      ]
+    },
+    {
+      "type": "Krea2EditGroundedEncode",
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 20
+        },
+        {
+          "name": "image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 21
+        },
+        {
+          "name": "image_b",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 22
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            25
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Krea2EditGroundedEncode",
+        "cnr_id": "comfyui-krea2edit",
+        "aux_id": "lbouaraba/comfyui-krea2edit",
+        "ver": "2.0.0"
+      },
+      "id": 85,
+      "title": "空负向  ·  同一对参考图",
+      "pos": [
+        955,
+        970
+      ],
+      "size": [
+        435,
+        160
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "widgets_values": [
+        "",
+        768,
+        ""
+      ]
+    },
+    {
+      "type": "KSampler",
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 23
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 24
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 25
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 26
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            27
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSampler",
+        "cnr_id": "comfy-core"
+      },
+      "id": 110,
+      "title": "05  ·  单次局部风格化",
+      "pos": [
+        1495,
+        80
+      ],
+      "size": [
+        335,
+        310
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "widgets_values": [
+        1088049369132323,
+        "fixed",
+        8,
+        1,
+        "euler",
+        "simple",
+        0.34
+      ]
+    },
+    {
+      "type": "VAEDecode",
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 27
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 28
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            30
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode",
+        "cnr_id": "comfy-core"
+      },
+      "id": 111,
+      "title": "解码局部重绘",
+      "pos": [
+        1495,
+        476
+      ],
+      "size": [
+        335,
+        82
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "widgets_values": []
+    },
+    {
+      "type": "ImageCompositeMasked",
+      "inputs": [
+        {
+          "name": "destination",
+          "type": "IMAGE",
+          "link": 29
+        },
+        {
+          "name": "source",
+          "type": "IMAGE",
+          "link": 30
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 31
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            32
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ImageCompositeMasked",
+        "cnr_id": "comfy-core"
+      },
+      "id": 114,
+      "title": "06  ·  蒙版外恢复 A 原像素",
+      "pos": [
+        1495,
+        637
+      ],
+      "size": [
+        335,
+        160
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "widgets_values": [
+        0,
+        0,
+        false
+      ]
+    },
+    {
+      "type": "ImageScale",
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 32
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            33
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ImageScale",
+        "cnr_id": "comfy-core"
+      },
+      "id": 113,
+      "title": "07  ·  等比缩小   980 × 700",
+      "pos": [
+        1495,
+        877
+      ],
+      "size": [
+        335,
+        155
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "widgets_values": [
+        "lanczos",
+        980,
+        700,
+        "disabled"
+      ]
+    },
+    {
+      "type": "SaveImage",
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 33
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveImage",
+        "cnr_id": "comfy-core"
+      },
+      "id": 112,
+      "title": "08  ·  留存候选图",
+      "pos": [
+        1938,
+        80
+      ],
+      "size": [
+        510,
+        520
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "widgets_values": [
+        "EchoV3/SacredOnslaught"
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      55,
+      0,
+      71,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      71,
+      0,
+      107,
+      0,
+      "MODEL"
+    ],
+    [
+      3,
+      72,
+      0,
+      73,
+      0,
+      "IMAGE"
+    ],
+    [
+      4,
+      57,
+      0,
+      73,
+      1,
+      "VAE"
+    ],
+    [
+      5,
+      74,
+      0,
+      76,
+      0,
+      "IMAGE"
+    ],
+    [
+      6,
+      57,
+      0,
+      76,
+      1,
+      "VAE"
+    ],
+    [
+      7,
+      75,
+      0,
+      77,
+      0,
+      "IMAGE"
+    ],
+    [
+      8,
+      73,
+      0,
+      78,
+      0,
+      "LATENT"
+    ],
+    [
+      9,
+      77,
+      0,
+      78,
+      1,
+      "MASK"
+    ],
+    [
+      10,
+      107,
+      0,
+      79,
+      0,
+      "MODEL"
+    ],
+    [
+      11,
+      73,
+      0,
+      79,
+      1,
+      "LATENT"
+    ],
+    [
+      12,
+      76,
+      0,
+      79,
+      2,
+      "LATENT"
+    ],
+    [
+      13,
+      57,
+      0,
+      79,
+      4,
+      "VAE"
+    ],
+    [
+      14,
+      72,
+      0,
+      79,
+      5,
+      "IMAGE"
+    ],
+    [
+      15,
+      74,
+      0,
+      79,
+      6,
+      "IMAGE"
+    ],
+    [
+      16,
+      78,
+      0,
+      79,
+      7,
+      "LATENT"
+    ],
+    [
+      17,
+      56,
+      0,
+      84,
+      0,
+      "CLIP"
+    ],
+    [
+      18,
+      72,
+      0,
+      84,
+      1,
+      "IMAGE"
+    ],
+    [
+      19,
+      74,
+      0,
+      84,
+      2,
+      "IMAGE"
+    ],
+    [
+      20,
+      56,
+      0,
+      85,
+      0,
+      "CLIP"
+    ],
+    [
+      21,
+      72,
+      0,
+      85,
+      1,
+      "IMAGE"
+    ],
+    [
+      22,
+      74,
+      0,
+      85,
+      2,
+      "IMAGE"
+    ],
+    [
+      23,
+      79,
+      0,
+      110,
+      0,
+      "MODEL"
+    ],
+    [
+      24,
+      84,
+      0,
+      110,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      25,
+      85,
+      0,
+      110,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      26,
+      78,
+      0,
+      110,
+      3,
+      "LATENT"
+    ],
+    [
+      27,
+      110,
+      0,
+      111,
+      0,
+      "LATENT"
+    ],
+    [
+      28,
+      57,
+      0,
+      111,
+      1,
+      "VAE"
+    ],
+    [
+      29,
+      72,
+      0,
+      114,
+      0,
+      "IMAGE"
+    ],
+    [
+      30,
+      111,
+      0,
+      114,
+      1,
+      "IMAGE"
+    ],
+    [
+      31,
+      77,
+      0,
+      114,
+      2,
+      "MASK"
+    ],
+    [
+      32,
+      114,
+      0,
+      113,
+      0,
+      "IMAGE"
+    ],
+    [
+      33,
+      113,
+      0,
+      112,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [
+    {
+      "title": "输入  ·  只替换 A 与 C",
+      "bounding": [
+        15,
+        -12,
+        398,
+        1354
+      ],
+      "color": "#477974",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "权重与编码",
+      "bounding": [
+        470,
+        -12,
+        409,
+        1354
+      ],
+      "color": "#515f80",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "双图参考",
+      "bounding": [
+        925,
+        -12,
+        495,
+        1354
+      ],
+      "color": "#6d5986",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "重绘与保护",
+      "bounding": [
+        1465,
+        -12,
+        395,
+        1080
+      ],
+      "color": "#87664f",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "候选卡图",
+      "bounding": [
+        1908,
+        -12,
+        570,
+        650
+      ],
+      "color": "#477974",
+      "font_size": 22,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.51,
+      "offset": [
+        50,
+        65
+      ]
+    }
+  },
+  "version": 0.4
+}

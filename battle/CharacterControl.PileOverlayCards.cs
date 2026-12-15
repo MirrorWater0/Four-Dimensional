@@ -69,6 +69,7 @@ public partial class CharacterControl
         card.Modulate = SkillButton.EnabledModulate;
         card.Scale = Vector2.One;
         card.SetTransientPointerInputDisabled(false, refreshHoverWhenEnabled: true);
+        RegisterPileEntranceSlot(holder, kind, cardIndex, totalCards);
     }
 
     private static int CountShatterSlashCardsInSections(
@@ -293,6 +294,7 @@ public partial class CharacterControl
 
     private void ClearPileOverlayCards()
     {
+        ClearPileEntrance();
         _pileOverlayVirtualGrids.Clear();
         ClearAllPileSelectionCardBindings();
         if (_pileOverlaySections != null && GodotObject.IsInstanceValid(_pileOverlaySections))

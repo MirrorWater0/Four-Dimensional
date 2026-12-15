@@ -34,21 +34,18 @@ public partial class SpaceStationShop : Control
     private const float ModuleItemExitOffsetX = 28f;
     private const float ModuleItemExitOffsetY = 8f;
     private const float StatPanelHoverDuration = 0.14f;
-    private const float CatalogOfferHoverDuration = 0.12f;
-    private const float CatalogOfferHoverScale = 1.06f;
     private const float PriceFeedbackPulseScale = 1.06f;
     private const float PriceFeedbackPulseDuration = 0.12f;
     private const float OfferPurchasePulseDuration = 0.18f;
     private const float OfferRejectPulseDuration = 0.16f;
-    private static readonly Vector2 CompactCatalogTileSize = new(92f, 118f);
-    private static readonly Vector2 CompactCatalogIconFrameSize = new(72f, 72f);
-    private static readonly Vector2 CardRemovalServiceTileSize = new(296f, 68f);
-    private static readonly Vector2 SkillCardBaseDisplaySize = new(250f, 400f);
+    private static readonly PackedScene CatalogRowScene = GD.Load<PackedScene>("res://Shop/CatalogOffer.tscn");
+    private static readonly Vector2 CardRemovalServiceTileSize = new(296f, 72f);
+    private static readonly Vector2 SkillCardBaseDisplaySize = new(240f, 370f);
     private static readonly Color PriceFeedbackColor = new(1f, 0.16f, 0.12f, 1f);
     private static readonly Color OfferPurchasePulseColor = new(0.72f, 1.24f, 0.92f, 1f);
     private static readonly Color OfferRejectPulseColor = new(1.35f, 0.62f, 0.58f, 1f);
-    private static readonly Color CatalogPriceAvailableColor = new(0.9f, 0.91f, 0.95f, 0.98f);
-    private static readonly Color CatalogPriceUnavailableColor = new(0.56f, 0.58f, 0.64f, 0.9f);
+    private static readonly Color CatalogPriceAvailableColor = new("ffdb91");
+    private static readonly Color CatalogPriceUnavailableColor = new("cd9190");
     private static readonly ItemID[] PotionCatalog =
     [
         ItemID.Health,
@@ -143,93 +140,96 @@ public partial class SpaceStationShop : Control
         public Control View;
         public SkillCard Card;
         public Label PriceLabel;
+        public Label SoldLabel;
     }
 
-    private Button CloseButton => field ??= GetNode<Button>("Panel/Decor/CloseButton");
-    private ColorRect BG => field ??= GetNode<ColorRect>("BG");
-    private Control PanelNode => field ??= GetNode<Control>("Panel");
-    private Control ModulePanelNode => field ??= GetNode<Control>("Panel/MainLayout/ModulePanel");
-    private Control MainLayoutNode => field ??= GetNode<Control>("Panel/MainLayout");
-    private Control DecorNode => field ??= GetNode<Control>("Panel/Decor");
-    private Control ContentAreaNode => field ??= GetNode<Control>("Panel/MainLayout/ContentArea");
-    private Control HeaderBackplate => field ??= GetNode<Control>("Panel/Decor/HeaderBackplate");
-    private Control HeaderNode => field ??= GetNode<Control>("Panel/Decor/Header");
+    private Button CloseButton => field ??= GetNode<Button>("Mount/Panel/Decor/CloseButton");
+    private Control BG => field ??= GetNode<Control>("BG");
+    private Control PanelNode => field ??= GetNode<Control>("Mount/Panel");
+    private Control ModulePanelNode => field ??= GetNode<Control>("Mount/Panel/MainLayout/ModulePanel");
+    private Control MainLayoutNode => field ??= GetNode<Control>("Mount/Panel/MainLayout");
+    private Control DecorNode => field ??= GetNode<Control>("Mount/Panel/Decor");
+    private Control ContentAreaNode => field ??= GetNode<Control>("Mount/Panel/MainLayout/ContentArea");
+    private Control HeaderNode => field ??= GetNode<Control>("Mount/Panel/Decor/Header");
     private Button StatModuleButton =>
         field ??= GetNode<Button>(
-            "Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons/StatButton"
+            "Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons/StatButton"
         );
     private Button SkillModuleButton =>
         field ??= GetNode<Button>(
-            "Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons/SkillButton"
+            "Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons/SkillButton"
         );
     private Button RelicModuleButton =>
         field ??= GetNode<Button>(
-            "Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons/RelicButton"
+            "Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons/RelicButton"
         );
     private Button PotionModuleButton =>
         field ??= GetNode<Button>(
-            "Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons/PotionButton"
+            "Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons/PotionButton"
         );
     private Control ModuleSelector =>
-        field ??= GetNode<Control>("Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector");
+        field ??= GetNode<Control>("Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector");
     private PanelContainer ModuleSelectorThumb =>
         field ??= GetNode<PanelContainer>(
-            "Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/Thumb"
+            "Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/Thumb"
         );
-    private Label StatusLabel => field ??= GetNode<Label>("Panel/Decor/FooterHint");
-    private Label CatalogTitle => field ??= GetNode<Label>("Panel/Decor/CatalogTitle");
-    private Label CatalogHint => field ??= GetNode<Label>("Panel/Decor/CatalogHint");
-    private Control TopLine => field ??= GetNode<Control>("Panel/Decor/TopLine");
-    private Control FooterLine => field ??= GetNode<Control>("Panel/Decor/FooterLine");
+    private Label StatusLabel => field ??= GetNode<Label>("Mount/Panel/Decor/FooterHint");
+    private Label CatalogTitle => field ??= GetNode<Label>("Mount/Panel/Decor/CatalogTitle");
+    private Label CatalogHint => field ??= GetNode<Label>("Mount/Panel/Decor/CatalogHint");
+    private Control TopLine => field ??= GetNode<Control>("Mount/Panel/Decor/TopLine");
     private Control TopRow =>
-        field ??= GetNode<Control>("Panel/MainLayout/ContentArea/Sections/TopRow");
+        field ??= GetNode<Control>("Mount/Panel/MainLayout/ContentArea/Sections/TopRow");
     private Control StatPanel =>
         field ??= GetNode<Control>(
-            "Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn/StatPanel"
+            "Mount/Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn/StatPanel"
         );
     private GridContainer StatOffersContainer =>
         field ??= GetNode<GridContainer>(
-            "Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn/StatPanel/StatMargin/StatOffers"
+            "Mount/Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn/StatPanel/StatMargin/StatOffers"
         );
     private GridContainer RelicGrid =>
         field ??= GetNode<GridContainer>(
-            "Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/RelicViewport/RelicMargin/RelicGrid"
+            "Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/RelicViewport/RelicMargin/RelicGrid"
         );
     private GridContainer PotionGrid =>
         field ??= GetNode<GridContainer>(
-            "Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/PotionViewport/PotionMargin/PotionGrid"
+            "Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/PotionViewport/PotionMargin/PotionGrid"
         );
     private GridContainer SkillOffersContainer =>
         field ??= GetNode<GridContainer>(
-            "Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox/SkillOffers"
+            "Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox/SkillOffers"
         );
     private GridContainer BottomSkillOffersContainer =>
         field ??= GetNode<GridContainer>(
-            "Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox/BottomRow/BottomSkillOffers"
+            "Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox/BottomRow/BottomSkillOffers"
         );
     private GridContainer InlineCatalogGrid =>
         field ??= GetNode<GridContainer>(
-            "Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent/InlineCatalogGrid"
+            "Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent/InlineCatalogGrid"
         );
     private GridContainer InlinePotionGrid =>
         field ??= GetNode<GridContainer>(
-            "Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent/InlinePotionGrid"
+            "Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent/InlinePotionGrid"
         );
     private Control InlineCardRemovalServiceSlot =>
         field ??= GetNode<Control>(
-            "Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent/CardRemovalServiceSlot"
+            "Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent/CardRemovalServiceSlot"
         );
     private Control CatalogViewport => RelicViewport;
     private Control RelicViewport =>
         field ??= GetNode<Control>(
-            "Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/RelicViewport"
+            "Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/RelicViewport"
         );
     private Control PotionViewport =>
         field ??= GetNode<Control>(
-            "Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/PotionViewport"
+            "Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/PotionViewport"
         );
     private Control SkillPanel =>
-        field ??= GetNode<Control>("Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel");
+        field ??= GetNode<Control>("Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel");
+    private Label Balance => field ??= HeaderNode.GetNode<Label>("Balance/Amount");
+    private Tween _statusTween;
+    private int _displayedBalance;
+    private bool _itemSlotsAvailable;
     private Map MapNode => field ??= GetNodeOrNull<Map>("/root/Map");
     private PlayerResourceState ResourceState =>
         field ??= GetNodeOrNull<PlayerResourceState>("/root/Map/PlayerResourceState");
@@ -290,6 +290,9 @@ public partial class SpaceStationShop : Control
     {
         MouseFilter = MouseFilterEnum.Stop;
         SetProcessUnhandledInput(true);
+        Resized += FitShop;
+        FitShop();
+        BindShopLabels();
         ApplyMobileTouchLayout();
         CloseButton.Pressed += Close;
         WireModuleButtons();
@@ -320,9 +323,28 @@ public partial class SpaceStationShop : Control
         CallDeferred(nameof(BeginIntroAnimation));
     }
 
+    private void FitShop() => PartyPanelHeader.Fit(this, PanelNode);
+
+    private void BindShopLabels() {
+        HeaderNode.GetNode<Label>("HeaderTitle").Text = I18n.Tr("ui.shop.title", "空间站补给");
+        CloseButton.Text = I18n.Tr("ui.shop.leave", "离开");
+        SkillPanel.GetNode<Label>("../SkillTitle").Text = I18n.Tr("ui.shop.skills", "技能卡");
+        InlineCatalogGrid.GetNode<Label>("../../InlineCatalogTitle").Text = I18n.Tr("ui.shop.relics", "遗物");
+        InlinePotionGrid.GetNode<Label>("../PotionTitle").Text = I18n.Tr("ui.shop.items", "道具");
+        InlinePotionGrid.GetNode<Label>("../ServiceTitle").Text = I18n.Tr("ui.shop.service", "服务");
+    }
+
+    public override void _Process(double delta) {
+        if (!_skillOffersBuilt || _isClosing) return;
+        if (_displayedBalance == GetCurrentCurrency() && _itemSlotsAvailable == CanStoreItem()) return;
+
+        // The party HUD can change resources while the shop is open.
+        RefreshPrices();
+    }
+
     public override void _UnhandledInput(InputEvent inputEvent)
     {
-        if (!Visible || !MobilePlatform.IsCancelPress(inputEvent))
+        if (!Visible || _cardSelectOverlay?.Visible == true || !MobilePlatform.IsCancelPress(inputEvent))
             return;
 
         GetViewport()?.SetInputAsHandled();
@@ -607,13 +629,17 @@ public partial class SpaceStationShop : Control
             return;
         }
 
+        int topCount = GetTopRowCount(_skillOffers.Count);
+        int bottomCount = _skillOffers.Count - topCount;
+        BottomSkillOffersContainer.GetParent<Control>().Visible = bottomCount > 0;
+        BottomSkillOffersContainer.Columns = Math.Max(1, bottomCount);
         for (int i = 0; i < _skillOffers.Count; i++)
         {
             var offer = _skillOffers[i];
             if (offer?.View == null || !GodotObject.IsInstanceValid(offer.View))
                 continue;
 
-            var target = SkillOffersContainer;
+            var target = i < topCount ? SkillOffersContainer : BottomSkillOffersContainer;
             if (offer.View.GetParent() == target)
                 continue;
 
@@ -644,6 +670,12 @@ public partial class SpaceStationShop : Control
             && offer.View != null
             && GodotObject.IsInstanceValid(offer.View)
         );
+    }
+
+    private int GetTopRowCount(int total) {
+        int columns = SkillOffersContainer.Columns;
+        // Keep short rows centered, without limiting taller inventories to two rows.
+        return total > columns && total <= 2 * columns ? (total + 1) / 2 : total;
     }
 
     private static void CopyModuleRootLayout(Control source, Control target)
@@ -809,6 +841,9 @@ public partial class SpaceStationShop : Control
                 UpdateSkillOfferColumns();
             else
                 SkillOffersContainer.Columns = GetSinglePageTopSkillOfferCount(characterCount);
+            int topCount = SinglePageLayoutEnabled
+                ? GetTopRowCount(characterCount * SkillOffersPerCharacter)
+                : GetSinglePageTopSkillOfferCount(characterCount);
             BottomSkillOffersContainer.Columns = SkillOffersPerCharacter;
 
             for (int playerIndex = 0; playerIndex < characterCount; playerIndex++)
@@ -826,21 +861,14 @@ public partial class SpaceStationShop : Control
                     card.PointerHoverScaleMultiplier = 1.04f;
                     card.ConfigureDisplayScale(scale);
 
-                    var cardHolder = CreateSkillOfferCardHolder(card, cardSize, scale);
+                    var cardHolder = CreateSkillOfferCardHolder(card, cardSize, scale, out var soldLabel);
 
                     var priceLabel = CreateSkillOfferPriceLabel();
                     var tile = CreateSkillOfferTile(cardHolder, priceLabel, cardSize);
-                    var targetContainer = SinglePageLayoutEnabled
-                        || _skillOffers.Count < GetSinglePageTopSkillOfferCount(characterCount)
+                    var targetContainer = _skillOffers.Count < topCount
                         ? SkillOffersContainer
                         : BottomSkillOffersContainer;
                     targetContainer.AddChild(tile);
-
-                    int animationIndex = _skillOffers.Count;
-                    card.CallDeferred(
-                        nameof(SkillCard.StartAnimation),
-                        0.04f * animationIndex + 0.08f
-                    );
 
                     var offer = new SkillOffer
                     {
@@ -850,6 +878,7 @@ public partial class SpaceStationShop : Control
                         View = tile,
                         Card = card,
                         PriceLabel = priceLabel,
+                        SoldLabel = soldLabel,
                     };
                     _skillOffers.Add(offer);
                     card.Button.Pressed += () => OnSkillOfferPressed(offer);
@@ -935,8 +964,8 @@ public partial class SpaceStationShop : Control
         var offer = new CatalogOffer
         {
             Kind = OfferKind.CardRemovalService,
-            Title = "战术清理",
-            Detail = "选择一张牌，从牌组中永久删除。",
+            Title = I18n.Tr("ui.shop.remove", "移除卡牌"),
+            Detail = I18n.Tr("ui.shop.remove_detail", "从牌组中永久移除一张牌。"),
             Price = price,
         };
         _catalogOffers.Add(offer);
@@ -967,145 +996,48 @@ public partial class SpaceStationShop : Control
         _statOffers.Add(offer);
     }
 
-    private void SetupRelicCard(CatalogOffer offer)
-    {
-        if (offer == null)
-            return;
-
-        var frame = new VBoxContainer
-        {
-            Name = $"RelicOffer{_catalogOffers.Count}",
-            CustomMinimumSize = CompactCatalogTileSize,
-            MouseFilter = MouseFilterEnum.Stop,
-            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            Alignment = BoxContainer.AlignmentMode.Center,
-        };
-        frame.AddThemeConstantOverride("separation", 6);
-
-        var iconHolder = new Control
-        {
-            CustomMinimumSize = CompactCatalogIconFrameSize,
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        frame.AddChild(iconHolder);
-
+    private void SetupRelicCard(CatalogOffer offer) {
         var icon = Relic.IconScene.Instantiate<ColorRect>();
         icon.Name = "RelicIcon";
-        icon.Color = Colors.White;
-        icon.MouseFilter = MouseFilterEnum.Ignore;
-        icon.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        icon.OffsetLeft = 6f;
-        icon.OffsetTop = 6f;
-        icon.OffsetRight = -6f;
-        icon.OffsetBottom = -6f;
-        var label = icon.GetNodeOrNull<Label>("Label");
-        if (label != null)
+        if (icon.GetNodeOrNull<Label>("Label") is { } label)
             label.Text = Relic.FormatCountLabel(GetRelicAddAmount(offer.RelicId));
-        var panel = icon.GetNodeOrNull<Panel>("Panel");
-        if (panel != null)
-            panel.Visible = false;
-        iconHolder.AddChild(icon);
-
+        icon.GetNodeOrNull<Panel>("Panel")?.Hide();
+        SetupCatalogRow(offer, icon, SinglePageLayoutEnabled ? InlineCatalogGrid : RelicGrid);
         ApplyRelicIconShader(icon, offer.RelicId);
-
-        var priceLabel = CreateCatalogPriceLabel();
-        frame.AddChild(priceLabel);
-
-        frame.GuiInput += @event =>
-        {
-            if (
-                @event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }
-            )
-                return;
-            OnCatalogOfferPressed(offer);
-        };
-        frame.Resized += () => UpdateCatalogOfferPivot(frame);
-        frame.MouseEntered += () =>
-        {
-            ShowRelicTip(offer);
-            AnimateCatalogOfferHover(frame, true);
-        };
-        frame.MouseExited += () =>
-        {
-            HideRelicTip();
-            AnimateCatalogOfferHover(frame, false);
-        };
-
-        RelicGrid.AddChild(frame);
-        offer.View = frame;
-        offer.IconRect = icon;
-        offer.PriceLabel = priceLabel;
     }
 
-    private void SetupPotionCard(CatalogOffer offer)
-    {
-        if (offer == null)
-            return;
-
-        var frame = new VBoxContainer
-        {
-            Name = $"PotionOffer{_catalogOffers.Count}",
-            CustomMinimumSize = CompactCatalogTileSize,
-            MouseFilter = MouseFilterEnum.Stop,
-            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            Alignment = BoxContainer.AlignmentMode.Center,
-        };
-        frame.AddThemeConstantOverride("separation", 8);
-
-        var iconHolder = new Control
-        {
-            CustomMinimumSize = CompactCatalogIconFrameSize,
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        frame.AddChild(iconHolder);
-
-        var icon = new ColorRect
-        {
-            Name = "PotionIcon",
-            Color = Colors.White,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        icon.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        icon.OffsetLeft = 10f;
-        icon.OffsetTop = 10f;
-        icon.OffsetRight = -10f;
-        icon.OffsetBottom = -10f;
+    private void SetupPotionCard(CatalogOffer offer) {
+        var icon = new ColorRect { Name = "PotionIcon" };
         ConsumeItem.ConfigureIcon(icon, offer.ItemId);
-        iconHolder.AddChild(icon);
+        SetupCatalogRow(offer, icon, SinglePageLayoutEnabled ? InlinePotionGrid : PotionGrid);
+    }
 
-        var priceLabel = CreateCatalogPriceLabel();
-        frame.AddChild(priceLabel);
-
-        frame.GuiInput += @event =>
-        {
-            if (
-                @event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }
-            )
-                return;
-            OnCatalogOfferPressed(offer);
-        };
-        frame.Resized += () => UpdateCatalogOfferPivot(frame);
-        frame.MouseEntered += () =>
-        {
-            ShowCatalogTip(BuildItemTooltip(offer));
-            AnimateCatalogOfferHover(frame, true);
-        };
-        frame.MouseExited += () =>
-        {
-            HideRelicTip();
-            AnimateCatalogOfferHover(frame, false);
-        };
-
-        PotionGrid.AddChild(frame);
-        offer.View = frame;
+    private void SetupCatalogRow(CatalogOffer offer, ColorRect icon, GridContainer grid) {
+        var row = CatalogRowScene.Instantiate<Control>();
+        row.Name = $"{offer.Kind}Offer{_catalogOffers.Count}";
+        row.GetNode<Label>("Name").Text = offer.Title;
+        row.AccessibilityName = offer.Title;
+        icon.MouseFilter = MouseFilterEnum.Ignore;
+        icon.CustomMinimumSize = Vector2.Zero;
+        row.GetNode<Control>("Icon").AddChild(icon);
+        icon.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        offer.View = row;
         offer.IconRect = icon;
-        offer.PriceLabel = priceLabel;
+        offer.PriceLabel = BindPriceIcon(row.GetNode<Label>("PriceBox/Price"));
+        grid.AddChild(row);
+        row.GuiInput += input => {
+            if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+                OnCatalogOfferPressed(offer);
+        };
+        row.MouseEntered += () => {
+            if (offer.Sold || _isClosing || _isTransitioning) return;
+            ShowCatalogTip(BuildOfferTooltip(offer));
+            AnimateCatalogOfferHover(row, true);
+        };
+        row.MouseExited += () => {
+            HideRelicTip();
+            AnimateCatalogOfferHover(row, false);
+        };
     }
 
     private void SetupCardRemovalServiceCard(CatalogOffer offer)
@@ -1115,9 +1047,12 @@ public partial class SpaceStationShop : Control
 
         var frame = GD.Load<PackedScene>("res://Shop/CardRemovalOffer.tscn").Instantiate<Button>();
         frame.Name = $"CardRemovalServiceOffer{_catalogOffers.Count}";
-        var priceLabel = frame.GetNode<Label>("Price");
+        frame.Text = offer.Title;
+        var priceLabel = BindPriceIcon(frame.GetNode<Label>("PriceBox/Price"));
         frame.Pressed += () => OnCatalogOfferPressed(offer);
-        frame.MouseEntered += () => ShowCatalogTip(BuildCardRemovalServiceTooltip(offer));
+        frame.MouseEntered += () => {
+            if (!offer.Sold && !_isClosing && !_isTransitioning) ShowCatalogTip(BuildOfferTooltip(offer));
+        };
         frame.MouseExited += HideRelicTip;
 
         Control target = SinglePageLayoutEnabled ? InlineCardRemovalServiceSlot : RelicGrid;
@@ -1237,42 +1172,14 @@ public partial class SpaceStationShop : Control
         };
     }
 
-    private void AnimateCatalogOfferHover(Control view, bool hovered)
-    {
-        if (view == null || !GodotObject.IsInstanceValid(view))
-            return;
-
-        if (_catalogOfferHoverTweens.TryGetValue(view, out var previousTween))
-        {
-            previousTween?.Kill();
-            _catalogOfferHoverTweens.Remove(view);
-        }
-
-        UpdateCatalogOfferPivot(view);
-        if (hovered)
-            view.ZIndex = 20;
-
-        var tween = CreateTween();
+    private void AnimateCatalogOfferHover(Control view, bool hovered) {
+        KillCatalogOfferHoverTween(view);
+        var tween = view.CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
         _catalogOfferHoverTweens[view] = tween;
-        tween.SetEase(Tween.EaseType.Out);
-        tween.SetTrans(Tween.TransitionType.Cubic);
-        float targetScale = hovered ? CatalogOfferHoverScale : 1.0f;
-        tween.TweenProperty(
-            view,
-            "scale",
-            new Vector2(targetScale, targetScale),
-            CatalogOfferHoverDuration
-        );
-        tween.Finished += () =>
-        {
-            if (
-                _catalogOfferHoverTweens.TryGetValue(view, out var activeTween)
-                && activeTween == tween
-            )
-                _catalogOfferHoverTweens.Remove(view);
-            if (!hovered && GodotObject.IsInstanceValid(view))
-                view.ZIndex = 0;
-        };
+        tween.TweenProperty(view.GetNode<Control>("Wash"), "modulate:a", hovered ? 1f : 0f, .14f);
+        var icon = view.GetNode<Control>("Icon");
+        icon.PivotOffset = icon.Size * .5f;
+        tween.TweenProperty(icon, "scale", Vector2.One * (hovered ? 1.09f : 1f), .16f);
     }
 
     private static void UpdateCatalogOfferPivot(Control view)
@@ -1452,7 +1359,8 @@ public partial class SpaceStationShop : Control
     private static Control CreateSkillOfferCardHolder(
         SkillCard card,
         Vector2 cardSize,
-        Vector2 scale
+        Vector2 scale,
+        out Label soldLabel
     )
     {
         var holder = new Control
@@ -1463,12 +1371,23 @@ public partial class SpaceStationShop : Control
             MouseFilter = MouseFilterEnum.Ignore,
         };
 
+        // The purchased card leaves this holder and flies into the deck.
+        soldLabel = new Label {
+            Name = "Sold", Visible = false, MouseFilter = MouseFilterEnum.Ignore,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
+        soldLabel.AddThemeFontSizeOverride("font_size", 18);
+        soldLabel.AddThemeColorOverride("font_color", new Color("85939f"));
+        soldLabel.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new Color(0.65f, .84f, .9f, .035f) });
+        holder.AddChild(soldLabel);
+        soldLabel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         card.Position = -0.5f * (Vector2.One - scale) * SkillCardBaseDisplaySize;
         holder.AddChild(card);
         return holder;
     }
 
-    private static VBoxContainer CreateSkillOfferTile(
+    private VBoxContainer CreateSkillOfferTile(
         Control cardHolder,
         Label priceLabel,
         Vector2 cardSize
@@ -1481,7 +1400,7 @@ public partial class SpaceStationShop : Control
             CustomMinimumSize = new Vector2(0f, cardSize.Y + 34f),
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        tile.AddThemeConstantOverride("separation", 14);
+        tile.AddThemeConstantOverride("separation", 9);
 
         var cardCenter = new CenterContainer
         {
@@ -1491,37 +1410,46 @@ public partial class SpaceStationShop : Control
         };
         cardCenter.AddChild(cardHolder);
         tile.AddChild(cardCenter);
-        tile.AddChild(priceLabel);
+        var priceBox = new HBoxContainer {
+            Name = "PriceBox", SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        priceBox.AddThemeConstantOverride("separation", 5);
+        priceBox.AddChild(priceLabel);
+        BindPriceIcon(priceLabel);
+        tile.AddChild(priceBox);
 
         return tile;
     }
 
-    private static Label CreateSkillOfferPriceLabel()
-    {
-        var label = new Label
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        label.AddThemeFontSizeOverride("font_size", 13);
-        label.AddThemeConstantOverride("outline_size", 2);
-        label.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.84f));
+    private static Label CreateSkillOfferPriceLabel() {
+        var label = new Label { Name = "Price", MouseFilter = MouseFilterEnum.Ignore };
+        label.AddThemeFontSizeOverride("font_size", 19);
         return label;
     }
 
-    private static Label CreateCatalogPriceLabel()
-    {
-        var label = new Label
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MouseFilter = MouseFilterEnum.Ignore,
+    private Label BindPriceIcon(Label label) {
+        var box = label.GetParent<HBoxContainer>();
+        var coin = new ColorRect {
+            Name = "Coin", CustomMinimumSize = new Vector2(18, 18),
+            Material = HeaderNode.GetNode<ColorRect>("Balance/Coin").Material,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore,
         };
-        label.AddThemeFontSizeOverride("font_size", 13);
-        label.AddThemeConstantOverride("outline_size", 2);
-        label.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.025f, 0.03f, 0.88f));
+        box.AddChild(coin);
+        box.MoveChild(coin, 0);
         return label;
+    }
+
+    private static void SetPrice(Label label, string text, Color color, bool showCoin = false) {
+        label.Text = text;
+        label.AddThemeColorOverride("font_color", color);
+        label.GetNode<Control>("../Coin").Visible = showCoin;
+    }
+
+    private void ShowOfferPrice(Label label, int basePrice) {
+        int price = GetShopOfferPrice(basePrice);
+        var color = GetCurrentCurrency() >= price ? CatalogPriceAvailableColor : CatalogPriceUnavailableColor;
+        SetPrice(label, price.ToString(), color, showCoin: true);
     }
 
     private async void OnStatOfferPressed(StatOffer offer)
@@ -1556,9 +1484,11 @@ public partial class SpaceStationShop : Control
         RefreshShopState();
     }
 
+    private bool CanInteract => !_isClosing && !_isTransitioning && _cardSelectOverlay?.Visible != true;
+
     private async void OnCatalogOfferPressed(CatalogOffer offer)
     {
-        if (offer == null || offer.Sold)
+        if (!CanInteract || offer == null || offer.Sold)
             return;
 
         if (offer.Kind == OfferKind.CardRemovalService)
@@ -1589,16 +1519,15 @@ public partial class SpaceStationShop : Control
         }
         if (!ApplyCatalogOffer(offer))
         {
+            SetCurrentCurrency(GetCurrentCurrency() + price);
             PlayOfferRejectFeedback(offer.View, offer.PriceLabel);
             return;
         }
 
         offer.Sold = true;
-        ApplyCatalogOfferSoldPlaceholder(offer);
         HideRelicTip();
-        SetStatus($"已购入：{offer.Title}");
-        Task acquireAnimation = PlayCatalogOfferAcquireAnimationAsync(offer, clickPosition);
-        _ = acquireAnimation;
+        SetStatus(string.Format(I18n.Tr("ui.shop.bought", "已购入：{0}"), offer.Title));
+        _ = PlayCatalogOfferAcquireAnimationAsync(offer, clickPosition);
         RefreshShopState();
     }
 
@@ -1618,24 +1547,25 @@ public partial class SpaceStationShop : Control
         var entries = GameInfo.BuildSelectableDeckCardEntries();
         if (entries.Count == 0)
         {
-            SetStatus("当前没有可删除的卡牌。");
+            SetStatus(I18n.Tr("ui.shop.no_cards", "无可删牌"));
             PlayOfferRejectFeedback(offer.View, offer.PriceLabel);
             RefreshShopState();
             return;
         }
 
         HideRelicTip();
-        SetStatus("请选择要删除的卡牌。");
+        SetStatus(string.Empty);
         EventCardSelection? selection = await SelectDeckCardForRemovalAsync(entries);
+        if (!GodotObject.IsInstanceValid(this) || _isClosing) return;
         if (!selection.HasValue)
         {
-            SetStatus("已取消战术清理。");
             RefreshShopState();
             return;
         }
 
         if (!TrySpendCurrency(price, offer.PriceLabel))
         {
+            HideCardSelection();
             PlayOfferRejectFeedback(offer.View, offer.PriceLabel);
             return;
         }
@@ -1646,20 +1576,20 @@ public partial class SpaceStationShop : Control
             selection.Value.SkillId,
             selection.Value.SourceCard
         );
+        if (!GodotObject.IsInstanceValid(this) || _isClosing) return;
         HideCardSelection();
 
         if (!result.Changed)
         {
             SetCurrentCurrency(GetCurrentCurrency() + price);
-            SetStatus("删除卡牌失败。");
+            SetStatus(I18n.Tr("ui.shop.remove_failed", "移除失败"));
             PlayOfferRejectFeedback(offer.View, offer.PriceLabel);
             RefreshShopState();
             return;
         }
 
         offer.Sold = true;
-        SetStatus(result.Message ?? "已删除卡牌。");
-        await PlayOfferPurchaseSuccessAsync(offer.View, offer.PriceLabel);
+        SetStatus(I18n.Tr("ui.shop.removed", "已移除卡牌"));
         RefreshShopState();
     }
 
@@ -1669,7 +1599,7 @@ public partial class SpaceStationShop : Control
     {
         var overlay = EnsureCardSelectOverlay();
         MoveChild(overlay, GetChildCount() - 1);
-        return await overlay.SelectOneAsync(entries, "请选择要删除的卡牌");
+        return await overlay.SelectOneAsync(entries, I18n.Tr("ui.shop.remove_select", "选择要移除的卡牌"));
     }
 
     private void HideCardSelection()
@@ -1694,7 +1624,7 @@ public partial class SpaceStationShop : Control
 
     private async void OnSkillOfferPressed(SkillOffer offer)
     {
-        if (offer == null || offer.Sold || offer.SkillId == null)
+        if (!CanInteract || offer == null || offer.Sold || offer.SkillId == null)
             return;
 
         var players = GameInfo.PlayerCharacters;
@@ -1709,6 +1639,7 @@ public partial class SpaceStationShop : Control
 
         SkillID skillId = offer.SkillId.Value;
         offer.Sold = true;
+        offer.Card.Button.Disabled = true;
         RefreshSkillOfferCard(offer);
 
         var result = await BattleReady.AcquireDeckCardAsync(
@@ -1717,23 +1648,17 @@ public partial class SpaceStationShop : Control
             skillId,
             offer.Card
         );
+        if (!GodotObject.IsInstanceValid(this) || _isClosing) return;
         if (!result.Changed)
         {
             SetCurrentCurrency(GetCurrentCurrency() + price);
             offer.Sold = false;
-            SetStatus("购入技能卡失败。");
+            SetStatus(I18n.Tr("ui.shop.failed", "购买失败"));
             RefreshShopState();
             return;
         }
 
-        var name =
-            GameInfo.PlayerCharacters != null
-            && offer.PlayerIndex >= 0
-            && offer.PlayerIndex < GameInfo.PlayerCharacters.Length
-                ? GameInfo.PlayerCharacters[offer.PlayerIndex].CharacterName
-                : "角色";
-        SetStatus($"已购入：{name} 的技能卡");
-        await PlayOfferPurchaseSuccessAsync(offer.View, offer.PriceLabel);
+        SetStatus(string.Format(I18n.Tr("ui.shop.bought", "已购入：{0}"), offer.SoldLabel.Text));
         RefreshShopState();
     }
 
@@ -1766,7 +1691,7 @@ public partial class SpaceStationShop : Control
             ),
             OfferKind.Item => ResourceState.PlayItemAcquireAnimationAsync(
                 offer.ItemId,
-                sourcePosition
+                offer.IconRect?.GetGlobalRect().GetCenter() ?? sourcePosition
             ),
             _ => Task.CompletedTask,
         };
@@ -1831,7 +1756,7 @@ public partial class SpaceStationShop : Control
         {
             bool hasSelectableCards = GameInfo.BuildSelectableDeckCardEntries().Count > 0;
             if (!hasSelectableCards)
-                SetStatus("当前没有可删除的卡牌。");
+                SetStatus(I18n.Tr("ui.shop.no_cards", "无可删牌"));
             return hasSelectableCards;
         }
 
@@ -1841,7 +1766,7 @@ public partial class SpaceStationShop : Control
         if (CanStoreItem())
             return true;
 
-        SetStatus($"道具栏已满，最多只能携带 {GameInfo.ItemsMaxCount} 个道具。");
+        SetStatus(I18n.Tr("ui.shop.full_detail", "道具栏已满"));
         RefreshShopState();
         return false;
     }
@@ -1858,10 +1783,7 @@ public partial class SpaceStationShop : Control
             return false;
 
         if (ResourceState != null)
-        {
-            ConsumeItem.AddItem(ResourceState, itemId, syncGameInfo: true);
-            return true;
-        }
+            return ConsumeItem.TryAddItem(ResourceState, itemId, syncGameInfo: true);
 
         GameInfo.Items ??= new List<ItemID>();
         GameInfo.Items.Add(itemId);
@@ -1875,7 +1797,7 @@ public partial class SpaceStationShop : Control
         int currency = GetCurrentCurrency();
         if (currency < price)
         {
-            SetStatus($"电力币不足，需要 {price}。");
+            SetStatus(string.Format(I18n.Tr("ui.shop.short", "还差 {0} 电力币"), price - currency));
             if (priceLabel != null)
                 PlayPriceInsufficientFeedback(priceLabel);
             else
@@ -1936,8 +1858,25 @@ public partial class SpaceStationShop : Control
             GameInfo.ElectricityCoin = value;
     }
 
+    private void RefreshBalance() {
+        _displayedBalance = GetCurrentCurrency();
+        _itemSlotsAvailable = CanStoreItem();
+        Balance.Text = _displayedBalance.ToString();
+    }
+
+    private void RefreshPrices() {
+        RefreshBalance();
+        foreach (var offer in _catalogOffers)
+            RefreshCatalogOfferCard(offer);
+        foreach (var offer in _skillOffers) {
+            if (!offer.Sold && offer.SkillId.HasValue && !offer.Card.Button.Disabled)
+                ShowOfferPrice(offer.PriceLabel, offer.Price);
+        }
+    }
+
     private void RefreshShopState()
     {
+        RefreshBalance();
         for (int i = 0; i < _statOffers.Count; i++)
             RefreshStatOfferCard(_statOffers[i]);
 
@@ -2010,88 +1949,41 @@ public partial class SpaceStationShop : Control
         }
     }
 
-    private void RefreshCatalogOfferCard(CatalogOffer offer)
-    {
-        if (offer?.View == null || !GodotObject.IsInstanceValid(offer.View))
-            return;
-
-        offer.View.Visible = true;
-        if (offer.Sold)
-        {
+    private void RefreshCatalogOfferCard(CatalogOffer offer) {
+        if (offer?.View == null || !GodotObject.IsInstanceValid(offer.View)) return;
+        if (offer.Sold) {
             ApplyCatalogOfferSoldPlaceholder(offer);
             return;
         }
 
-        int price = GetShopOfferPrice(offer.Price);
-        bool hasCurrency = GetCurrentCurrency() >= price;
-        if (offer.Kind == OfferKind.Relic)
-        {
-            offer.View.Modulate = hasCurrency ? Colors.White : new Color(0.76f, 0.78f, 0.84f, 0.7f);
-            SetCatalogOfferPriceLabel(offer, hasCurrency);
+        if (offer.Kind == OfferKind.Item && !CanStoreItem())
+            SetPrice(offer.PriceLabel, I18n.Tr("ui.shop.full", "已满"), CatalogPriceUnavailableColor);
+        else if (offer.Kind == OfferKind.CardRemovalService && GameInfo.BuildSelectableDeckCardEntries().Count == 0)
+            SetPrice(offer.PriceLabel, I18n.Tr("ui.shop.no_cards", "无可删牌"), CatalogPriceUnavailableColor);
+        else
+            ShowOfferPrice(offer.PriceLabel, offer.Price);
+    }
+
+    private void ApplyCatalogOfferSoldPlaceholder(CatalogOffer offer) {
+        var view = offer.View;
+        view.MouseFilter = MouseFilterEnum.Ignore;
+        KillCatalogOfferHoverTween(view);
+        if (view is Button button) button.Disabled = true;
+        else {
+            SetControlAlpha(view.GetNode<Control>("Wash"), 0f);
+            view.GetNode<Control>("Icon").Scale = Vector2.One;
+        }
+        SetControlAlpha(view, .55f);
+        SetPrice(offer.PriceLabel, I18n.Tr("ui.shop.sold", "已售"), new Color("bdc9d3"));
+    }
+
+    private void RefreshSkillOfferCard(SkillOffer offer) {
+        if (offer.Sold) {
+            offer.SoldLabel.Visible = true;
+            SetPrice(offer.PriceLabel, I18n.Tr("ui.shop.sold", "已售"), new Color("85939f"));
             return;
         }
-
-        if (offer.Kind is OfferKind.Item or OfferKind.CardRemovalService)
-        {
-            offer.View.MouseFilter = MouseFilterEnum.Stop;
-            bool canUse = offer.Kind != OfferKind.CardRemovalService
-                || GameInfo.BuildSelectableDeckCardEntries().Count > 0;
-            offer.View.Modulate = hasCurrency && canUse
-                ? Colors.White
-                : new Color(0.76f, 0.78f, 0.84f, 0.72f);
-
-            if (offer.Kind == OfferKind.CardRemovalService && !canUse)
-                SetCatalogOfferPriceLabel(
-                    offer,
-                    "无可删牌",
-                    CatalogPriceUnavailableColor
-                );
-            else
-                SetCatalogOfferPriceLabel(offer, hasCurrency && canUse);
-            return;
-        }
-
-    }
-
-    private void ApplyCatalogOfferSoldPlaceholder(CatalogOffer offer)
-    {
-        if (offer?.View == null || !GodotObject.IsInstanceValid(offer.View))
-            return;
-
-        offer.View.MouseFilter = MouseFilterEnum.Ignore;
-        KillCatalogOfferHoverTween(offer.View);
-        offer.View.Scale = Vector2.One;
-        offer.View.ZIndex = 0;
-        offer.View.Modulate = offer.View.Modulate with { A = 0.0f };
-    }
-
-    private static void SetCatalogOfferPriceLabel(CatalogOffer offer, bool hasCurrency)
-    {
-        if (offer?.PriceLabel == null || !GodotObject.IsInstanceValid(offer.PriceLabel))
-            return;
-
-        int price = GetShopOfferPrice(offer.Price);
-        SetCatalogOfferPriceLabel(
-            offer,
-            hasCurrency ? $"{price} 电力币" : $"需 {price} 电力币",
-            hasCurrency ? CatalogPriceAvailableColor : CatalogPriceUnavailableColor
-        );
-    }
-
-    private static void SetCatalogOfferPriceLabel(CatalogOffer offer, string text, Color color)
-    {
-        if (offer?.PriceLabel == null || !GodotObject.IsInstanceValid(offer.PriceLabel))
-            return;
-
-        offer.PriceLabel.Text = text ?? string.Empty;
-        offer.PriceLabel.AddThemeColorOverride(
-            "font_color",
-            color
-        );
-    }
-
-    private void RefreshSkillOfferCard(SkillOffer offer)
-    {
+        offer.SoldLabel.Visible = false;
         if (offer?.Card == null || !GodotObject.IsInstanceValid(offer.Card))
             return;
 
@@ -2112,8 +2004,8 @@ public partial class SpaceStationShop : Control
             card.Modulate = new Color(0.7f, 0.74f, 0.8f, 0.7f);
             if (tileView != null && GodotObject.IsInstanceValid(tileView))
                 tileView.Modulate = card.Modulate;
-            SetSkillOfferPriceLabel(
-                offer,
+            SetPrice(
+                offer.PriceLabel,
                 offer.PlayerIndex >= 0 ? "未上架" : "--",
                 new Color(0.6f, 0.62f, 0.68f, 0.76f)
             );
@@ -2131,7 +2023,7 @@ public partial class SpaceStationShop : Control
             card.Modulate = new Color(0.7f, 0.74f, 0.8f, 0.7f);
             if (tileView != null && GodotObject.IsInstanceValid(tileView))
                 tileView.Modulate = card.Modulate;
-            SetSkillOfferPriceLabel(offer, "不可用", new Color(0.62f, 0.64f, 0.7f, 0.74f));
+            SetPrice(offer.PriceLabel, "不可用", new Color(0.62f, 0.64f, 0.7f, 0.74f));
             return;
         }
 
@@ -2157,37 +2049,12 @@ public partial class SpaceStationShop : Control
         }
         card.SetSkill(skill);
 
-        int price = GetShopOfferPrice(offer.Price);
-        bool hasCurrency = GetCurrentCurrency() >= price;
-        // Insufficient currency is feedback, not a disabled state: the player
-        // can still click the card to see the shortage pulse and shake.
-        card.Button.Disabled = offer.Sold;
-        card.Modulate = offer.Sold ? new Color(0.72f, 0.76f, 0.84f, 0.65f) : Colors.White;
-        if (tileView != null && GodotObject.IsInstanceValid(tileView))
-            tileView.Modulate = card.Modulate;
-
+        card.Button.Disabled = false;
+        card.Modulate = Colors.White;
+        tileView.Modulate = Colors.White;
         card.CharacterName.Text = characterName;
-        if (offer.Sold)
-            card.NameLabel.Text = $"{skill.SkillName} [已售]";
-
-        SetSkillOfferPriceLabel(
-            offer,
-            offer.Sold ? "已售"
-                : hasCurrency ? $"{price} 电力币"
-                : $"需 {price} 电力币",
-            offer.Sold ? new Color(0.6f, 0.62f, 0.68f, 0.76f)
-                : hasCurrency ? CatalogPriceAvailableColor
-                : new Color(0.55f, 0.56f, 0.62f, 0.82f)
-        );
-    }
-
-    private static void SetSkillOfferPriceLabel(SkillOffer offer, string text, Color color)
-    {
-        if (offer?.PriceLabel == null || !GodotObject.IsInstanceValid(offer.PriceLabel))
-            return;
-
-        offer.PriceLabel.Text = text ?? string.Empty;
-        offer.PriceLabel.AddThemeColorOverride("font_color", color);
+        offer.SoldLabel.Text = skill.SkillName;
+        ShowOfferPrice(offer.PriceLabel, offer.Price);
     }
 
     private static StyleBoxFlat CreateStatOfferHoverStyle()
@@ -2206,14 +2073,6 @@ public partial class SpaceStationShop : Control
     private static void ApplyRelicIconShader(ColorRect icon, RelicID relicId)
     {
         Relic.ApplyIconVisual(icon, relicId);
-    }
-
-    private void ShowRelicTip(CatalogOffer offer)
-    {
-        if (offer == null)
-            return;
-
-        ShowCatalogTip(BuildRelicTooltip(offer));
     }
 
     private void ShowCatalogTip(string text)
@@ -2243,7 +2102,7 @@ public partial class SpaceStationShop : Control
         var layer = root.GetNodeOrNull<CanvasLayer>("TipLayer");
         if (layer == null)
         {
-            layer = new CanvasLayer { Layer = 8, Name = "TipLayer" };
+            layer = new CanvasLayer { Layer = Tip.TipLayerOrder, Name = "TipLayer" };
             root.AddChild(layer);
         }
 
@@ -2267,33 +2126,8 @@ public partial class SpaceStationShop : Control
         return _shopRelicTip;
     }
 
-    private static string BuildRelicTooltip(CatalogOffer offer)
-    {
-        var relic = new Relic(offer.RelicId);
-        string title = $"[color=#b78cff]{relic.RelicName}[/color]";
-        string effect = GlobalFunction.ColorizeNumbers(relic.RelicDescription);
-        return $"{title}\n{effect}";
-    }
-
-    private static string BuildItemTooltip(CatalogOffer offer)
-    {
-        string title = $"[color=#84d8ff]{ConsumeItem.GetItemName(offer.ItemId)}[/color]";
-        string effect = GlobalFunction.ColorizeNumbers(
-            ConsumeItem.GetItemDescription(offer.ItemId)
-        );
-        string carryHint =
-            $"[color=#9cdacf]Can carry up to {GameInfo.ItemsMaxCount} items[/color]";
-        return $"{title}\n{effect}\n{carryHint}";
-    }
-
-    private static string BuildCardRemovalServiceTooltip(CatalogOffer offer)
-    {
-        string title = "[color=#ffd27a]战术清理[/color]";
-        string effect = GlobalFunction.ColorizeNumbers(
-            offer?.Detail ?? "选择一张牌，从牌组中永久删除。"
-        );
-        return $"{title}\n{effect}";
-    }
+    private static string BuildOfferTooltip(CatalogOffer offer) =>
+        $"[b]{offer.Title}[/b]\n{GlobalFunction.ColorizeNumbers(offer.Detail)}";
 
     private static int GetRelicAddAmount(RelicID relicId)
     {
@@ -2392,9 +2226,15 @@ public partial class SpaceStationShop : Control
         return new Vector2(scale, scale);
     }
 
-    private void SetStatus(string text)
-    {
+    private void SetStatus(string text) {
+        _statusTween?.Kill();
         StatusLabel.Text = text ?? string.Empty;
+        SetControlAlpha(StatusLabel, 0f);
+        if (string.IsNullOrEmpty(text)) return;
+        _statusTween = CreateTween();
+        _statusTween.TweenProperty(StatusLabel, "modulate:a", 1f, .1f);
+        _statusTween.TweenInterval(1.35f);
+        _statusTween.TweenProperty(StatusLabel, "modulate:a", 0f, .2f);
     }
 
     private void WireModuleButtons()
@@ -2805,9 +2645,8 @@ public partial class SpaceStationShop : Control
             PotionViewport.Visible = false;
             SkillPanel.Visible = true;
             UpdateSkillOfferColumns();
-            BottomSkillOffersContainer.Columns = SkillOffersPerCharacter;
-            InlineCatalogGrid.Columns = 3;
-            InlinePotionGrid.Columns = 3;
+            InlineCatalogGrid.Columns = 1;
+            InlinePotionGrid.Columns = 1;
             SkillPanel.SizeFlagsVertical = SizeFlags.ExpandFill;
             ArrangeSinglePageOffers();
 
@@ -3108,151 +2947,58 @@ public partial class SpaceStationShop : Control
         }
     }
 
-    private void ApplyPreIntroVisualState()
-    {
-        SetControlAlpha(BG, 0.0f);
-        SetControlAlpha(PanelNode, 0.0f);
-
-        foreach (var item in GetAssemblyItems())
-            SetControlAlpha(item.Control, 0.0f);
-    }
-
-    private void RestoreAssemblyVisualState()
-    {
-        PanelNode.Position = _panelBasePosition;
-        PanelNode.Scale = Vector2.One;
-        SetControlAlpha(BG, 1.0f);
-        SetControlAlpha(PanelNode, 1.0f);
-
-        foreach (var item in GetAssemblyItems())
-        {
-            if (_assemblyBasePositions.TryGetValue(item.Control, out var basePos))
-                item.Control.Position = basePos;
-
-            SetControlAlpha(item.Control, 1.0f);
-        }
-
-        SnapModuleContentVisualState();
-    }
-
-    private void PlayIntroAnimation()
-    {
-        KillTransitionTween();
+    private void ApplyPreIntroVisualState() {
         _isTransitioning = true;
-        SetUiInteractive(false);
+        SetControlAlpha(PanelNode, 0f);
+        SetControlAlpha(BG, 0f);
+        _transitionTween = CreateTween();
+        _transitionTween.TweenProperty(BG, "modulate:a", 1f, .18f);
+    }
 
-        SetControlAlpha(BG, 0.0f);
-        PanelNode.Position = _panelBasePosition + new Vector2(0f, 28f);
-        PanelNode.Scale = new Vector2(0.97f, 0.97f);
-        SetControlAlpha(PanelNode, 0.0f);
-
-        foreach (var item in GetAssemblyItems())
-        {
-            if (!_assemblyBasePositions.TryGetValue(item.Control, out var basePos))
-                continue;
-
-            item.Control.Position = basePos + item.Offset;
-            SetControlAlpha(item.Control, 0.0f);
-        }
-
-        var tween = CreateTween();
+    private void PlayIntroAnimation() {
+        KillTransitionTween();
+        SetControlAlpha(PanelNode, 1f);
+        var tween = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
         _transitionTween = tween;
-        tween.SetParallel(true);
-        tween.SetEase(Tween.EaseType.Out);
-        tween.SetTrans(Tween.TransitionType.Cubic);
-        tween.TweenProperty(BG, "modulate:a", 1.0f, 0.26f);
-        tween.TweenProperty(PanelNode, "position", _panelBasePosition, 0.34f);
-        tween.TweenProperty(PanelNode, "scale", Vector2.One, 0.34f);
-        tween.TweenProperty(PanelNode, "modulate:a", 1.0f, 0.28f);
-
-        foreach (var item in GetAssemblyItems())
-        {
-            if (!_assemblyBasePositions.TryGetValue(item.Control, out var basePos))
-                continue;
-
-            tween.TweenProperty(item.Control, "position", basePos, 0.3f).SetDelay(item.Delay);
-            tween.TweenProperty(item.Control, "modulate:a", 1.0f, 0.24f).SetDelay(item.Delay);
+        tween.TweenProperty(BG, "modulate:a", 1f, .12f);
+        foreach (var item in GetAssemblyItems()) {
+            var position = _assemblyBasePositions[item.Control];
+            item.Control.Position = position + item.Offset;
+            SetControlAlpha(item.Control, 0f);
+            tween.TweenProperty(item.Control, "position", position, .22f).SetDelay(item.Delay);
+            tween.TweenProperty(item.Control, "modulate:a", 1f, .18f).SetDelay(item.Delay);
         }
+        for (int i = 0; i < _skillOffers.Count; i++)
+            _skillOffers[i].Card.StartAnimationWithDuration(.016f * i, .22f);
 
-        tween.Finished += () =>
-        {
-            if (_transitionTween != tween)
-                return;
-
+        tween.Finished += () => {
+            if (_transitionTween != tween) return;
             _transitionTween = null;
             _isTransitioning = false;
             SetUiInteractive(!_isClosing);
         };
     }
 
-    private void PlayCloseAnimation(Action onComplete)
-    {
+    private void PlayCloseAnimation(Action onComplete) {
         _moduleSelectorTween?.Kill();
-        _moduleSelectorTween = null;
         KillModuleContentTween();
-        SetModuleTransitionInteractive(true);
         KillTransitionTween();
-        CaptureTransitionBases();
-
         _isTransitioning = true;
         SetUiInteractive(false);
-
-        var items = GetAssemblyItems();
-        var tween = CreateTween();
+        var tween = CreateTween().SetParallel().SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
         _transitionTween = tween;
-        tween.SetParallel(true);
-        tween.SetEase(Tween.EaseType.In);
-        tween.SetTrans(Tween.TransitionType.Cubic);
-        tween.TweenProperty(BG, "modulate:a", 0.0f, 0.22f);
-        tween.TweenProperty(
-            PanelNode,
-            "position",
-            _panelBasePosition + new Vector2(0f, 22f),
-            0.22f
-        );
-        tween.TweenProperty(PanelNode, "scale", new Vector2(0.96f, 0.96f), 0.22f);
-        tween.TweenProperty(PanelNode, "modulate:a", 0.0f, 0.2f);
-
-        for (int i = 0; i < items.Length; i++)
-        {
-            var item = items[i];
-            if (!_assemblyBasePositions.TryGetValue(item.Control, out var basePos))
-                continue;
-
-            float delay = GetHideDelay(i, items.Length);
-            tween
-                .TweenProperty(item.Control, "position", basePos + item.Offset * 0.75f, 0.18f)
-                .SetDelay(delay);
-            tween.TweenProperty(item.Control, "modulate:a", 0.0f, 0.16f).SetDelay(delay);
-        }
-
-        tween.Finished += () =>
-        {
-            if (_transitionTween != tween)
-                return;
-
-            _transitionTween = null;
-            _isTransitioning = false;
-            onComplete?.Invoke();
-        };
+        tween.TweenProperty(BG, "modulate:a", 0f, .18f);
+        tween.TweenProperty(PanelNode, "position", _panelBasePosition + new Vector2(0f, 10f), .16f);
+        tween.TweenProperty(PanelNode, "modulate:a", 0f, .14f);
+        tween.Finished += () => onComplete?.Invoke();
     }
 
-    private AssemblyItem[] GetAssemblyItems()
-    {
-        return
-        [
-            new AssemblyItem(HeaderBackplate, new Vector2(0f, -24f), 0.00f),
-            new AssemblyItem(HeaderNode, new Vector2(0f, -20f), 0.04f),
-            new AssemblyItem(CloseButton, new Vector2(42f, 0f), 0.08f),
-            new AssemblyItem(CatalogTitle, new Vector2(0f, -18f), 0.1f),
-            new AssemblyItem(CatalogHint, new Vector2(0f, -14f), 0.14f),
-            new AssemblyItem(ModulePanelNode, new Vector2(-84f, 18f), 0.08f),
-            new AssemblyItem(ContentAreaNode, new Vector2(0f, 20f), 0.12f),
-            new AssemblyItem(TopLine, new Vector2(0f, -12f), 0.18f),
-            new AssemblyItem(FooterLine, new Vector2(0f, 12f), 0.2f),
-            new AssemblyItem(StatusLabel, new Vector2(0f, 16f), 0.24f),
-        ];
-    }
+    private AssemblyItem[] GetAssemblyItems() => [
+        new(HeaderNode, new Vector2(0f, -8f), 0f),
+        new(TopLine, new Vector2(-12f, 0f), .015f),
+        new(CloseButton, new Vector2(10f, 0f), .02f),
+        new(ContentAreaNode, new Vector2(0f, 12f), .035f),
+    ];
 
     private void KillTransitionTween()
     {
@@ -3361,11 +3107,6 @@ public partial class SpaceStationShop : Control
         control.Modulate = control.Modulate with { A = alpha };
     }
 
-    private static float GetHideDelay(int index, int count)
-    {
-        return 0.03f * Math.Max(0, count - 1 - index);
-    }
-
     private Button GetModuleButton(ShopModule module)
     {
         return module switch
@@ -3420,7 +3161,7 @@ public partial class SpaceStationShop : Control
 
     private void Close()
     {
-        if (_isClosing)
+        if (!CanInteract)
             return;
 
         _isClosing = true;

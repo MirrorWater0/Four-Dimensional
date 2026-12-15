@@ -8,7 +8,7 @@ EnemyKey = "AlienBody"
 Values = Dictionary[String, int]({
 "BasePowerContribution": 0,
 "BaseSurvivabilityContribution": 0,
-"MaxLife": 31,
+"MaxLife": 21,
 "Power": 0,
 "StartDebuffImmunityStacks": 1,
 "Survivability": 0

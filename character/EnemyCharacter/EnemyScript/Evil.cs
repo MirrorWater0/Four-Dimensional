@@ -47,7 +47,7 @@ public partial class EvilRegedit : EnemyRegedit
     {
         CharacterName = "Evil";
         PortaitPath = "res://asset/EnemyCharater/Evil.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/Evil.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/Evil.tscn";
         SkillIDs = [SkillID.EvilAttack];
         // 前两轮进攻，第三轮扭曲施加全阵脆弱；随机池不提前抽到脆弱。
         IntentionCycle = [SkillID.EvilAttack, SkillID.EvilAttack, SkillID.EvilSurvive, random];

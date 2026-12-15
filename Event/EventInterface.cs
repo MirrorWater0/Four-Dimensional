@@ -17,8 +17,6 @@ public partial class EventInterface : Control
     [Export(PropertyHint.Range, "0.2,4.0,0.05,or_greater")]
     public float IntroAnimationSpeed = 1.0f;
 
-    private Button EnterButton => field ??= GetNode<Button>("Frame/EnterButton");
-    private Button ExitButton => field ??= GetNode<Button>("Frame/ExitButton");
     private Control OptionsTitle => field ??= GetNode<Control>("Frame/OptionsTitle");
     private Control OptionsContainer => field ??= GetNode<Control>("Frame/Options");
     private Label TitleLabel => field ??= GetNode<Label>("Frame/Title");
@@ -26,7 +24,8 @@ public partial class EventInterface : Control
         field ??= GetNode<RichTextLabel>("Frame/ContentGroup/StoryText");
     private ColorRect Background => field ??= GetNode<ColorRect>("BG");
     private Label HeaderTitle => field ??= GetNode<Label>("Frame/HeaderBar/HeaderTitle");
-    private Control HeaderAccent => field ??= GetNode<Control>("Frame/HeaderBar/HeaderAccent");
+    private Control EventFrame => field ??= GetNode<Control>("Frame");
+    private ColorRect Horizon => field ??= GetNode<ColorRect>("Frame/Horizon");
     private Control Divider => field ??= GetNode<Control>("Frame/Divider");
     private Control ContentRow => field ??= GetNode<Control>("Frame/ContentGroup");
     private Tip OptionTooltip => field ??= GetTree().Root.GetNodeOrNull<Tip>("TipLayer/EventTip");
@@ -43,31 +42,6 @@ public partial class EventInterface : Control
     public GameEvent ThisEvent;
     public LevelNode WhichNode;
 
-    private sealed class PartState
-    {
-        public Control Node;
-        public Vector2 BasePosition;
-        public Vector2 BaseGlobalPosition;
-        public float BaseAlpha;
-        public bool BaseTopLevel;
-    }
-
-    private readonly struct AssemblyItem(
-        Control control,
-        Vector2 offset,
-        float delay,
-        float moveDuration,
-        float fadeDuration
-    )
-    {
-        public Control Control { get; } = control;
-        public Vector2 Offset { get; } = offset;
-        public float Delay { get; } = delay;
-        public float MoveDuration { get; } = moveDuration;
-        public float FadeDuration { get; } = fadeDuration;
-    }
-
-    private readonly Dictionary<Control, PartState> _partStates = [];
     private bool _isTransitioning;
     private bool _assembled;
     private bool _isShowingOutcomeOverlay;
@@ -85,9 +59,7 @@ public partial class EventInterface : Control
     private readonly Dictionary<EventOption, RelicID?> _relicRewardRolls = new();
     private EventCardSelectOverlay _cardSelectOverlay;
     private Random _resourceRandom;
-    private string _pendingRestTalentCharacterName;
     private List<string> _pendingStarterBonusTalentCharacterNames;
-    private const bool SkipEnterPrompt = true;
 
     private readonly struct AppliedResourceChanges(int partyHealPercent, int electricityChange, int propertyChangeElectricityCost = 0)
     {
@@ -103,23 +75,13 @@ public partial class EventInterface : Control
     public override void _Ready()
     {
         EnsureTipLayer();
-        OptionsTitle.Visible = false;
-        OptionsContainer.Visible = false;
-        SetControlAlpha(OptionsTitle, 0.0f);
-        SetControlAlpha(OptionsContainer, 0.0f);
+        Resized += FitEventFrame;
         TargetSelectOverlay.Visible = false;
         if (OutcomeOverlay != null)
         {
             OutcomeOverlay.Visible = false;
             SetControlAlpha(OutcomeOverlay, 0.0f);
             OutcomeOverlay.GuiInput += OnOutcomeOverlayGuiInput;
-        }
-        EnterButton.Pressed += OnEnterPressed;
-        ExitButton.Pressed += OnExitPressed;
-        if (SkipEnterPrompt)
-        {
-            EnterButton.Visible = false;
-            ExitButton.Visible = false;
         }
         BindOptionButtons();
         TargetSelectOverlay.CharacterSelected += OnTargetCharacterSelected;
@@ -143,6 +105,7 @@ public partial class EventInterface : Control
             OutcomeOverlay.GuiInput -= OnOutcomeOverlayGuiInput;
         _outcomeDismissSource?.TrySetResult(false);
         _outcomeDismissSource = null;
+        ClearChoiceShowcase();
     }
 
     public async void StartAnimation()
@@ -150,9 +113,8 @@ public partial class EventInterface : Control
         if (_assembled)
             return;
         _assembled = true;
-        await PlayAssembleAnimationAsync();
-        if (SkipEnterPrompt)
-            await EnterOptionsAsync();
+        if (IsChoiceShowcaseEvent) await PlayShowcaseAssembleAnimationAsync();
+        else await ShowEncounterAsync();
     }
 
     public void ApplyEventData(GameEvent gameEvent)
@@ -166,9 +128,9 @@ public partial class EventInterface : Control
             TitleLabel.Text = ThisEvent.EventName;
         HeaderTitle.Text = ThisEvent.IsStarterBonus ? "启程"
             : ThisEvent.IsBossRelicChoice ? "区域奖励"
-            : ThisEvent.IsRestSite ? "休憩"
-            : ThisEvent.IsTreasureChest ? "补给"
-            : "航程事件";
+            : ThisEvent.IsRestSite ? I18n.Tr("ui.event.rest", "休憩")
+            : ThisEvent.IsTreasureChest ? I18n.Tr("ui.event.treasure", "补给")
+            : I18n.Tr("ui.event.voyage", "航程事件");
         if (StoryText != null && !string.IsNullOrWhiteSpace(ThisEvent.Text))
             StoryText.Text = ThisEvent.Text;
 
@@ -198,6 +160,9 @@ public partial class EventInterface : Control
                 );
             }
         }
+
+        SyncChoiceShowcaseMode();
+        ConfigureEncounter();
     }
 
     private void BindOptionButtons()
@@ -206,10 +171,7 @@ public partial class EventInterface : Control
         {
             int capturedIndex = i;
             OptionButtons[i].Pressed += () => OnOptionPressed(capturedIndex);
-            OptionButtons[i].MouseEntered += () => ShowOptionTip(capturedIndex);
-            OptionButtons[i].MouseExited += HideOptionTip;
-            OptionButtons[i].FocusEntered += () => ShowOptionTip(capturedIndex);
-            OptionButtons[i].FocusExited += HideOptionTip;
+            BindChoiceFeedback(OptionButtons[i], capturedIndex);
         }
     }
 
@@ -221,6 +183,8 @@ public partial class EventInterface : Control
             if (GodotObject.IsInstanceValid(button))
                 button.Disabled = true;
         }
+        if (IsChoiceShowcaseEvent)
+            SyncShowcaseCardsLockState(true);
     }
 
     private void UnlockOptionSelection()
@@ -236,122 +200,10 @@ public partial class EventInterface : Control
             bool canUse = i < options.Length && CanUseOption(options[i]);
             button.Disabled = !canUse;
         }
+        if (IsChoiceShowcaseEvent)
+            SyncShowcaseCardsLockState(false);
     }
 
-    private async void OnEnterPressed()
-    {
-        if (_isTransitioning)
-            return;
-
-        await EnterOptionsAsync();
-    }
-
-    private async Task EnterOptionsAsync()
-    {
-        if (_isTransitioning)
-            return;
-
-        _isTransitioning = true;
-        EnterButton.Disabled = true;
-        ExitButton.Disabled = true;
-
-        var enterPart = CapturePart(EnterButton);
-        var exitPart = CapturePart(ExitButton);
-        var titlePart = CapturePart(OptionsTitle);
-        var optionsPart = CapturePart(OptionsContainer);
-
-        OptionsTitle.Visible = true;
-        OptionsContainer.Visible = true;
-        SetPartTopLevel(enterPart, true);
-        SetPartTopLevel(exitPart, true);
-        SetPartTopLevel(titlePart, true);
-        SetPartTopLevel(optionsPart, true);
-
-        EnterButton.GlobalPosition = enterPart.BaseGlobalPosition;
-        ExitButton.GlobalPosition = exitPart.BaseGlobalPosition;
-        OptionsTitle.GlobalPosition = titlePart.BaseGlobalPosition + new Vector2(0, 8);
-        OptionsContainer.GlobalPosition = optionsPart.BaseGlobalPosition + new Vector2(0, 12);
-        SetControlAlpha(OptionsTitle, 0.0f);
-        SetControlAlpha(OptionsContainer, 0.0f);
-
-        var tween = CreateTween();
-        tween.SetParallel(true);
-        tween.SetEase(Tween.EaseType.Out);
-        tween.SetTrans(Tween.TransitionType.Quint);
-        tween.TweenProperty(EnterButton, "modulate:a", 0.0f, 0.2f);
-        tween.TweenProperty(
-            EnterButton,
-            "global_position",
-            enterPart.BaseGlobalPosition + new Vector2(0, 6),
-            0.2f
-        );
-        tween.TweenProperty(ExitButton, "modulate:a", 0.0f, 0.2f);
-        tween.TweenProperty(
-            ExitButton,
-            "global_position",
-            exitPart.BaseGlobalPosition + new Vector2(0, 6),
-            0.2f
-        );
-        tween.TweenProperty(OptionsTitle, "modulate:a", 1.0f, 0.24f).SetDelay(0.1f);
-        tween
-            .TweenProperty(OptionsTitle, "global_position", titlePart.BaseGlobalPosition, 0.24f)
-            .SetDelay(0.1f);
-        tween.TweenProperty(OptionsContainer, "modulate:a", 1.0f, 0.28f).SetDelay(0.16f);
-        tween
-            .TweenProperty(
-                OptionsContainer,
-                "global_position",
-                optionsPart.BaseGlobalPosition,
-                0.26f
-            )
-            .SetDelay(0.16f);
-
-        // Option buttons reveal in a short stagger for better rhythm.
-        var optionAnimationBase = new List<(Button button, Vector2 pos)>();
-        foreach (var button in OptionButtons)
-        {
-            if (!button.Visible)
-                continue;
-            optionAnimationBase.Add((button, button.Position));
-            button.Position += new Vector2(0, 10);
-            SetControlAlpha(button, 0.0f);
-        }
-
-        for (int i = 0; i < optionAnimationBase.Count; i++)
-        {
-            var (button, basePos) = optionAnimationBase[i];
-            float delay = 0.2f + 0.05f * i;
-            tween.TweenProperty(button, "position", basePos, 0.24f).SetDelay(delay);
-            tween.TweenProperty(button, "modulate:a", 1.0f, 0.22f).SetDelay(delay);
-        }
-
-        await ToSignal(tween, Tween.SignalName.Finished);
-        EnterButton.Visible = false;
-        ExitButton.Visible = false;
-        RestorePartTopLevel(enterPart);
-        RestorePartTopLevel(exitPart);
-        RestorePartTopLevel(titlePart);
-        RestorePartTopLevel(optionsPart);
-        _isTransitioning = false;
-    }
-
-    private void OnExitPressed()
-    {
-        if (
-            _isTransitioning
-            || _optionSelectionLocked
-            || _isShowingOutcomeOverlay
-            || ThisEvent?.IsStarterBonus == true
-            || ThisEvent?.IsBossRelicChoice == true
-            || ThisEvent?.IsTreasureChest == true
-        )
-            return;
-
-        HideOptionTip();
-        HideTargetSelection();
-        HideCardSelection();
-        _ = PlayCloseAnimationAsync(false);
-    }
 
     private async void OnOptionPressed(int optionIndex)
     {
@@ -368,6 +220,11 @@ public partial class EventInterface : Control
             return;
 
         HideOptionTip();
+        if (IsEmptyCache)
+        {
+            await PlayCloseAnimationAsync(true);
+            return;
+        }
         var option = ThisEvent.Options[optionIndex];
         if (option == null)
             return;
@@ -375,11 +232,14 @@ public partial class EventInterface : Control
             return;
 
         Button optionButton = optionIndex < OptionButtons.Count ? OptionButtons[optionIndex] : null;
-        Vector2 clickPosition = GetViewport()?.GetMousePosition()
+        Vector2 clickPosition = (IsChoiceShowcaseEvent ? GetShowcaseCardIconCenter(optionIndex) : null)
+            ?? GetViewport()?.GetMousePosition()
             ?? optionButton?.GetGlobalRect().GetCenter()
             ?? Vector2.Zero;
         LockOptionSelection();
-        if (optionButton != null)
+        if (IsChoiceShowcaseEvent)
+            await PlayShowcaseCardPressFeedbackAsync(optionIndex);
+        else if (optionButton != null)
             await PlayOptionPressFeedbackAsync(optionButton);
 
         if (option.PropertyChange != null && option.PropertyChange.Count > 0)
@@ -765,8 +625,6 @@ public partial class EventInterface : Control
             EventOptionActionType.GainTalentPoint => HasTalentPointCandidate(),
             EventOptionActionType.RestHeal => true,
             EventOptionActionType.RestSingleHeal => true,
-            EventOptionActionType.RestTalentPoint =>
-                GameInfo.PreviewRestTalentPointReward(WhichNode).Granted,
             EventOptionActionType.StarterBonus => CanUseStarterBonusOption(option),
             _ => true,
         };
@@ -837,7 +695,6 @@ public partial class EventInterface : Control
             EventOptionActionType.GainRelic => GrantRelicReward(option),
             EventOptionActionType.GainTalentPoint => GrantTalentPointReward(option),
             EventOptionActionType.RestHeal => ApplyRestHeal(),
-            EventOptionActionType.RestTalentPoint => GrantRestTalentPointReward(),
             EventOptionActionType.StarterBonus => ApplyStarterBonusOption(option),
             _ => string.Empty,
         };
@@ -908,32 +765,6 @@ public partial class EventInterface : Control
             "恢复全队 [color=#7dffb0]{percent}%[/color] 最大生命。",
             ("percent", percent)
         );
-    }
-
-    private string GrantRestTalentPointReward()
-    {
-        var talentReward = GameInfo.TryGrantRestTalentPointReward(WhichNode);
-        if (!talentReward.Granted)
-            return "没有可获得天赋点的角色";
-
-        GameInfo.AppendActiveLevelNodeNote(
-            I18n.Format(
-                "ui.rest.history_talent",
-                "选择：{name} 获得 {amount} 个天赋点",
-                ("name", talentReward.CharacterName),
-                ("amount", talentReward.Amount)
-            )
-        );
-        GD.Print(
-            I18n.Format(
-                "ui.rest.talent_reward_log",
-                "休息奖励：{name} 获得 {amount} 个天赋点。",
-                ("name", talentReward.CharacterName),
-                ("amount", talentReward.Amount)
-            )
-        );
-        _pendingRestTalentCharacterName = talentReward.CharacterName;
-        return $"[b]{talentReward.CharacterName}[/b]\n天赋点 +{talentReward.Amount}";
     }
 
     private async Task<string> ApplyCardOptionActionAsync(
@@ -1165,24 +996,8 @@ public partial class EventInterface : Control
             resourceChanges,
             actionOutcomeText
         );
-        if (!string.IsNullOrWhiteSpace(outcomeText))
-            await ShowOutcomeOverlayAsync(outcomeText);
-
-        if (
-            option.ActionType == EventOptionActionType.RestTalentPoint
-            && !string.IsNullOrWhiteSpace(_pendingRestTalentCharacterName)
-        )
-        {
-            string characterName = _pendingRestTalentCharacterName;
-            _pendingRestTalentCharacterName = null;
-            var talentTreeClosed = new TaskCompletionSource<bool>();
-            Reward.ShowStandaloneTalentTree(
-                this,
-                characterName,
-                onClosed: () => talentTreeClosed.TrySetResult(true)
-            );
-            await talentTreeClosed.Task;
-        }
+        if (!string.IsNullOrWhiteSpace(outcomeText) && !await ShowOutcomeOverlayAsync(outcomeText))
+            return;
 
         if (
             option.ActionType == EventOptionActionType.StarterBonus
@@ -1210,12 +1025,13 @@ public partial class EventInterface : Control
             UnlockOptionSelection();
     }
 
-    private async Task ShowOutcomeOverlayAsync(string text)
+    private async Task<bool> ShowOutcomeOverlayAsync(string text)
     {
         if (OutcomeOverlay == null || OutcomeText == null || string.IsNullOrWhiteSpace(text))
-            return;
+            return true;
 
         _outcomeDismissSource = new TaskCompletionSource<bool>();
+        var dismissed = _outcomeDismissSource.Task;
         _isShowingOutcomeOverlay = true;
         OutcomeText.Text = text;
         OutcomeOverlay.Visible = true;
@@ -1250,7 +1066,8 @@ public partial class EventInterface : Control
         }
         await ToSignal(tween, Tween.SignalName.Finished);
 
-        await _outcomeDismissSource.Task;
+        // Exiting the scene completes the task with false; do not open the next reward.
+        return await dismissed;
     }
 
     private async void DismissOutcomeOverlay()
@@ -1386,104 +1203,6 @@ public partial class EventInterface : Control
         );
     }
 
-    private async Task PlayAssembleAnimationAsync()
-    {
-        if (_isTransitioning)
-            return;
-
-        _isTransitioning = true;
-        Modulate = Modulate with { A = 0.0f };
-        SetControlAlpha(Background, 0.0f);
-
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-
-        var items = GetAssemblyItems();
-        var prepared = new List<(AssemblyItem item, PartState part)>(items.Length);
-        foreach (var item in items)
-        {
-            var part = CapturePart(item.Control);
-            prepared.Add((item, part));
-            SetPartTopLevel(part, true);
-            item.Control.GlobalPosition = part.BaseGlobalPosition + item.Offset;
-            SetControlAlpha(item.Control, 0.0f);
-        }
-
-        var tween = CreateTween();
-        tween.SetParallel(true);
-        tween.SetEase(Tween.EaseType.Out);
-        tween.SetTrans(Tween.TransitionType.Quint);
-        tween.TweenProperty(this, "modulate:a", 1.0f, IntroDuration(0.3f));
-        tween.TweenProperty(Background, "modulate:a", 1.0f, IntroDuration(0.36f));
-
-        foreach (var entry in prepared)
-        {
-            var item = entry.item;
-            var part = entry.part;
-            tween
-                .TweenProperty(
-                    item.Control,
-                    "global_position",
-                    part.BaseGlobalPosition,
-                    IntroDuration(item.MoveDuration)
-                )
-                .SetDelay(IntroDuration(item.Delay));
-            tween
-                .TweenProperty(item.Control, "modulate:a", part.BaseAlpha, IntroDuration(item.FadeDuration))
-                .SetDelay(IntroDuration(item.Delay));
-        }
-
-        await ToSignal(tween, Tween.SignalName.Finished);
-        foreach (var entry in prepared)
-            RestorePartTopLevel(entry.part);
-
-        _isTransitioning = false;
-    }
-
-    private async Task PlayDisassembleAnimationAsync()
-    {
-        var items = GetDisassemblyItems();
-        var prepared = new List<(AssemblyItem item, PartState part)>(items.Length);
-
-        foreach (var item in items)
-        {
-            if (item.Control == null || !item.Control.Visible)
-                continue;
-
-            var part = CapturePart(item.Control);
-            prepared.Add((item, part));
-            SetPartTopLevel(part, true);
-            item.Control.GlobalPosition = part.BaseGlobalPosition;
-        }
-
-        var tween = CreateTween();
-        tween.SetParallel(true);
-        tween.SetEase(Tween.EaseType.Out);
-        tween.SetTrans(Tween.TransitionType.Quint);
-        tween.TweenProperty(this, "modulate:a", 0.0f, 0.36f).SetDelay(0.12f);
-        if (Background != null)
-            tween.TweenProperty(Background, "modulate:a", 0.0f, 0.28f);
-
-        foreach (var entry in prepared)
-        {
-            var item = entry.item;
-            tween
-                .TweenProperty(
-                    item.Control,
-                    "global_position",
-                    entry.part.BaseGlobalPosition + item.Offset,
-                    item.MoveDuration
-                )
-                .SetDelay(item.Delay);
-            tween
-                .TweenProperty(item.Control, "modulate:a", 0.0f, item.FadeDuration)
-                .SetDelay(item.Delay);
-        }
-
-        await ToSignal(tween, Tween.SignalName.Finished);
-        foreach (var entry in prepared)
-            RestorePartTopLevel(entry.part);
-    }
 
     private async Task PlayCloseAnimationAsync(bool callComplete)
     {
@@ -1493,7 +1212,8 @@ public partial class EventInterface : Control
         _isTransitioning = true;
         HideTargetSelection();
         HideCardSelection();
-        await PlayDisassembleAnimationAsync();
+        if (IsChoiceShowcaseEvent) await PlayShowcaseDisassembleAnimationAsync();
+        else await HideEncounterAsync();
         if (callComplete)
         {
             WhichNode?.Completed();
@@ -1510,36 +1230,10 @@ public partial class EventInterface : Control
     private void ReleaseMapNodeLock()
     {
         var levelProgress = WhichNode?.GetParent()?.GetParent<LevelProgress>();
+        levelProgress?.AbandonVisit(WhichNode);
         levelProgress?.UnlockAllNodes();
     }
 
-    private AssemblyItem[] GetDisassemblyItems()
-    {
-        return
-        [
-            new AssemblyItem(OptionsContainer, new Vector2(0f, 18f), 0.00f, 0.24f, 0.18f),
-            new AssemblyItem(OptionsTitle, new Vector2(0f, 12f), 0.04f, 0.22f, 0.18f),
-            new AssemblyItem(ContentRow, new Vector2(0f, 26f), 0.08f, 0.26f, 0.2f),
-            new AssemblyItem(Divider, new Vector2(0f, -10f), 0.12f, 0.22f, 0.18f),
-            new AssemblyItem(TitleLabel, new Vector2(0f, -22f), 0.18f, 0.26f, 0.2f),
-            new AssemblyItem(HeaderAccent, new Vector2(-28f, 0f), 0.28f, 0.24f, 0.18f),
-            new AssemblyItem(HeaderTitle, new Vector2(-24f, 0f), 0.32f, 0.24f, 0.18f),
-            new AssemblyItem(EnterButton, new Vector2(0f, 12f), 0.02f, 0.22f, 0.16f),
-            new AssemblyItem(ExitButton, new Vector2(0f, 16f), 0.06f, 0.22f, 0.16f),
-        ];
-    }
-
-    private AssemblyItem[] GetAssemblyItems()
-    {
-        return
-        [
-            new AssemblyItem(HeaderTitle, new Vector2(-26f, 0f), 0.06f, 0.30f, 0.24f),
-            new AssemblyItem(HeaderAccent, new Vector2(-36f, 0f), 0.10f, 0.28f, 0.22f),
-            new AssemblyItem(TitleLabel, new Vector2(0f, -26f), 0.22f, 0.30f, 0.24f),
-            new AssemblyItem(Divider, new Vector2(0f, -12f), 0.34f, 0.26f, 0.2f),
-            new AssemblyItem(ContentRow, new Vector2(0f, 24f), 0.42f, 0.32f, 0.26f),
-        ];
-    }
 
     private void EnsureTipLayer()
     {
@@ -1708,24 +1402,6 @@ public partial class EventInterface : Control
                 );
                 sb.Append('\n');
                 break;
-            case EventOptionActionType.RestTalentPoint:
-                var talentPreview = GameInfo.PreviewRestTalentPointReward(whichNode);
-                if (talentPreview.Granted)
-                {
-                    sb.Append(
-                        I18n.Format(
-                            "ui.rest.talent_description",
-                            "随机一名角色获得 [color=#ffd987]1[/color] 个天赋点。\n预览：[color=#cfd6e6]{name}[/color]",
-                            ("name", talentPreview.CharacterName)
-                        )
-                    );
-                    sb.Append('\n');
-                }
-                else
-                {
-                    sb.Append("没有可获得天赋点的角色\n");
-                }
-                break;
             case EventOptionActionType.StarterBonus:
                 AppendStarterBonusTipText(sb, option);
                 break;
@@ -1890,40 +1566,6 @@ public partial class EventInterface : Control
         return value >= 0 ? $"+{value}" : value.ToString();
     }
 
-    private PartState CapturePart(Control node)
-    {
-        if (node == null)
-            return null;
-
-        if (!_partStates.TryGetValue(node, out var part))
-        {
-            part = new PartState { Node = node };
-            _partStates[node] = part;
-        }
-
-        part.BasePosition = node.Position;
-        part.BaseGlobalPosition = node.GlobalPosition;
-        part.BaseTopLevel = node.TopLevel;
-        part.BaseAlpha = node.Modulate.A;
-        return part;
-    }
-
-    private static void SetPartTopLevel(PartState part, bool topLevel)
-    {
-        if (part?.Node == null || part.Node.TopLevel == topLevel)
-            return;
-
-        var globalPos = part.Node.GlobalPosition;
-        part.Node.TopLevel = topLevel;
-        part.Node.GlobalPosition = globalPos;
-    }
-
-    private static void RestorePartTopLevel(PartState part)
-    {
-        if (part?.Node == null)
-            return;
-        SetPartTopLevel(part, part.BaseTopLevel);
-    }
 
     private static void SetControlAlpha(Control control, float alpha)
     {

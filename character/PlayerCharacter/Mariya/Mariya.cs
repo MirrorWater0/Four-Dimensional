@@ -70,7 +70,7 @@ public partial class PlayerCharacterRegistry
         Power = 3,
         Survivability = 1,
         CharacterScenePath = "res://character/PlayerCharacter/Mariya/Mariya.tscn",
-        PortaitPath = "res://asset/PlayerCharater/Mariya/MariyaPortrait.png",
+        PortaitPath = "res://asset/PlayerCharater/Mariya/Mariya.png",
         // 初始牌组：重复填写同一 SkillID 可配置多张同名卡。
         GainedSkills =
         [

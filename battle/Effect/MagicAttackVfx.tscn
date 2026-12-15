@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://shader/Effect/MagicAttack.gdshader" id="1_magic"]
+
+[sub_resource type="ShaderMaterial" id="MagicMaterial"]
+resource_local_to_scene = true
+shader = ExtResource("1_magic")
+shader_parameter/ink = Color(0.016, 0.002, 0.048, 1)
+shader_parameter/violet = Color(0.475, 0.103, 1.0, 1)
+shader_parameter/spark = Color(0.96, 0.77, 1, 1)
+
+[node name="MagicAttackVfx" type="ColorRect"]
+z_index = 10
+material = SubResource("MagicMaterial")
+offset_right = 360.0
+offset_bottom = 360.0
+mouse_filter = 2

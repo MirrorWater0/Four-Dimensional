@@ -1,19 +1,13 @@
 shader_type canvas_item;
 
-// --- 基础参数 ---
-uniform vec2 size = vec2(1000.0, 500.0); 
-uniform vec4 base_color : source_color = vec4(0.03, 0.04, 0.06, 1.0);
-uniform vec4 accent_color : source_color = vec4(0.08, 0.12, 0.2, 1.0);
-uniform vec4 grid_color : source_color = vec4(0.5, 0.6, 1.0, 0.15);
-
-// --- 兼容旧场景参数：现在用于星云尺度和暗尘强度 ---
-uniform float grid_spacing : hint_range(10.0, 200.0) = 60.0;
-uniform float line_thickness : hint_range(0.1, 2.0) = 1.0; 
-
-// --- 星光控制 ---
-uniform float star_speed : hint_range(0.0, 2.0) = 0.5;   
-uniform float star_density : hint_range(0.0, 1.0) = 0.97; 
-uniform float star_size : hint_range(0.5, 5.0) = 1.2;
+uniform vec2 size = vec2(1920.0, 1080.0);
+// Camera pose in the fixed sky frame. Lens: principal point and focal length in pixels.
+instance uniform vec4 sky_rotation = vec4(0.0, 0.0, 0.0, 1.0);
+instance uniform vec3 sky_lens = vec3(975.0, 510.0, 1560.0);
+uniform float sky_saturation : hint_range(0.0, 1.0) = 0.70;
+uniform float star_speed = 0.55;
+uniform float star_density = 0.93;
+uniform float star_size = 1.25;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 
 vec2 hash22(vec2 p) {
@@ -21,76 +15,76 @@ vec2 hash22(vec2 p) {
     return fract(sin(p) * 43758.5453123);
 }
 
-float noise_sample(vec2 uv) {
-    return texture(noise_tex, uv).r;
+// Keep stars within their cells so each layer needs only a single sample.
+float star_layer(vec2 pixel, float cell_size, float density, float radius, float speed) {
+    vec2 cell = pixel / cell_size;
+    vec2 seed = hash22(floor(cell));
+    vec2 offset = fract(seed * vec2(37.3, 83.7));
+    vec2 delta = (fract(cell) - mix(vec2(.19), vec2(.81), offset)) * cell_size;
+    float d = length(delta) / (star_size * radius);
+    float intensity = smoothstep(1.0 - density, 1.0, seed.x);
+    float twinkle = .68 + .32 * sin(TIME * speed + seed.y * 6.283);
+    return (1.0 - smoothstep(.0, 1.55, d) + .17 * exp(-d * .67)) * intensity * twinkle;
 }
 
-float texture_fbm(vec2 uv) {
-    float value = noise_sample(uv) * 0.56;
-    value += noise_sample(uv * 2.03 + vec2(0.31, 0.17)) * 0.27;
-    value += noise_sample(uv * 4.11 + vec2(0.67, 0.43)) * 0.12;
-    value += noise_sample(uv * 8.07 + vec2(0.11, 0.79)) * 0.05;
-    return value;
+// Soft streams of light, with finer filaments that follow each bend.
+float ribbon(float along, float distance_to_band, float t) {
+    vec2 uv = vec2(along * .77 - t, distance_to_band * 3.0);
+    float warp = texture(noise_tex, uv + vec2(.11, .27)).r - .5;
+    float d = distance_to_band + warp * .029;
+    float threads = texture(noise_tex, vec2(uv.x, d * 19.0 + t * .35)).r;
+    float core = exp(-abs(d) * 75.0);
+    float haze = exp(-abs(d) * 9.0);
+    return haze * .46 + (core * .30 + exp(-abs(d) * 24.0) * .57) * (.25 + threads * .95);
 }
 
-float star_layer(vec2 pixel_uv, float cell_size, float threshold, float radius_scale, float speed) {
-    float stars = 0.0;
-    vec2 current_cell = floor(pixel_uv / cell_size);
+vec3 sky_direction(vec3 v) {
+    vec3 q = sky_rotation.xyz;
+    return v + 2.0 * cross(q, cross(q, v) + sky_rotation.w * v);
+}
 
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            vec2 cell_id = current_cell + vec2(float(x), float(y));
-            vec2 rand = hash22(cell_id);
+// Far intersection with a shell centered on the map, in units of the shell radius.
+vec3 shell_direction(vec3 ray, float orbit_ratio) {
+    float z = orbit_ratio * ray.z;
+    float travel = sqrt(1.0 - orbit_ratio * orbit_ratio + z * z) - z;
+    return sky_direction(ray * travel + vec3(0.0, 0.0, orbit_ratio));
+}
 
-            if (rand.x > threshold) {
-                float phase = rand.y * 6.28;
-                float twinkle = 0.55 + 0.45 * sin(TIME * speed + phase);
-                vec2 star_pos = (cell_id + 0.5 + (rand - 0.5) * 0.72) * cell_size;
-                float d = length(pixel_uv - star_pos);
-                float r = (0.55 + rand.x * 1.35) * star_size * radius_scale;
-                float core = smoothstep(r + 0.8, 0.0, d);
-                float glow = 0.015 / max(d / max(r, 0.1), 0.35);
-                stars += (core + glow * 0.12) * twinkle;
-            }
-        }
-    }
-
-    return stars;
+// Blend world planes so stars do not jump at a longitude seam or stretch at a pole.
+float star_field(vec3 direction, float scale, float cell, float density, float radius, float speed) {
+    vec3 w = smoothstep(vec3(.44), vec3(.91), abs(direction));
+    vec3 p = direction * scale;
+    vec3 stars = vec3(
+        star_layer(p.yz + sign(p.x) * vec2(71, 214), cell, density, radius, speed),
+        star_layer(p.zx + sign(p.y) * vec2(36, 95), cell, density, radius, speed),
+        star_layer(p.xy + sign(p.z) * vec2(132, 18), cell, density, radius, speed));
+    return dot(w, stars) * inversesqrt(dot(w, w));
 }
 
 void fragment() {
-    float aspect = size.x / size.y;
-    vec2 space_uv = vec2(UV.x * aspect, UV.y);
-    vec2 centered = vec2((UV.x - 0.5) * aspect, UV.y - 0.5);
-    vec2 pixel_uv = space_uv * size.y;
-    float d_center = length(centered * 1.55);
+    vec2 screen = UV * size - sky_lens.xy;
+    vec3 ray = normalize(vec3(screen, -sky_lens.z));
+    vec3 mist = shell_direction(ray, .71);
+    vec3 far_sky = sky_direction(ray);
+    float t = TIME * .005;
+    vec2 p = mist.xy * .84;
+    float field = texture(noise_tex, p * .75 + mist.z * vec2(.23, .41) + vec2(t, -.5 * t)).r;
+    vec3 sky = vec3(.018, .036, .066) + vec3(.029, .053, .093) * field;
 
-    // Stellaris 星图底色：中心略亮，边缘深空暗角。
-    float vignette = smoothstep(1.28, 0.22, d_center);
-    vec3 color = mix(base_color.rgb * 0.42, accent_color.rgb * 0.62, vignette);
+    // Curved bands on the inner shell. Vary their latitude on the far hemisphere.
+    vec2 q = vec2(p.x - p.y, p.x + p.y) * .707107;
+    float upper = -.29 - .13 * smoothstep(-.21, .18, q.x) + .40 * smoothstep(.13, .83, q.x);
+    float lower = .39 - .25 * smoothstep(-.07, .65, -q.x) - .10 * smoothstep(.09, .38, q.x);
+    q.y += .18 * (1.0 + mist.z) * q.x;
+    float cyan = ribbon(q.x, q.y - upper, t) * exp(-9.0 * (q.x - .145) * (q.x - .145));
+    float violet = ribbon(-q.x, q.y - lower, -t + .34) * exp(-5.2 * (q.x + .11) * (q.x + .11));
+    sky += vec3(.048, .31, .40) * cyan + vec3(.156, .12, .34) * violet;
+    float luma = dot(sky, vec3(.2126, .7152, .0722));
+    sky = mix(vec3(luma), sky, sky_saturation);
 
-    // 大尺度星云和暗尘，替代原来的科技网格。
-    float nebula_scale = mix(0.55, 1.45, clamp(grid_spacing / 200.0, 0.0, 1.0));
-    float n1 = texture_fbm(space_uv * nebula_scale * 0.22 + vec2(-0.08, TIME * 0.004));
-    float n2 = texture_fbm(space_uv * nebula_scale * 0.48 + vec2(0.64, -TIME * 0.006));
-    float nebula = smoothstep(0.48, 0.88, n1 + n2 * 0.38);
-    float dust = smoothstep(0.52, 0.84, texture_fbm(space_uv * 0.72 + vec2(0.27, 0.41)));
-    vec3 nebula_color = mix(accent_color.rgb, grid_color.rgb, 0.38);
-    color += nebula_color * nebula * grid_color.a * 0.62 * vignette;
-    color *= 1.0 - dust * line_thickness * 0.075;
-
-    // 稀疏多层星场：小星点为主，少量亮星。
-    float stars =
-        star_layer(pixel_uv, 42.0, clamp(star_density + 0.035, 0.0, 0.995), 0.42, star_speed * 2.2)
-        + star_layer(pixel_uv + vec2(117.0, 53.0), 92.0, clamp(star_density + 0.015, 0.0, 0.995), 0.78, star_speed * 1.35)
-        + star_layer(pixel_uv + vec2(331.0, 211.0), 180.0, clamp(star_density - 0.02, 0.0, 0.985), 1.25, star_speed);
-    vec3 star_tint = mix(vec3(0.72, 0.86, 1.0), vec3(1.0, 0.93, 0.78), noise_sample(space_uv * 0.9 + vec2(0.2)));
-    color += stars * star_tint * (0.35 + grid_color.a * 0.9);
-
-    // 很淡的银河尘带，给星图纵深但不抢节点。
-    float band = exp(-pow(abs(centered.y + sin(centered.x * 2.2) * 0.07), 2.0) * 18.0);
-    band *= smoothstep(0.25, 1.0, texture_fbm(space_uv * 0.28 + vec2(0.9)));
-    color += nebula_color * band * 0.08;
-
-    COLOR = vec4(color, 1.0);
+    float dust = star_field(mist, 912.0, 17.0, 1.0 - star_density, .67, star_speed);
+    float stars = star_field(far_sky, 1560.0, 51.0, (1.0 - star_density) * 4.0, 1.04, star_speed * 1.6);
+    sky += vec3(.80, .90, 1.0) * (dust * .57 + stars * .88);
+    sky *= 1.0 - .81 * smoothstep(.43, .73, abs(screen.x) / size.y);
+    COLOR = vec4(sky, 1.0);
 }

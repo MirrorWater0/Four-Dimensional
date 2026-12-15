@@ -9,25 +9,25 @@ uniform float hover_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float press_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float disabled_amount : hint_range(0.0, 1.0) = 0.0;
 
-float chamfered_box(vec2 p, vec2 half_size, float cut) {
-    vec2 q = abs(p) - half_size;
-    // A signed distance for a rectangular gate with clipped corners.
-    return max(max(q.x, q.y), abs(p.x) + abs(p.y) - (half_size.x + half_size.y - cut));
+float segment(vec2 p, vec2 a, vec2 b) {
+    vec2 v = b - a;
+    return length(p - a - v * clamp(dot(p - a, v) / max(dot(v, v), 0.001), 0.0, 1.0));
 }
 
 void fragment() {
     vec2 size = max(panel_size, vec2(1.0));
     vec2 p = (UV - 0.5) * size;
-    float d = chamfered_box(p, size * 0.5 - 2.0, corner_cut);
-    float aa = max(fwidth(d), 0.6);
-    // Only the contour contributes alpha; the entire interior stays transparent.
-    float outline = 1.0 - smoothstep(line_width * 0.5, line_width * 0.5 + aa, abs(d));
-    vec2 corner_distance = size * 0.5 - abs(p);
-    float corner_accent = 1.0 - smoothstep(corner_cut, corner_cut + 10.0,
-        max(corner_distance.x, corner_distance.y));
-    float opacity = (0.48 + corner_accent * 0.22 + hover_amount * 0.28 + press_amount * 0.12);
-    opacity *= 1.0 - disabled_amount * 0.58;
-    vec3 color = mix(line_color.rgb, vec3(1.0), hover_amount * 0.35);
-    color = mix(color, vec3(0.58, 0.88, 0.80), press_amount * 0.55);
-    COLOR = vec4(color, outline * clamp(opacity, 0.0, 1.0) * line_color.a);
+    vec2 u = abs(p);
+    vec2 edge = size * 0.5 - vec2(9.0 + press_amount * 3.0, 12.0);
+    // Open ends keep the horizontal axis aligned with the round and intent markers.
+    float reach = mix(edge.x * 0.55, 0.0, hover_amount);
+    float rule = segment(u, vec2(reach, edge.y), vec2(edge.x - corner_cut, edge.y));
+    float bracket = segment(u, vec2(edge.x - corner_cut, edge.y), vec2(edge.x, 0.0));
+    float aa = max(fwidth(p.x), 0.65);
+    float lines = 1.0 - smoothstep(0.0, line_width * aa, min(rule, bracket));
+    float node = 1.0 - smoothstep(1.6, 1.6 + aa, length(u - vec2(edge.x, 0.0)));
+    float fade = 1.0 - 0.68 * disabled_amount;
+    float mask = (1.0 - smoothstep(0.0, 1.0, u.y - edge.y)) * (1.0 - smoothstep(0.0, edge.x, u.x));
+    float ink = max(node, lines * (0.62 + hover_amount * 0.38));
+    COLOR = vec4(line_color.rgb, fade * line_color.a * max(ink, mask * (0.03 + hover_amount * 0.09)));
 }

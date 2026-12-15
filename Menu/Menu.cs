@@ -11,7 +11,6 @@ public partial class Menu : Control
         "res://Menu/Encyclopedia.tscn"
     );
 
-    private ColorRect Backdrop => field ??= GetNodeOrNull<ColorRect>("Backdrop");
     private Control CenterPanel => field ??= GetNodeOrNull<Control>("CenterPanel");
     private Control SettingsLayout => field ??= GetNode<Control>("CenterPanel/Margin");
     private Label PauseTitle => field ??= GetNode<Label>("%PauseTitle");
@@ -172,6 +171,7 @@ public partial class Menu : Control
             SettingsBackButton.Pressed += ShowMainPanel;
 
         RefreshSettingsPanel();
+        SetupSettingsControls();
     }
 
     private void ApplyMobileTouchLayout()
@@ -214,6 +214,8 @@ public partial class Menu : Control
         if (!Visible)
             return false;
 
+        if (SettingsPanel?.Visible == true && SettingsDropdown.DismissSettingsPopup())
+            return true;
         if (SettingsPanel?.Visible == true)
             ShowMainPanel();
         else
@@ -258,21 +260,17 @@ public partial class Menu : Control
 
         _transitionTween = CreateTween();
         _transitionTween.SetParallel(true);
-        _transitionTween.TweenProperty(this, "modulate:a", 1.0f, OpenDuration);
+        _transitionTween.TweenProperty(this, "modulate:a", 1.0f, OpenDuration)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
         MastRuleInk.SetShaderParameter("reveal", 0f);
         _transitionTween.TweenProperty(MastRuleInk, "shader_parameter/reveal", 1f, 0.23f)
             .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
 
-        if (Backdrop != null)
-            _transitionTween.TweenProperty(Backdrop, "modulate:a", 1.0f, OpenDuration);
         if (CenterPanel != null)
         {
             _transitionTween
                 .TweenProperty(CenterPanel, "scale", Vector2.One, OpenDuration)
                 .SetTrans(Tween.TransitionType.Cubic)
-                .SetEase(Tween.EaseType.Out);
-            _transitionTween
-                .TweenProperty(CenterPanel, "modulate:a", 1.0f, OpenDuration - 0.02f)
                 .SetEase(Tween.EaseType.Out);
         }
     }
@@ -285,18 +283,14 @@ public partial class Menu : Control
 
         _transitionTween = CreateTween();
         _transitionTween.SetParallel(true);
-        _transitionTween.TweenProperty(this, "modulate:a", 0.0f, CloseDuration);
+        _transitionTween.TweenProperty(this, "modulate:a", 0.0f, CloseDuration)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
 
-        if (Backdrop != null)
-            _transitionTween.TweenProperty(Backdrop, "modulate:a", 0.0f, CloseDuration);
         if (CenterPanel != null)
         {
             _transitionTween
                 .TweenProperty(CenterPanel, "scale", ClosedPanelScale, CloseDuration)
                 .SetTrans(Tween.TransitionType.Quad)
-                .SetEase(Tween.EaseType.In);
-            _transitionTween
-                .TweenProperty(CenterPanel, "modulate:a", 0.0f, CloseDuration - 0.02f)
                 .SetEase(Tween.EaseType.In);
         }
 
@@ -308,10 +302,10 @@ public partial class Menu : Control
         };
     }
 
-    // 退出仅返回主界面，不写入存档；进度已在地图节点完成、切换区域等检查点保存。
+    // 返回主界面时保留已有检查点，不走放弃本次访问的存档流程。
     private void OnSaveQuitPressed()
     {
-        AbortActiveBattle();
+        AbortActiveBattle(unlockMapNodes: false);
         StartInterface.RequestFastEntrance();
         SceneTransitionLayer.Ensure(this)?.SwitchScene(
             "res://BeginGame/StartInterface.tscn",
@@ -339,7 +333,7 @@ public partial class Menu : Control
         GameInfo.RecordCurrentRunHistory(victory: false, includeCurrentNode: true);
         SaveSystem.SaveRunCheckpoint(background: false);
         if (summaryHost != null)
-            GameOverSummary.Show(summaryHost);
+            GameOverSummary.Show(summaryHost, abandoned: true);
 
         await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
@@ -536,7 +530,7 @@ public partial class Menu : Control
         RefreshSettingsPanel();
         if (MainButtons != null)
             MainButtons.Visible = false;
-        SettingsLayout.Visible = true;
+        SetSettingsPage(true);
         if (SettingsPanel != null)
             SettingsPanel.Visible = true;
         RefreshPageHeading(true);
@@ -554,7 +548,7 @@ public partial class Menu : Control
 
         if (SettingsPanel != null)
             SettingsPanel.Visible = false;
-        SettingsLayout.Visible = false;
+        SetSettingsPage(false);
         if (MainButtons != null)
             MainButtons.Visible = true;
         RefreshPageHeading(false);
@@ -565,13 +559,11 @@ public partial class Menu : Control
         _pageTween?.Kill();
         _pageTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         if (settings) {
-            FadeMenuPart(TitleLabel, 0f);
-            FadeMenuPart(DescriptionLabel, 0.025f);
-            FadeMenuPart(SettingsPanel.GetNode<Control>("SettingsColumns/LeftColumn"), 0.025f);
-            FadeMenuPart(SettingsPanel.GetNode<Control>("SettingsColumns/RightColumn"), 0.060f);
-            FadeMenuPart(SettingsPanel.GetNode<Control>("Footer"), 0.090f);
+            RevealPreferences();
         } else {
             int index = 0;
+            FadeMenuPart(MainButtons.GetNode<Control>("Spread/Plate"), 0f);
+            FadeMenuPart(MainButtons.GetNode<Control>("Spread/Actions/Kicker"), 0f);
             FadeMenuPart(PauseTitle, 0f);
             foreach (var button in new[] { ReturnButton, SettingsButton, EncyclopediaButton, SaveQuitButton, AbandonGameButton })
                 FadeMenuPart(button, 0.018f * index++);
@@ -886,7 +878,7 @@ public partial class Menu : Control
         if (SfxVolumeLabel != null)
             SfxVolumeLabel.Text = I18n.Tr("ui.settings.sfx_volume", "音效音量");
         if (SettingsBackButton != null)
-            SettingsBackButton.Text = I18n.Tr("ui.common.back", "返回");
+            SettingsBackButton.Text = I18n.Tr("ui.common.back", "返回") + "    ↗";
     }
 
     private static void RefreshTextSizeForTree(Node node)
@@ -929,15 +921,11 @@ public partial class Menu : Control
 
     private void ApplyHiddenState()
     {
+        SetSettingsPage(false);
         Modulate = new Color(1, 1, 1, 0);
 
-        if (Backdrop != null)
-            Backdrop.Modulate = new Color(1, 1, 1, 0);
         if (CenterPanel != null)
-        {
             CenterPanel.Scale = ClosedPanelScale;
-            CenterPanel.Modulate = new Color(1, 1, 1, 0);
-        }
     }
 
     private static bool TryParseResolution(string value, out Vector2I resolution)

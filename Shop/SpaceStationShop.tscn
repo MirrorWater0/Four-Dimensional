@@ -1,34 +1,20 @@
 [gd_scene format=3 uid="uid://ongum1thmlj8"]
 
 [ext_resource type="Script" uid="uid://dovi0x3pg0hv4" path="res://Shop/SpaceStationShop.cs" id="1_shop"]
-[ext_resource type="Shader" uid="uid://dm7ky02ftld3" path="res://shader/BG2.gdshader" id="2_bxft0"]
-[ext_resource type="Shader" uid="uid://d87jvnuogxn0" path="res://shader/UI/SpaceStationShopAccent.gdshader" id="3_shop_accent"]
+[ext_resource type="PackedScene" path="res://Map/UI/PartyPanelBackdrop.tscn" id="paper"]
+[ext_resource type="Shader" path="res://shader/Icon/ElectricityIcon.gdshader" id="bolt"]
 
 [ext_resource type="Theme" path="res://UI/ActionButtonTheme.tres" id="90_action_theme"]
 [ext_resource type="PackedScene" path="res://UI/ActionButtonFeedback.tscn" id="91_action_feedback"]
 [ext_resource type="Theme" path="res://Shop/ShopTheme.tres" id="4_shop_theme"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_bxft0"]
-shader = ExtResource("2_bxft0")
-shader_parameter/color_top = Color(0.06, 0.065, 0.075, 1)
-shader_parameter/color_mid = Color(0.035, 0.038, 0.045, 1)
-shader_parameter/color_bot = Color(0.01, 0.012, 0.016, 1)
-shader_parameter/star_color = Color(0.32, 0.38, 0.44, 1)
-shader_parameter/line_color = Color(0.52, 0.65, 0.74, 0.035)
-shader_parameter/spacing = 160.0
-shader_parameter/density = 0.28
-shader_parameter/star_base_size = 2.0
-shader_parameter/line_weight = 0.7
-shader_parameter/line_softness = 1.3
-shader_parameter/drift_speed = 0.45
-shader_parameter/drift_dist = 0.22
-shader_parameter/flow_strength = 0.18
-shader_parameter/line_breath = 0.22
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-content_margin_left = 88.0
-bg_color = Color(0, 0, 0, 0)
-border_color = Color(0, 0, 0, 0)
+[sub_resource type="ShaderMaterial" id="coin"]
+shader = ExtResource("bolt")
+shader_parameter/icon_color = Color(1, 0.884, 0.565, 1)
+shader_parameter/ring_thickness = 0.041
+shader_parameter/ring_radius = 0.45
+shader_parameter/bolt_scale = 0.604
+shader_parameter/smoothness = 0.03
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_inner"]
 bg_color = Color(0, 0, 0, 0)
@@ -72,66 +58,6 @@ Button/styles/hover = SubResource("StyleBoxFlat_module_button_hover")
 Button/styles/normal = SubResource("StyleBoxFlat_module_button_clear")
 Button/styles/pressed = SubResource("StyleBoxFlat_module_button_clear")
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_header_accent"]
-resource_local_to_scene = true
-shader = ExtResource("3_shop_accent")
-shader_parameter/base_color = Color(0.04, 0.11, 0.13, 0.22)
-shader_parameter/accent_color = Color(0.34, 0.76, 0.84, 0.54)
-shader_parameter/glow_color = Color(0.96, 0.79, 0.56, 0.36)
-shader_parameter/line_density = 24.0
-shader_parameter/scan_speed = 0.07
-shader_parameter/scan_width = 0.22
-shader_parameter/scan_intensity = 0.18
-shader_parameter/grid_intensity = 0.06
-shader_parameter/frame_intensity = 0.18
-shader_parameter/corner_size = 0.09
-shader_parameter/slant = 0.32
-shader_parameter/alpha_scale = 0.66
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_disabled"]
-bg_color = Color(0.075, 0.08, 0.09, 0.38)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.42, 0.44, 0.5, 0.34)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_hover"]
-bg_color = Color(0.18, 0.19, 0.22, 0.82)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.86, 0.88, 0.93, 0.72)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button"]
-bg_color = Color(0.09, 0.095, 0.11, 0.7)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.58, 0.6, 0.66, 0.5)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_pressed"]
-bg_color = Color(0.14, 0.15, 0.18, 0.82)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.78, 0.8, 0.86, 0.7)
-
-[sub_resource type="Theme" id="Theme_button"]
-Button/colors/font_color = Color(0.9, 0.91, 0.95, 1)
-Button/colors/font_disabled_color = Color(0.56, 0.58, 0.64, 0.72)
-Button/colors/font_hover_color = Color(1, 1, 1, 1)
-Button/colors/font_outline_color = Color(0.03, 0.035, 0.04, 0.52)
-Button/colors/font_pressed_color = Color(0.92, 0.96, 0.98, 1)
-Button/constants/outline_size = 2
-Button/styles/disabled = SubResource("StyleBoxFlat_button_disabled")
-Button/styles/hover = SubResource("StyleBoxFlat_button_hover")
-Button/styles/normal = SubResource("StyleBoxFlat_button")
-Button/styles/pressed = SubResource("StyleBoxFlat_button_pressed")
-
 [node name="SpaceStationShop" type="Control" unique_id=2070076138]
 layout_mode = 3
 anchors_preset = 15
@@ -143,69 +69,54 @@ mouse_filter = 1
 script = ExtResource("1_shop")
 metadata/_edit_lock_ = true
 theme = ExtResource("4_shop_theme")
-ShopSkillCardScale = 0.7
+ShopSkillCardScale = 0.72
 
-[node name="BG" type="ColorRect" parent="." unique_id=794907811]
-z_index = -2
-material = SubResource("ShaderMaterial_bxft0")
-layout_mode = 0
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="BG" parent="." instance=ExtResource("paper")]
+mouse_filter = 2
 
-[node name="Panel" type="Control" parent="." unique_id=185374979]
+[node name="Mount" type="Control" parent="."]
+mouse_filter = 2
+
+[node name="Panel" type="Control" parent="Mount" unique_id=185374979]
+offset_left = -700.0
+offset_top = -452.0
+offset_right = 700.0
+offset_bottom = 452.0
+mouse_filter = 2
+
+[node name="MainLayout" type="Control" parent="Mount/Panel" unique_id=1795017865]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 368.0
-offset_top = 112.0
-offset_right = -160.0
-offset_bottom = -64.0
+offset_top = 108.0
+offset_bottom = -24.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Inner" type="PanelContainer" parent="Panel" unique_id=559504060]
-layout_mode = 2
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_inner")
-visible = false
-
-[node name="MainLayout" type="Control" parent="Panel" unique_id=1795017865]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = 104.0
-offset_bottom = -60.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="ModulePanel" type="PanelContainer" parent="Panel/MainLayout" unique_id=1199063594]
+[node name="ModulePanel" type="PanelContainer" parent="Mount/Panel/MainLayout" unique_id=1199063594]
 custom_minimum_size = Vector2(130, 0)
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_inner")
 visible = false
 
-[node name="ModuleBar" type="VBoxContainer" parent="Panel/MainLayout/ModulePanel" unique_id=1696917646]
+[node name="ModuleBar" type="VBoxContainer" parent="Mount/Panel/MainLayout/ModulePanel" unique_id=1696917646]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="PanelContainer" type="PanelContainer" parent="Panel/MainLayout/ModulePanel/ModuleBar" unique_id=2139576787]
+[node name="PanelContainer" type="PanelContainer" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar" unique_id=2139576787]
 custom_minimum_size = Vector2(0, 180)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_inner")
 
-[node name="ModuleSelector" type="Control" parent="Panel/MainLayout/ModulePanel/ModuleBar" unique_id=1221489680]
+[node name="ModuleSelector" type="Control" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar" unique_id=1221489680]
 custom_minimum_size = Vector2(0, 292)
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Track" type="PanelContainer" parent="Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector" unique_id=1636804516]
+[node name="Track" type="PanelContainer" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector" unique_id=1636804516]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -215,7 +126,7 @@ grow_vertical = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_module_track")
 
-[node name="Thumb" type="PanelContainer" parent="Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector" unique_id=1827097854]
+[node name="Thumb" type="PanelContainer" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector" unique_id=1827097854]
 clip_contents = true
 layout_mode = 0
 offset_left = 6.0
@@ -225,12 +136,12 @@ offset_bottom = 54.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_module_thumb")
 
-[node name="ThumbAccent" type="Panel" parent="Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/Thumb" unique_id=1908150548]
+[node name="ThumbAccent" type="Panel" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/Thumb" unique_id=1908150548]
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_module_thumb_accent")
 
-[node name="ButtonsMargin" type="MarginContainer" parent="Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector" unique_id=1408920492]
+[node name="ButtonsMargin" type="MarginContainer" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector" unique_id=1408920492]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -243,12 +154,12 @@ theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 6
 
-[node name="Buttons" type="VBoxContainer" parent="Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin" unique_id=434250512]
+[node name="Buttons" type="VBoxContainer" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin" unique_id=434250512]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 10
 
-[node name="StatButton" type="Button" parent="Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons" unique_id=1563616495]
+[node name="StatButton" type="Button" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons" unique_id=1563616495]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -257,7 +168,7 @@ toggle_mode = true
 text = "属性"
 flat = true
 
-[node name="SkillButton" type="Button" parent="Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons" unique_id=1939443166]
+[node name="SkillButton" type="Button" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons" unique_id=1939443166]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -266,7 +177,7 @@ toggle_mode = true
 text = "技能"
 flat = true
 
-[node name="RelicButton" type="Button" parent="Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons" unique_id=1449950045]
+[node name="RelicButton" type="Button" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons" unique_id=1449950045]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -275,7 +186,7 @@ toggle_mode = true
 text = "遗物"
 flat = true
 
-[node name="PotionButton" type="Button" parent="Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons" unique_id=708416234]
+[node name="PotionButton" type="Button" parent="Mount/Panel/MainLayout/ModulePanel/ModuleBar/ModuleSelector/ButtonsMargin/Buttons" unique_id=708416234]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -284,7 +195,7 @@ toggle_mode = true
 text = "道具"
 flat = true
 
-[node name="ContentArea" type="HBoxContainer" parent="Panel/MainLayout" unique_id=1644216060]
+[node name="ContentArea" type="HBoxContainer" parent="Mount/Panel/MainLayout" unique_id=1644216060]
 layout_mode = 1
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -296,31 +207,32 @@ grow_vertical = 2
 theme_override_constants/separation = 24
 mouse_filter = 2
 
-[node name="Sections" type="VBoxContainer" parent="Panel/MainLayout/ContentArea" unique_id=1644216061]
+[node name="Sections" type="VBoxContainer" parent="Mount/Panel/MainLayout/ContentArea" unique_id=1644216061]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="SkillColumn" type="VBoxContainer" parent="Panel/MainLayout/ContentArea/Sections" unique_id=735109421]
+[node name="SkillColumn" type="VBoxContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections" unique_id=735109421]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 16
 
-[node name="TopSpacer" type="Control" parent="Panel/MainLayout/ContentArea/Sections/SkillColumn" unique_id=1644216068]
+[node name="TopSpacer" type="Control" parent="Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn" unique_id=1644216068]
 layout_mode = 2
 mouse_filter = 2
 visible = false
 
-[node name="SkillTitle" type="Label" parent="Panel/MainLayout/ContentArea/Sections/SkillColumn" unique_id=1644216063]
+[node name="SkillTitle" type="Label" parent="Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn" unique_id=1644216063]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "技能"
-theme_override_colors/font_color = Color(0.61, 0.72, 0.8, 1)
+text = "技能卡"
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.65, 0.86, 0.89, 1)
+theme_override_constants/outline_size = 0
 
-[node name="SkillPanel" type="ScrollContainer" parent="Panel/MainLayout/ContentArea/Sections/SkillColumn" unique_id=2003971415]
+[node name="SkillPanel" type="ScrollContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn" unique_id=2003971415]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -328,7 +240,7 @@ horizontal_scroll_mode = 3
 vertical_scroll_mode = 1
 mouse_filter = 0
 
-[node name="Margin" type="MarginContainer" parent="Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel" unique_id=53835426]
+[node name="Margin" type="MarginContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel" unique_id=53835426]
 layout_mode = 2
 theme_override_constants/margin_left = 14
 theme_override_constants/margin_top = 14
@@ -336,32 +248,33 @@ theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 14
 size_flags_horizontal = 3
 
-[node name="VBox" type="VBoxContainer" parent="Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin" unique_id=409129123]
+[node name="VBox" type="VBoxContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin" unique_id=409129123]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 34
 
-[node name="SkillOffers" type="GridContainer" parent="Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox" unique_id=1103841539]
+[node name="SkillOffers" type="GridContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox" unique_id=1103841539]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 20
-theme_override_constants/v_separation = 24
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 22
+theme_override_constants/v_separation = 32
 columns = 5
 size_flags_vertical = 0
 
-[node name="BottomRow" type="HBoxContainer" parent="Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox" unique_id=255268829]
+[node name="BottomRow" type="HBoxContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox" unique_id=255268829]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
+alignment = 1
 visible = false
 
-[node name="BottomSkillOffers" type="GridContainer" parent="Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox/BottomRow" unique_id=716338886]
+[node name="BottomSkillOffers" type="GridContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox/BottomRow" unique_id=716338886]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 10
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 22
 theme_override_constants/v_separation = 10
 columns = 3
 
-[node name="SkillFooter" type="Label" parent="Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox" unique_id=746639838]
+[node name="SkillFooter" type="Label" parent="Mount/Panel/MainLayout/ContentArea/Sections/SkillColumn/SkillPanel/Margin/VBox" unique_id=746639838]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.72, 0.77, 0.68)
 theme_override_font_sizes/font_size = 13
@@ -369,177 +282,179 @@ text = "技能卡购买后会立即加入其所属角色的技能池。"
 horizontal_alignment = 1
 visible = false
 
-[node name="TopRow" type="HBoxContainer" parent="Panel/MainLayout/ContentArea/Sections" unique_id=1644216065]
+[node name="TopRow" type="HBoxContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections" unique_id=1644216065]
 visible = false
 custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
 theme_override_constants/separation = 0
 
-[node name="StatColumn" type="VBoxContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow" unique_id=1644216066]
+[node name="StatColumn" type="VBoxContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow" unique_id=1644216066]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="StatTitle" type="Label" parent="Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn" unique_id=1644216062]
+[node name="StatTitle" type="Label" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn" unique_id=1644216062]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "属性模块"
 
-[node name="StatPanel" type="PanelContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn" unique_id=1377609489]
+[node name="StatPanel" type="PanelContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn" unique_id=1377609489]
 custom_minimum_size = Vector2(0, 420)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_inner")
 
-[node name="StatMargin" type="MarginContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn/StatPanel" unique_id=1431825810]
+[node name="StatMargin" type="MarginContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn/StatPanel" unique_id=1431825810]
 layout_mode = 2
 theme_override_constants/margin_left = 18
 theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 18
 theme_override_constants/margin_bottom = 18
 
-[node name="StatOffers" type="GridContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn/StatPanel/StatMargin" unique_id=1810312140]
+[node name="StatOffers" type="GridContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/StatColumn/StatPanel/StatMargin" unique_id=1810312140]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 18
 theme_override_constants/v_separation = 18
 columns = 2
 
-[node name="ItemColumn" type="VBoxContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow" unique_id=1644216067]
+[node name="ItemColumn" type="VBoxContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow" unique_id=1644216067]
 custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
 theme_override_constants/separation = 50
 
-[node name="RelicTitle" type="Label" parent="Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn" unique_id=1644216064]
+[node name="RelicTitle" type="Label" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn" unique_id=1644216064]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "遗物模块"
 
-[node name="RelicViewport" type="PanelContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn" unique_id=341993371]
+[node name="RelicViewport" type="PanelContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn" unique_id=341993371]
 custom_minimum_size = Vector2(440, 174)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_inner")
 
-[node name="RelicMargin" type="MarginContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/RelicViewport" unique_id=1896004102]
+[node name="RelicMargin" type="MarginContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/RelicViewport" unique_id=1896004102]
 layout_mode = 2
 theme_override_constants/margin_left = 18
 theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 18
 theme_override_constants/margin_bottom = 18
 
-[node name="RelicGrid" type="GridContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/RelicViewport/RelicMargin" unique_id=36665217]
+[node name="RelicGrid" type="GridContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/RelicViewport/RelicMargin" unique_id=36665217]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 40
 theme_override_constants/v_separation = 18
 columns = 3
 
-[node name="PotionTitle" type="Label" parent="Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn" unique_id=1644216069]
+[node name="PotionTitle" type="Label" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn" unique_id=1644216069]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "道具模块"
 
-[node name="PotionViewport" type="PanelContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn" unique_id=1644216070]
+[node name="PotionViewport" type="PanelContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn" unique_id=1644216070]
 custom_minimum_size = Vector2(440, 174)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_inner")
 
-[node name="PotionMargin" type="MarginContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/PotionViewport" unique_id=1644216071]
+[node name="PotionMargin" type="MarginContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/PotionViewport" unique_id=1644216071]
 layout_mode = 2
 theme_override_constants/margin_left = 18
 theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 18
 theme_override_constants/margin_bottom = 18
 
-[node name="PotionGrid" type="GridContainer" parent="Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/PotionViewport/PotionMargin" unique_id=1644216072]
+[node name="PotionGrid" type="GridContainer" parent="Mount/Panel/MainLayout/ContentArea/Sections/TopRow/ItemColumn/PotionViewport/PotionMargin" unique_id=1644216072]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 40
 theme_override_constants/v_separation = 18
 columns = 3
 
-[node name="CatalogDivider" type="VSeparator" parent="Panel/MainLayout/ContentArea"]
+[node name="CatalogDivider" type="VSeparator" parent="Mount/Panel/MainLayout/ContentArea"]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="CatalogScroll" type="ScrollContainer" parent="Panel/MainLayout/ContentArea"]
-custom_minimum_size = Vector2(320, 0)
+[node name="CatalogScroll" type="ScrollContainer" parent="Mount/Panel/MainLayout/ContentArea"]
+custom_minimum_size = Vector2(354, 0)
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 vertical_scroll_mode = 1
 
-[node name="InlineCatalogPanel" type="PanelContainer" parent="Panel/MainLayout/ContentArea/CatalogScroll" unique_id=505300537]
+[node name="InlineCatalogPanel" type="PanelContainer" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll" unique_id=505300537]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_inner")
 size_flags_vertical = 0
 
-[node name="InlineCatalogMargin" type="MarginContainer" parent="Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel" unique_id=808432649]
+[node name="InlineCatalogMargin" type="MarginContainer" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel" unique_id=808432649]
 layout_mode = 2
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 0
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 0
 
-[node name="InlineCatalogVBox" type="VBoxContainer" parent="Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin" unique_id=1907034088]
+[node name="InlineCatalogVBox" type="VBoxContainer" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin" unique_id=1907034088]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 20
+theme_override_constants/separation = 16
 alignment = 0
 
-[node name="InlineCatalogTitle" type="Label" parent="Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox" unique_id=1764662206]
+[node name="InlineCatalogTitle" type="Label" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox" unique_id=1764662206]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.61, 0.72, 0.8, 1)
-theme_override_font_sizes/font_size = 18
 text = "遗物"
 horizontal_alignment = 0
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.65, 0.86, 0.89, 1)
 
-[node name="InlineCatalogContent" type="VBoxContainer" parent="Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox" unique_id=182779431]
+[node name="InlineCatalogContent" type="VBoxContainer" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox" unique_id=182779431]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 0
-theme_override_constants/separation = 20
+theme_override_constants/separation = 16
 
-[node name="InlineCatalogGrid" type="GridContainer" parent="Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent" unique_id=411383537]
+[node name="InlineCatalogGrid" type="GridContainer" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent" unique_id=411383537]
 layout_mode = 2
 size_flags_vertical = 0
 theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 16
-columns = 3
+theme_override_constants/v_separation = 5
+columns = 1
 size_flags_horizontal = 3
 
-[node name="PotionTitle" type="Label" parent="Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent"]
+[node name="PotionTitle" type="Label" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.61, 0.72, 0.8, 1)
 text = "道具"
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.65, 0.86, 0.89, 1)
 
-[node name="InlinePotionGrid" type="GridContainer" parent="Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent"]
+[node name="InlinePotionGrid" type="GridContainer" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 16
-columns = 3
+theme_override_constants/v_separation = 5
+columns = 1
 
-[node name="ServiceDivider" type="ColorRect" parent="Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent"]
+[node name="ServiceDivider" type="ColorRect" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent"]
 custom_minimum_size = Vector2(0, 1)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.65, 0.78, 0.86, 0.15)
 
-[node name="ServiceTitle" type="Label" parent="Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent"]
+[node name="ServiceTitle" type="Label" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.61, 0.72, 0.8, 1)
 text = "服务"
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.65, 0.86, 0.89, 1)
 
-[node name="CardRemovalServiceSlot" type="VBoxContainer" parent="Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent" unique_id=203611191]
-custom_minimum_size = Vector2(296, 68)
+[node name="CardRemovalServiceSlot" type="VBoxContainer" parent="Mount/Panel/MainLayout/ContentArea/CatalogScroll/InlineCatalogPanel/InlineCatalogMargin/InlineCatalogVBox/InlineCatalogContent" unique_id=203611191]
+custom_minimum_size = Vector2(296, 72)
 layout_mode = 2
 size_flags_vertical = 0
 size_flags_horizontal = 3
 
-[node name="Decor" type="Control" parent="Panel" unique_id=1783009613]
+[node name="Decor" type="Control" parent="Mount/Panel" unique_id=1783009613]
 layout_mode = 1
 mouse_filter = 2
 metadata/_edit_lock_ = true
@@ -549,247 +464,92 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="HeaderBackplate" type="ColorRect" parent="Panel/Decor" unique_id=335426685]
-visible = false
-z_index = -1
-material = SubResource("ShaderMaterial_header_accent")
-layout_mode = 1
-anchors_preset = 10
+[node name="Header" type="Control" parent="Mount/Panel/Decor"]
 anchor_right = 1.0
-offset_left = 18.0
-offset_top = 18.0
-offset_right = -18.0
-offset_bottom = 126.0
-grow_horizontal = 2
+offset_bottom = 66.0
 mouse_filter = 2
 
-[node name="Header" type="HBoxContainer" parent="Panel/Decor" unique_id=441907285]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = -156.0
-offset_bottom = 48.0
-grow_horizontal = 2
-theme_override_constants/separation = 14
-alignment = 0
-
-[node name="HeaderLineLeft" type="ColorRect" parent="Panel/Decor/Header" unique_id=368917711]
-custom_minimum_size = Vector2(0, 2)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
+[node name="HeaderTitle" type="Label" parent="Mount/Panel/Decor/Header"]
+offset_left = 12.0
+offset_top = 4.0
+offset_right = 514.0
+offset_bottom = 60.0
 mouse_filter = 2
-color = Color(0.72, 0.74, 0.8, 0.38)
-visible = false
+theme_override_colors/font_color = Color(0.94, 0.97, 0.99, 1)
+theme_override_font_sizes/font_size = 34
+text = "空间站补给"
+vertical_alignment = 1
 
-[node name="HeaderTitle" type="Label" parent="Panel/Decor/Header" unique_id=1180721113]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.93, 0.94, 0.97, 0.96)
-theme_override_font_sizes/font_size = 32
-text = "空间站商店"
-
-[node name="HeaderLineRight" type="ColorRect" parent="Panel/Decor/Header" unique_id=1194127999]
-custom_minimum_size = Vector2(0, 2)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-mouse_filter = 2
-color = Color(0.72, 0.74, 0.8, 0.38)
-visible = false
-
-[node name="CatalogTitle" type="Label" parent="Panel/Decor" unique_id=1593891395]
-layout_mode = 0
-offset_left = 224.0
-offset_top = 78.0
-offset_right = 464.0
-offset_bottom = 108.0
-theme_override_colors/font_color = Color(0.88, 0.89, 0.93, 0.92)
-theme_override_font_sizes/font_size = 20
-text = "补给目录"
-visible = false
-
-[node name="CatalogHint" type="Label" parent="Panel/Decor" unique_id=514831313]
-layout_mode = 0
-offset_left = 224.0
-offset_top = 102.0
-offset_right = 660.0
-offset_bottom = 122.0
-theme_override_colors/font_color = Color(0.68, 0.7, 0.75, 0.62)
-theme_override_font_sizes/font_size = 14
-text = "通过模块按钮切换商店区块。"
-visible = false
-
-[node name="CloseButton" type="Button" parent="Panel/Decor" unique_id=1471276139]
-layout_mode = 1
-anchors_preset = 1
+[node name="Balance" type="HBoxContainer" parent="Mount/Panel/Decor/Header"]
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -120.0
-offset_top = 0.0
-offset_right = 0.0
-offset_bottom = 48.0
-grow_horizontal = 0
+offset_left = -400.0
+offset_right = -176.0
+offset_top = 8.0
+offset_bottom = 56.0
+theme_override_constants/separation = 10
+mouse_filter = 2
+alignment = 2
+
+[node name="Coin" type="ColorRect" parent="Mount/Panel/Decor/Header/Balance"]
+material = SubResource("coin")
+custom_minimum_size = Vector2(28, 28)
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Amount" type="Label" parent="Mount/Panel/Decor/Header/Balance"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.87, 0.57, 1)
+theme_override_font_sizes/font_size = 24
+vertical_alignment = 1
+
+[node name="CatalogTitle" type="Label" parent="Mount/Panel/Decor"]
+visible = false
+mouse_filter = 2
+
+[node name="CatalogHint" type="Label" parent="Mount/Panel/Decor"]
+visible = false
+mouse_filter = 2
+
+[node name="CloseButton" type="Button" parent="Mount/Panel/Decor"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -140.0
+offset_top = 3.0
+offset_bottom = 61.0
 theme = ExtResource("90_action_theme")
+theme_override_font_sizes/font_size = 22
 text = "离开"
-alignment = 0
-clip_text = true
 mouse_default_cursor_shape = 2
 
-[node name="ActionFeedback" parent="Panel/Decor/CloseButton" instance=ExtResource("91_action_feedback")]
+[node name="ActionFeedback" parent="Mount/Panel/Decor/CloseButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1
 
-[node name="TopLine" type="ColorRect" parent="Panel/Decor" unique_id=1649198424]
-layout_mode = 1
-anchors_preset = 10
+[node name="TopLine" type="ColorRect" parent="Mount/Panel/Decor"]
 anchor_right = 1.0
-offset_left = 0.0
-offset_top = 80.0
-offset_right = 0.0
-offset_bottom = 81.0
-grow_horizontal = 2
+offset_left = 12.0
+offset_top = 77.0
+offset_right = -10.0
+offset_bottom = 78.0
 mouse_filter = 2
-color = Color(0.65, 0.78, 0.86, 0.18)
+color = Color(0.65, 0.84, 0.9, 0.25)
 
-[node name="FooterLine" type="ColorRect" parent="Panel/Decor" unique_id=1844671991]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 0.0
-offset_top = -38.0
-offset_right = 0.0
-offset_bottom = -37.0
-grow_horizontal = 2
-grow_vertical = 0
+[node name="Accent" type="ColorRect" parent="Mount/Panel/Decor/TopLine"]
+offset_top = -1.0
+offset_right = 64.0
+offset_bottom = 1.0
 mouse_filter = 2
-color = Color(0.64, 0.74, 0.78, 0.18)
+color = Color(0.65, 0.86, 0.9, 1)
 
-[node name="FooterHint" type="Label" parent="Panel/Decor" unique_id=585885666]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 0.0
-offset_top = -30.0
-offset_right = 0.0
-offset_bottom = -6.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_colors/font_color = Color(0.74, 0.76, 0.81, 0.64)
-theme_override_font_sizes/font_size = 14
-text = ""
+[node name="FooterHint" type="Label" parent="Mount/Panel/Decor"]
+offset_left = 438.0
+offset_top = 6.0
+offset_right = 1000.0
+offset_bottom = 58.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.71, 0.86, 0.91, 1)
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
 text_overrun_behavior = 3
-
-[node name="CornerTL_H" type="ColorRect" parent="Panel/Decor" unique_id=366967958]
-layout_mode = 0
-offset_left = 12.0
-offset_top = 12.0
-offset_right = 46.0
-offset_bottom = 14.0
-mouse_filter = 2
-color = Color(0.74, 0.76, 0.82, 0.42)
-visible = false
-
-[node name="CornerTL_V" type="ColorRect" parent="Panel/Decor" unique_id=730699794]
-layout_mode = 0
-offset_left = 12.0
-offset_top = 12.0
-offset_right = 14.0
-offset_bottom = 46.0
-mouse_filter = 2
-color = Color(0.74, 0.76, 0.82, 0.42)
-visible = false
-
-[node name="CornerTR_H" type="ColorRect" parent="Panel/Decor" unique_id=1024201182]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -46.0
-offset_top = 12.0
-offset_right = -12.0
-offset_bottom = 14.0
-grow_horizontal = 0
-mouse_filter = 2
-color = Color(0.74, 0.76, 0.82, 0.42)
-visible = false
-
-[node name="CornerTR_V" type="ColorRect" parent="Panel/Decor" unique_id=2127359639]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -14.0
-offset_top = 12.0
-offset_right = -12.0
-offset_bottom = 46.0
-grow_horizontal = 0
-mouse_filter = 2
-color = Color(0.74, 0.76, 0.82, 0.42)
-visible = false
-
-[node name="CornerBL_H" type="ColorRect" parent="Panel/Decor" unique_id=379827329]
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 12.0
-offset_top = -28.0
-offset_right = 46.0
-offset_bottom = -26.0
-grow_vertical = 0
-mouse_filter = 2
-color = Color(0.64, 0.66, 0.72, 0.3)
-visible = false
-
-[node name="CornerBL_V" type="ColorRect" parent="Panel/Decor" unique_id=1668538783]
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 12.0
-offset_top = -60.0
-offset_right = 14.0
-offset_bottom = -26.0
-grow_vertical = 0
-mouse_filter = 2
-color = Color(0.64, 0.66, 0.72, 0.3)
-visible = false
-
-[node name="CornerBR_H" type="ColorRect" parent="Panel/Decor" unique_id=180103764]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -46.0
-offset_top = -28.0
-offset_right = -12.0
-offset_bottom = -26.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
-color = Color(0.64, 0.66, 0.72, 0.3)
-visible = false
-
-[node name="CornerBR_V" type="ColorRect" parent="Panel/Decor" unique_id=753573654]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -14.0
-offset_top = -60.0
-offset_right = -12.0
-offset_bottom = -26.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
-color = Color(0.64, 0.66, 0.72, 0.3)
-visible = false

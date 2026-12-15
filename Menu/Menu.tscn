@@ -7,10 +7,47 @@
 [ext_resource type="Theme" path="res://UI/ActionButtonTheme.tres" id="90_action_theme"]
 [ext_resource type="PackedScene" path="res://UI/ActionButtonFeedback.tscn" id="91_action_feedback"]
 
-[ext_resource type="Texture2D" path="res://Menu/icons/SettingOn.svg" id="toggle_on"]
-[ext_resource type="Texture2D" path="res://Menu/icons/SettingOff.svg" id="toggle_off"]
+
+
+[ext_resource type="PackedScene" path="res://Menu/VoyagePrism/VoyagePrism.tscn" id="voyage_prism"]
 
 [ext_resource type="Shader" path="res://shader/UI/MenuRuleReveal.gdshader" id="rule_shader"]
+
+[ext_resource type="Shader" path="res://shader/UI/Start/DimensionalField.gdshader" id="settings_field"]
+[ext_resource type="Script" path="res://BeginGame/StartFlowCurves.cs" id="settings_flow"]
+[ext_resource type="Script" path="res://BeginGame/StartAtmosphere.cs" id="settings_crystal"]
+
+[sub_resource type="ShaderMaterial" id="SettingsSky"]
+shader = ExtResource("settings_field")
+
+[sub_resource type="Gradient" id="BlankGradient"]
+colors = PackedColorArray(0, 0, 0, 0, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="BlankIcon"]
+gradient = SubResource("BlankGradient")
+width = 1
+height = 1
+
+[sub_resource type="GradientTexture2D" id="SliderHandle"]
+gradient = SubResource("BlankGradient")
+width = 18
+height = 18
+
+[sub_resource type="StyleBoxFlat" id="SwitchRow"]
+content_margin_left = 12.0
+content_margin_right = 76.0
+bg_color = Color(0, 0, 0, 0)
+border_width_bottom = 1
+border_color = Color(0.82, 0.87, 0.92, 0.105)
+
+[sub_resource type="StyleBoxFlat" id="SwitchHover"]
+content_margin_left = 12.0
+content_margin_right = 76.0
+bg_color = Color(0.86, 0.94, 1, 0.065)
+border_width_bottom = 1
+border_color = Color(0.75, 0.89, 0.91, 0.5)
+
+[sub_resource type="StyleBoxEmpty" id="ClearSlider"]
 
 [sub_resource type="ShaderMaterial" id="MastRuleInk"]
 resource_local_to_scene = true
@@ -22,9 +59,19 @@ font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Arial"
 [sub_resource type="Theme" id="SettingsTheme"]
 default_font = SubResource("Font_interface")
 default_font_size = 19
-CheckBox/icons/checked = ExtResource("toggle_on")
-CheckBox/icons/unchecked = ExtResource("toggle_off")
-CheckBox/constants/h_separation = 13
+CheckBox/icons/checked = SubResource("BlankIcon")
+CheckBox/icons/unchecked = SubResource("BlankIcon")
+CheckBox/constants/h_separation = 0
+CheckBox/styles/normal = SubResource("SwitchRow")
+CheckBox/styles/pressed = SubResource("SwitchRow")
+CheckBox/styles/hover = SubResource("SwitchHover")
+CheckBox/styles/hover_pressed = SubResource("SwitchHover")
+CheckBox/styles/focus = SubResource("SwitchHover")
+HSlider/icons/grabber = SubResource("SliderHandle")
+HSlider/icons/grabber_highlight = SubResource("SliderHandle")
+HSlider/styles/slider = SubResource("ClearSlider")
+HSlider/styles/grabber_area = SubResource("ClearSlider")
+HSlider/styles/grabber_area_highlight = SubResource("ClearSlider")
 CheckBox/colors/font_color = Color(0.83, 0.87, 0.90, 1)
 CheckBox/colors/font_pressed_color = Color(0.91, 0.94, 0.96, 1)
 CheckBox/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
@@ -34,29 +81,38 @@ CheckBox/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_normal"]
 content_margin_left = 12.0
 content_margin_top = 10.0
-content_margin_right = 12.0
+content_margin_right = 46.0
 content_margin_bottom = 10.0
-bg_color = Color(0.40, 0.50, 0.56, 0.08)
+bg_color = Color(0.72, 0.8, 0.85, 0.045)
 border_width_bottom = 1
-border_color = Color(0.58, 0.69, 0.73, 0.38)
+border_color = Color(0.58, 0.69, 0.73, 0.5)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_pressed"]
 content_margin_left = 12.0
 content_margin_top = 10.0
-content_margin_right = 12.0
+content_margin_right = 46.0
 content_margin_bottom = 10.0
-bg_color = Color(0.42, 0.55, 0.60, 0.18)
+bg_color = Color(0.77, 0.85, 0.9, 0.12)
 border_width_bottom = 1
 border_color = Color(0.68, 0.83, 0.86, 0.78)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_hover"]
 content_margin_left = 12.0
 content_margin_top = 10.0
-content_margin_right = 12.0
+content_margin_right = 46.0
 content_margin_bottom = 10.0
-bg_color = Color(0.42, 0.55, 0.60, 0.18)
+bg_color = Color(0.77, 0.85, 0.9, 0.12)
 border_width_bottom = 1
 border_color = Color(0.68, 0.83, 0.86, 0.78)
+
+[sub_resource type="LabelSettings" id="PauseIndexType"]
+font = ExtResource("1_font")
+font_size = 21
+font_color = Color(0.70, 0.79, 0.82, 1)
+
+[sub_resource type="StyleBoxEmpty" id="PauseRowInsets"]
+content_margin_left = 55.0
+content_margin_right = 12.0
 
 [sub_resource type="Theme" id="PauseActionsTheme"]
 default_font = SubResource("Font_interface")
@@ -65,12 +121,12 @@ Button/colors/font_hover_color = Color(0.95, 0.99, 1, 1)
 Button/colors/font_focus_color = Color(0.95, 0.99, 1, 1)
 Button/colors/font_pressed_color = Color(0.73, 0.85, 0.89, 1)
 Button/colors/font_hover_pressed_color = Color(0.73, 0.85, 0.89, 1)
-Button/styles/normal = SubResource("StyleBoxEmpty_panel")
-Button/styles/disabled = SubResource("StyleBoxEmpty_panel")
-Button/styles/hover = SubResource("StyleBoxEmpty_panel")
-Button/styles/pressed = SubResource("StyleBoxEmpty_panel")
-Button/styles/hover_pressed = SubResource("StyleBoxEmpty_panel")
-Button/styles/focus = SubResource("StyleBoxEmpty_panel")
+Button/styles/normal = SubResource("PauseRowInsets")
+Button/styles/disabled = SubResource("PauseRowInsets")
+Button/styles/hover = SubResource("PauseRowInsets")
+Button/styles/pressed = SubResource("PauseRowInsets")
+Button/styles/hover_pressed = SubResource("PauseRowInsets")
+Button/styles/focus = SubResource("PauseRowInsets")
 
 [node name="Menu" type="Control" unique_id=1182958742]
 layout_mode = 3
@@ -90,6 +146,24 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.045, 0.056, 0.069, 0.94)
 metadata/_edit_lock_ = true
+
+[node name="SettingsField" type="ColorRect" parent="."]
+visible = false
+process_mode = 4
+material = SubResource("SettingsSky")
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.72, 0.762, 0.798, 1)
+
+[node name="Filaments" type="Control" parent="SettingsField"]
+anchor_left = -0.34
+anchor_top = 0.19
+anchor_right = 0.66
+anchor_bottom = 1.19
+mouse_filter = 2
+modulate = Color(0.93, 0.96, 1, 0.25)
+script = ExtResource("settings_flow")
 
 [node name="CenterPanel" type="PanelContainer" parent="." unique_id=604941250]
 layout_mode = 1
@@ -111,10 +185,11 @@ theme_override_constants/margin_bottom = 0
 
 [node name="VBox" type="VBoxContainer" parent="CenterPanel/Margin" unique_id=958684834]
 layout_mode = 2
-theme_override_constants/separation = 19
+theme_override_constants/separation = 27
 
 [node name="Mast" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
 mouse_filter = 2
+custom_minimum_size = Vector2(0, 34)
 
 [node name="Tag" type="Label" parent="CenterPanel/Margin/VBox/Mast" unique_id=1628010052]
 layout_mode = 2
@@ -142,22 +217,42 @@ size_flags_vertical = 3
 theme_override_constants/separation = 40
 
 [node name="Rail" type="VBoxContainer" parent="CenterPanel/Margin/VBox/Body"]
-custom_minimum_size = Vector2(250, 0)
+custom_minimum_size = Vector2(292, 0)
 theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="CenterPanel/Margin/VBox/Body/Rail" unique_id=1435186224]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.95, 0.95, 0.98)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 48
+theme_override_fonts/font = SubResource("Font_interface")
+theme_override_font_sizes/font_size = 58
 text = "设置"
 
 [node name="Description" type="Label" parent="CenterPanel/Margin/VBox/Body/Rail" unique_id=1865875845]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.715, 0.76, 0.82)
-theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.74, 0.785, 0.82, 1)
+theme_override_font_sizes/font_size = 18
 text = "调整战斗信息、显示与声音。"
 autowrap_mode = 3
+
+[node name="Figure" type="Control" parent="CenterPanel/Margin/VBox/Body/Rail"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Crystal" type="Control" parent="CenterPanel/Margin/VBox/Body/Rail/Figure"]
+anchor_top = 0.09
+anchor_right = 1.0
+anchor_bottom = 1.09
+mouse_filter = 2
+modulate = Color(0.95, 0.97, 1, 0.9)
+script = ExtResource("settings_crystal")
+
+[node name="Plate" type="Label" parent="CenterPanel/Margin/VBox/Body/Rail"]
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.67, 0.74, 0.78, 1)
+text = "FIG.  IV     /     TESSERACT"
 
 [node name="Spine" type="ColorRect" parent="CenterPanel/Margin/VBox/Body"]
 custom_minimum_size = Vector2(1, 0)
@@ -175,28 +270,29 @@ size_flags_vertical = 3
 [node name="SettingsColumns" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 34
+theme_override_constants/separation = 64
 size_flags_vertical = 3
 
 [node name="LeftColumn" type="VBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 5
+theme_override_constants/separation = 0
 
 [node name="CombatGroupHeader" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
 theme_override_constants/separation = 12
 mouse_filter = 2
+custom_minimum_size = Vector2(0, 61)
 
 [node name="Number" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn/CombatGroupHeader"]
 mouse_filter = 2
-theme_override_font_sizes/font_size = 16
-theme_override_colors/font_color = Color(0.71, 0.82, 0.85, 1)
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.73, 0.82, 0.84, 1)
 text = "01"
 theme_override_fonts/font = ExtResource("1_font")
 
 [node name="CombatGroup" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn/CombatGroupHeader"]
 mouse_filter = 2
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 26
 theme_override_colors/font_color = Color(0.93, 0.95, 0.97, 1)
 text = "战斗提示"
 unique_name_in_owner = true
@@ -204,17 +300,19 @@ unique_name_in_owner = true
 [node name="CombatGroupRule" type="ColorRect" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
 custom_minimum_size = Vector2(0, 1)
 mouse_filter = 2
-color = Color(0.63, 0.74, 0.80, 0.35)
+color = Color(0.72, 0.82, 0.86, 0.44)
 
 [node name="DescriptionModeCheckBox" type="CheckBox" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn" unique_id=1676570052]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 60)
+mouse_default_cursor_shape = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.88, 0.90, 1)
 theme_override_font_sizes/font_size = 19
 text = "数值公式化"
 
 [node name="HideStatXKeywordTooltipsCheckBox" type="CheckBox" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 60)
+mouse_default_cursor_shape = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.88, 0.90, 1)
 theme_override_font_sizes/font_size = 19
@@ -222,51 +320,56 @@ text = "隐藏X变量说明"
 
 [node name="TurnOrderPreviewCheckBox" type="CheckBox" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn" unique_id=865591210]
 visible = false
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 60)
+mouse_default_cursor_shape = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.88, 0.90, 1)
 theme_override_font_sizes/font_size = 19
 text = "显示战斗出手顺序"
 
 [node name="IncomingDamagePreviewCheckBox" type="CheckBox" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 60)
+mouse_default_cursor_shape = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.88, 0.90, 1)
 theme_override_font_sizes/font_size = 19
 text = "显示角色即将承受的伤害"
 
 [node name="IntentionTargetNamesCheckBox" type="CheckBox" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn" unique_id=146422513]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 60)
+mouse_default_cursor_shape = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.88, 0.90, 1)
 theme_override_font_sizes/font_size = 19
 text = "意图目标直接显示角色名称"
 
 [node name="HideEnemySkillsCheckBox" type="CheckBox" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 60)
+mouse_default_cursor_shape = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.88, 0.90, 1)
 theme_override_font_sizes/font_size = 19
 text = "隐藏敌人技能"
 
 [node name="CardBreak" type="Control" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
-custom_minimum_size = Vector2(0, 18)
+custom_minimum_size = Vector2(0, 42)
 mouse_filter = 2
 
 [node name="HandGroupHeader" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
+custom_minimum_size = Vector2(0, 61)
 theme_override_constants/separation = 12
 mouse_filter = 2
 
 [node name="Number" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn/HandGroupHeader"]
 mouse_filter = 2
-theme_override_font_sizes/font_size = 16
-theme_override_colors/font_color = Color(0.71, 0.82, 0.85, 1)
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.73, 0.82, 0.84, 1)
 text = "02"
 theme_override_fonts/font = ExtResource("1_font")
 
 [node name="HandGroup" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn/HandGroupHeader"]
 mouse_filter = 2
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 26
 theme_override_colors/font_color = Color(0.93, 0.95, 0.97, 1)
 text = "手牌与牌堆"
 unique_name_in_owner = true
@@ -274,17 +377,19 @@ unique_name_in_owner = true
 [node name="HandGroupRule" type="ColorRect" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
 custom_minimum_size = Vector2(0, 1)
 mouse_filter = 2
-color = Color(0.63, 0.74, 0.80, 0.35)
+color = Color(0.72, 0.82, 0.86, 0.44)
 
 [node name="GroupBattlePilesByCharacterCheckBox" type="CheckBox" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 60)
+mouse_default_cursor_shape = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.88, 0.90, 1)
 theme_override_font_sizes/font_size = 19
 text = "牌堆查看按角色分类"
 
 [node name="GroupHandCardsByCharacterCheckBox" type="CheckBox" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 60)
+mouse_default_cursor_shape = 2
 layout_mode = 2
 tooltip_text = "角色按队伍站位从右往左排列，第一个角色的牌在最右侧；新牌插入所属角色最后一张手牌之后。"
 theme_override_colors/font_color = Color(0.84, 0.88, 0.90, 1)
@@ -292,7 +397,8 @@ theme_override_font_sizes/font_size = 19
 text = "抽牌时按角色整理手牌"
 
 [node name="ShowHandCardIndicesCheckBox" type="CheckBox" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/LeftColumn"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 60)
+mouse_default_cursor_shape = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.88, 0.90, 1)
 theme_override_font_sizes/font_size = 19
@@ -301,22 +407,23 @@ text = "显示手牌序号（数字键出牌）"
 [node name="RightColumn" type="VBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 9
+theme_override_constants/separation = 0
 
 [node name="DisplayGroupHeader" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
+custom_minimum_size = Vector2(0, 61)
 theme_override_constants/separation = 12
 mouse_filter = 2
 
 [node name="Number" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/DisplayGroupHeader"]
 mouse_filter = 2
-theme_override_font_sizes/font_size = 16
-theme_override_colors/font_color = Color(0.71, 0.82, 0.85, 1)
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.73, 0.82, 0.84, 1)
 text = "03"
 theme_override_fonts/font = ExtResource("1_font")
 
 [node name="DisplayGroup" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/DisplayGroupHeader"]
 mouse_filter = 2
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 26
 theme_override_colors/font_color = Color(0.93, 0.95, 0.97, 1)
 text = "显示与反馈"
 unique_name_in_owner = true
@@ -324,27 +431,28 @@ unique_name_in_owner = true
 [node name="DisplayGroupRule" type="ColorRect" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
 custom_minimum_size = Vector2(0, 1)
 mouse_filter = 2
-color = Color(0.63, 0.74, 0.80, 0.35)
+color = Color(0.72, 0.82, 0.86, 0.44)
 
 [node name="LanguageRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 75)
 layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="LanguageLabel" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/LanguageRow"]
-custom_minimum_size = Vector2(122, 0)
+custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.81, 0.83, 0.96)
+theme_override_colors/font_color = Color(0.86, 0.90, 0.92, 1)
 theme_override_fonts/font = SubResource("Font_interface")
 theme_override_font_sizes/font_size = 19
 text = "语言"
 vertical_alignment = 1
 
 [node name="LanguageOptionButton" type="Button" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/LanguageRow"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 48)
+size_flags_vertical = 4
 layout_mode = 2
 size_flags_horizontal = 3
-focus_mode = 0
+clip_text = true
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.89, 0.96)
 theme_override_colors/font_pressed_color = Color(0.63, 0.83, 0.84, 1)
@@ -356,26 +464,28 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 theme_override_styles/focus = SubResource("StyleBoxFlat_button_hover")
 script = ExtResource("3_settings_dropdown")
+SettingsStyle = true
 
 [node name="ResolutionRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 75)
 layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="ResolutionLabel" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/ResolutionRow"]
-custom_minimum_size = Vector2(122, 0)
+custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.81, 0.83, 0.96)
+theme_override_colors/font_color = Color(0.86, 0.90, 0.92, 1)
 theme_override_fonts/font = SubResource("Font_interface")
 theme_override_font_sizes/font_size = 19
 text = "分辨率"
 vertical_alignment = 1
 
 [node name="ResolutionOptionButton" type="Button" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/ResolutionRow"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 48)
+size_flags_vertical = 4
 layout_mode = 2
 size_flags_horizontal = 3
-focus_mode = 0
+clip_text = true
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.89, 0.96)
 theme_override_colors/font_pressed_color = Color(0.63, 0.83, 0.84, 1)
@@ -387,26 +497,28 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 theme_override_styles/focus = SubResource("StyleBoxFlat_button_hover")
 script = ExtResource("3_settings_dropdown")
+SettingsStyle = true
 
 [node name="TextSizeRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 75)
 layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="TextSizeLabel" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/TextSizeRow"]
-custom_minimum_size = Vector2(122, 0)
+custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.81, 0.83, 0.96)
+theme_override_colors/font_color = Color(0.86, 0.90, 0.92, 1)
 theme_override_fonts/font = SubResource("Font_interface")
 theme_override_font_sizes/font_size = 19
 text = "文本大小"
 vertical_alignment = 1
 
 [node name="TextSizeOptionButton" type="Button" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/TextSizeRow"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 48)
+size_flags_vertical = 4
 layout_mode = 2
 size_flags_horizontal = 3
-focus_mode = 0
+clip_text = true
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.89, 0.96)
 theme_override_colors/font_pressed_color = Color(0.63, 0.83, 0.84, 1)
@@ -418,26 +530,28 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 theme_override_styles/focus = SubResource("StyleBoxFlat_button_hover")
 script = ExtResource("3_settings_dropdown")
+SettingsStyle = true
 
 [node name="BattleShakeRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 75)
 layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="BattleShakeLabel" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/BattleShakeRow"]
-custom_minimum_size = Vector2(122, 0)
+custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.81, 0.83, 0.96)
+theme_override_colors/font_color = Color(0.86, 0.90, 0.92, 1)
 theme_override_fonts/font = SubResource("Font_interface")
 theme_override_font_sizes/font_size = 19
 text = "战斗震动"
 vertical_alignment = 1
 
 [node name="BattleShakeOptionButton" type="Button" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/BattleShakeRow"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 48)
+size_flags_vertical = 4
 layout_mode = 2
 size_flags_horizontal = 3
-focus_mode = 0
+clip_text = true
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.89, 0.96)
 theme_override_colors/font_pressed_color = Color(0.63, 0.83, 0.84, 1)
@@ -449,25 +563,27 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 theme_override_styles/focus = SubResource("StyleBoxFlat_button_hover")
 script = ExtResource("3_settings_dropdown")
+SettingsStyle = true
 
 [node name="VolumeBreak" type="Control" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
-custom_minimum_size = Vector2(0, 16)
+custom_minimum_size = Vector2(0, 42)
 mouse_filter = 2
 
 [node name="AudioGroupHeader" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
+custom_minimum_size = Vector2(0, 61)
 theme_override_constants/separation = 12
 mouse_filter = 2
 
 [node name="Number" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/AudioGroupHeader"]
 mouse_filter = 2
-theme_override_font_sizes/font_size = 16
-theme_override_colors/font_color = Color(0.71, 0.82, 0.85, 1)
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.73, 0.82, 0.84, 1)
 text = "04"
 theme_override_fonts/font = ExtResource("1_font")
 
 [node name="AudioGroup" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/AudioGroupHeader"]
 mouse_filter = 2
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 26
 theme_override_colors/font_color = Color(0.93, 0.95, 0.97, 1)
 text = "声音"
 unique_name_in_owner = true
@@ -475,24 +591,25 @@ unique_name_in_owner = true
 [node name="AudioGroupRule" type="ColorRect" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
 custom_minimum_size = Vector2(0, 1)
 mouse_filter = 2
-color = Color(0.63, 0.74, 0.80, 0.35)
+color = Color(0.72, 0.82, 0.86, 0.44)
 
 [node name="MasterVolumeRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 75)
 layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="MasterVolumeLabel" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/MasterVolumeRow"]
-custom_minimum_size = Vector2(122, 0)
+custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.81, 0.83, 0.96)
+theme_override_colors/font_color = Color(0.86, 0.90, 0.92, 1)
 theme_override_fonts/font = SubResource("Font_interface")
 theme_override_font_sizes/font_size = 19
 text = "主音量"
 vertical_alignment = 1
 
 [node name="MasterVolumeSlider" type="HSlider" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/MasterVolumeRow"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 48)
+size_flags_vertical = 4
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 0.0
@@ -504,7 +621,7 @@ rounded = true
 [node name="MasterVolumeValueLabel" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/MasterVolumeRow"]
 custom_minimum_size = Vector2(70, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.81, 0.83, 0.96)
+theme_override_colors/font_color = Color(0.86, 0.90, 0.92, 1)
 theme_override_fonts/font = SubResource("Font_interface")
 theme_override_font_sizes/font_size = 19
 text = "100%"
@@ -512,21 +629,22 @@ horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="SfxVolumeRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 75)
 layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="SfxVolumeLabel" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/SfxVolumeRow"]
-custom_minimum_size = Vector2(122, 0)
+custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.81, 0.83, 0.96)
+theme_override_colors/font_color = Color(0.86, 0.90, 0.92, 1)
 theme_override_fonts/font = SubResource("Font_interface")
 theme_override_font_sizes/font_size = 19
 text = "音效音量"
 vertical_alignment = 1
 
 [node name="SfxVolumeSlider" type="HSlider" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/SfxVolumeRow"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 48)
+size_flags_vertical = 4
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 0.0
@@ -538,7 +656,7 @@ rounded = true
 [node name="SfxVolumeValueLabel" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/SfxVolumeRow"]
 custom_minimum_size = Vector2(70, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.81, 0.83, 0.96)
+theme_override_colors/font_color = Color(0.86, 0.90, 0.92, 1)
 theme_override_fonts/font = SubResource("Font_interface")
 theme_override_font_sizes/font_size = 19
 text = "100%"
@@ -562,7 +680,7 @@ unique_name_in_owner = true
 size_flags_horizontal = 3
 
 [node name="SettingsBackButton" type="Button" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/Footer" unique_id=2047571245]
-custom_minimum_size = Vector2(142, 50)
+custom_minimum_size = Vector2(160, 50)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.89, 0.96)
 theme_override_colors/font_pressed_color = Color(0.63, 0.83, 0.84, 1)
@@ -580,82 +698,171 @@ layout_mode = 1
 [node name="PausePage" type="CenterContainer" parent="CenterPanel"]
 mouse_filter = 2
 
-[node name="Actions" type="VBoxContainer" parent="CenterPanel/PausePage"]
-custom_minimum_size = Vector2(320, 0)
+[node name="Spread" type="HBoxContainer" parent="CenterPanel/PausePage"]
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 104
 
-[node name="PauseTitle" type="Label" parent="CenterPanel/PausePage/Actions"]
-unique_name_in_owner = true
+[node name="Plate" type="VBoxContainer" parent="CenterPanel/PausePage/Spread"]
+custom_minimum_size = Vector2(480, 0)
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Prism" parent="CenterPanel/PausePage/Spread/Plate" instance=ExtResource("voyage_prism")]
+layout_mode = 2
+
+[node name="Caption" type="Label" parent="CenterPanel/PausePage/Spread/Plate"]
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.68, 0.77, 0.8, 1)
+text = "FIG.   IV     /     DIMENSIONAL PRISM"
 horizontal_alignment = 1
+
+[node name="Actions" type="VBoxContainer" parent="CenterPanel/PausePage/Spread"]
+custom_minimum_size = Vector2(370, 0)
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Kicker" type="Label" parent="CenterPanel/PausePage/Spread/Actions"]
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.68, 0.77, 0.8, 1)
+text = "FOUR-DIMENSIONAL     /     NAVIGATION"
+
+
+[node name="PauseTitle" type="Label" parent="CenterPanel/PausePage/Spread/Actions"]
+unique_name_in_owner = true
 mouse_filter = 2
 theme_override_font_sizes/font_size = 48
 theme_override_colors/font_color = Color(0.93, 0.96, 0.97, 1)
 text = "航程菜单"
 
-[node name="TitleGap" type="Control" parent="CenterPanel/PausePage/Actions"]
-custom_minimum_size = Vector2(0, 8)
+[node name="IndexRule" type="ColorRect" parent="CenterPanel/PausePage/Spread/Actions"]
+custom_minimum_size = Vector2(0, 1)
+mouse_filter = 2
+color = Color(0.59, 0.68, 0.72, 0.40)
+
+[node name="TitleGap" type="Control" parent="CenterPanel/PausePage/Spread/Actions"]
+custom_minimum_size = Vector2(0, 10)
 mouse_filter = 2
 
-[node name="ReturnButton" type="Button" parent="CenterPanel/PausePage/Actions" unique_id=1415863781]
+[node name="ReturnButton" type="Button" parent="CenterPanel/PausePage/Spread/Actions" unique_id=1415863781]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(320, 80)
+custom_minimum_size = Vector2(320, 76)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+alignment = 0
 theme = SubResource("PauseActionsTheme")
 theme_override_colors/font_color = Color(0.93, 0.96, 0.97, 1)
 theme_override_font_sizes/font_size = 29
 text = "继续游戏"
 
-[node name="ActionFeedback" parent="CenterPanel/PausePage/Actions/ReturnButton" instance=ExtResource("91_action_feedback")]
+[node name="Index" type="Label" parent="CenterPanel/PausePage/Spread/Actions/ReturnButton"]
+layout_mode = 1
+anchor_bottom = 1.0
+offset_right = 36.0
+mouse_filter = 2
+label_settings = SubResource("PauseIndexType")
+text = "01"
+vertical_alignment = 1
+
+[node name="ActionFeedback" parent="CenterPanel/PausePage/Spread/Actions/ReturnButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1
 
-[node name="SettingsButton" type="Button" parent="CenterPanel/PausePage/Actions" unique_id=173383107]
+[node name="SettingsButton" type="Button" parent="CenterPanel/PausePage/Spread/Actions" unique_id=173383107]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 72)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+alignment = 0
 theme = SubResource("PauseActionsTheme")
 theme_override_font_sizes/font_size = 26
 text = "设置"
 
-[node name="ActionFeedback" parent="CenterPanel/PausePage/Actions/SettingsButton" instance=ExtResource("91_action_feedback")]
+[node name="Index" type="Label" parent="CenterPanel/PausePage/Spread/Actions/SettingsButton"]
+layout_mode = 1
+anchor_bottom = 1.0
+offset_right = 36.0
+mouse_filter = 2
+label_settings = SubResource("PauseIndexType")
+text = "02"
+vertical_alignment = 1
+
+[node name="ActionFeedback" parent="CenterPanel/PausePage/Spread/Actions/SettingsButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1
 
-[node name="EncyclopediaButton" type="Button" parent="CenterPanel/PausePage/Actions"]
+[node name="EncyclopediaButton" type="Button" parent="CenterPanel/PausePage/Spread/Actions"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 72)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+alignment = 0
 theme = SubResource("PauseActionsTheme")
 theme_override_font_sizes/font_size = 26
 text = "百科"
 
-[node name="ActionFeedback" parent="CenterPanel/PausePage/Actions/EncyclopediaButton" instance=ExtResource("91_action_feedback")]
+[node name="Index" type="Label" parent="CenterPanel/PausePage/Spread/Actions/EncyclopediaButton"]
+layout_mode = 1
+anchor_bottom = 1.0
+offset_right = 36.0
+mouse_filter = 2
+label_settings = SubResource("PauseIndexType")
+text = "03"
+vertical_alignment = 1
+
+[node name="ActionFeedback" parent="CenterPanel/PausePage/Spread/Actions/EncyclopediaButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1
 
-[node name="SaveQuitButton" type="Button" parent="CenterPanel/PausePage/Actions" unique_id=734518770]
+[node name="SaveQuitButton" type="Button" parent="CenterPanel/PausePage/Spread/Actions" unique_id=734518770]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 72)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+alignment = 0
 theme = SubResource("PauseActionsTheme")
 theme_override_font_sizes/font_size = 26
 text = "回到主界面"
 
-[node name="ActionFeedback" parent="CenterPanel/PausePage/Actions/SaveQuitButton" instance=ExtResource("91_action_feedback")]
+[node name="Index" type="Label" parent="CenterPanel/PausePage/Spread/Actions/SaveQuitButton"]
+layout_mode = 1
+anchor_bottom = 1.0
+offset_right = 36.0
+mouse_filter = 2
+label_settings = SubResource("PauseIndexType")
+text = "04"
+vertical_alignment = 1
+
+[node name="ActionFeedback" parent="CenterPanel/PausePage/Spread/Actions/SaveQuitButton" instance=ExtResource("91_action_feedback")]
 layout_mode = 1
 
-[node name="AbandonGameButton" type="Button" parent="CenterPanel/PausePage/Actions" unique_id=1702612736]
+[node name="AbandonGameButton" type="Button" parent="CenterPanel/PausePage/Spread/Actions" unique_id=1702612736]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 72)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+alignment = 0
 theme = SubResource("PauseActionsTheme")
 theme_override_colors/font_color = Color(0.83, 0.68, 0.68, 1)
 theme_override_colors/font_hover_color = Color(1, 0.82, 0.80, 1)
 theme_override_font_sizes/font_size = 26
 text = "放弃本局"
 
-[node name="ActionFeedback" parent="CenterPanel/PausePage/Actions/AbandonGameButton" instance=ExtResource("91_action_feedback")]
+[node name="Index" type="Label" parent="CenterPanel/PausePage/Spread/Actions/AbandonGameButton"]
 layout_mode = 1
+anchor_bottom = 1.0
+offset_right = 36.0
+mouse_filter = 2
+label_settings = SubResource("PauseIndexType")
+text = "05"
+vertical_alignment = 1
+
+[node name="ActionFeedback" parent="CenterPanel/PausePage/Spread/Actions/AbandonGameButton" instance=ExtResource("91_action_feedback")]
+layout_mode = 1
+
+[node name="OptionsUnderline" type="ColorRect" parent="CenterPanel/PausePage/Spread/Actions"]
+custom_minimum_size = Vector2(0, 1)
+mouse_filter = 2
+color = Color(0.86, 0.91, 0.93, 0.54)

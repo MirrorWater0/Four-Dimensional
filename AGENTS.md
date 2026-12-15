@@ -49,7 +49,7 @@ Four-Dimensional/
 ├── shader/                    # Custom Godot shaders (UI, buff icons, map, particles)
 ├── scripts/                   # Utility scripts (e.g. PowerShell)
 ├── docs/                      # Project documentation
-│   └── IMAGE2_USAGE.md        # AI image generation workflow (gpt-image-2)
+│   └── IMAGE2_USAGE.md        # AI image generation workflow (gpt-image-2.5)
 ├── tools/                     # Dev tools
 └── tres/                      # Shared .tres resource files
 ```
@@ -64,9 +64,8 @@ Four-Dimensional/
 
 > The project relies on Godot 4.6 with .NET support. The VS Code workspace setting points to `Godot_v4.5.1-stable_mono_win64` but the csproj targets `Godot.NET.Sdk/4.6.0`.
 
-## 测试约定
-*   用户没有明确要求测试时，不主动编写或运行测试，也不为了验证改动而运行构建、回归脚本或启动 Godot 场景。
-*   默认通过阅读代码和检查修改内容完成工作；仅在用户明确要求时执行相应测试，并遵守用户指定的范围。用户要求停止测试时，立即停止，不追加验证。
+## 构建与测试
+*   可以根据改动范围运行构建、相关测试及 Godot 场景验证。
 
 ## CODING STANDARDS
 *   **Language**: C# 12 (preview) on .NET 8.0
@@ -98,6 +97,6 @@ Four-Dimensional/
 *   **Card Art Pipeline**: Skill card images are expected at `asset/CardPicture/{CharacterName}/{SkillId}.png`, falling back to flat `asset/CardPicture/` paths.
 *   **Action Point System**: Battles resolve via an "Action Point" (行动点数) threshold system based on team speed, not strict turn order.
 *   **Buff Architecture**: Characters maintain separate typed buff lists (`StartActionBuffs`, `EndActionBuffs`, `AttackBuffs`, `HurtBuffs`, `SpecialBuffs`, `SkillBuffs`, `DyingBuffs`). Buffs are iterated over snapshots because buffs can remove themselves during triggering.
-*   **AI Art Workflow**: The project has an established image-generation pipeline using `gpt-image-2` via a custom proxy. See `docs/IMAGE2_USAGE.md` for character constraints and prompt templates.
+*   **AI Art Workflow**: The project has an established image-generation pipeline using `gpt-image-2.5` via Okinto (`tools/openai_image_generate.ps1`). See `docs/IMAGE2_USAGE.md` for character constraints and prompt templates.
 *   **Typo Convention**: Directory and some class names use `Charater` instead of `Character` consistently (e.g., `asset/PlayerCharater/`). Do not "fix" these unless explicitly asked, as code references match the existing paths.
 *   **Localization**: UI strings and descriptions are primarily in Simplified Chinese; code identifiers are in English.

@@ -148,7 +148,7 @@ public partial class CharacterControl
         _queuedHoverRefreshVersion = 0;
     }
 
-    private bool QueueCardPlay(int index, Skill skill, bool keepManualTarget = false)
+    private bool QueueCardPlay(int index, Skill skill, bool keepManualTarget = false, bool confirmedReplay = false)
     {
         if (
             skill == null
@@ -159,7 +159,7 @@ public partial class CharacterControl
             || !GodotObject.IsInstanceValid(_activePlayer)
             || !IsCardIndexValid(index)
             || IsCardCommitted(index)
-            || IsCardDrawEntryInputBlocked(index)
+            || (!confirmedReplay && IsCardDrawEntryInputBlocked(index))
         )
         {
             return false;
@@ -189,7 +189,7 @@ public partial class CharacterControl
         // Team status cards have no persistent owner; bind their actor only when they are played.
         if (skill.IsStatusCard)
             skill.OwnerCharater = actor;
-        string beforePlay = BattleNode?.BeforePlay();
+        int settledBeforePayment = BattleNode?.RecordedSettlementCount ?? 0;
         bool hadStun = HasActiveStun(actor);
         if (!hadStun && !skill.TrySpendDisplayedEnergy())
         {
@@ -235,8 +235,10 @@ public partial class CharacterControl
         };
 
         _queuedCardPlays.Enqueue(play);
+        if (!confirmedReplay && BattleNode?.IsHistoryPlayback != true)
+            HandCursor?.PulseCardPlay();
+        BattleNode?.RecordDecision("play", skill, skill.SelectedReplayTarget, settledBefore: settledBeforePayment);
         _queuedCardSkills.Add(skill);
-        BattleNode?.RecordDecision("play", index, skill, skill.SelectedReplayTarget, before: beforePlay);
         if (BattleNode?.IsAutomationBattleLogActive == true)
         {
             BattleNode.RecordAutomationEvent(
@@ -452,6 +454,7 @@ public partial class CharacterControl
                     // Card presentation owns its lifetime here; Skill.Effect queues the
                     // gameplay work without holding the battle queue during card flights.
                     shouldStop = await ExecuteQueuedCardAsync(play);
+                    await BattleNode.AdvanceReplayCardPhaseAsync();
                 }
                 catch
                 {
@@ -481,6 +484,7 @@ public partial class CharacterControl
                         RefreshQueuedPlayCardLayers();
                     }
                 }
+
 
                 if (shouldStop)
                 {
@@ -588,10 +592,15 @@ public partial class CharacterControl
         else if (play.IsHandCard && play.MoveToCenterBeforeEffect)
             await MoveHandPlayCardToCenterAsync(play);
 
+        await BattleNode.AdvanceReplayCardPhaseAsync();
         play.CachedDrawEntryStartCenter = TryGetQueuedPlayCardGlobalCenter(play);
+
 
         if (play.Skill.IsAbilityCard)
             await PlayAbilityCardActivationAsync(play);
+
+        if (BattleNode.IsHistoryPlayback)
+            await BattleNode.WaitForReplayInputsAsync(beforeEffect: true);
 
         Task installationAnimation = null;
         void StartInstallationAnimation(PlayerCharacter owner, Skill skill) {
@@ -943,7 +952,14 @@ public partial class CharacterControl
             return;
 
         card.Button.Disabled = true;
-        if (play?.Skill?.ShouldExhaustAfterUse(BattleNode) == true)
+        bool exhaust = play?.Skill?.ShouldExhaustAfterUse(BattleNode) == true;
+        await PlayResolvedCardExitAsync(play,exhaust);
+    }
+
+    // Only the live caller decides gameplay disposition. Both modes render the exact same exit.
+    private async Task PlayResolvedCardExitAsync(QueuedCardPlay play, bool exhaust) {
+        var card = play.Card;
+        if (exhaust)
             card.PlayExhaustEffect(CardPlayVanishDuration);
         else if (play?.IsHandCard == true || play?.FlyToDiscardPileAfterUse == true)
         {
@@ -1022,7 +1038,7 @@ public partial class CharacterControl
         }
     }
 
-    private static void PlayAbilityCardArrivalImpact(Character actor)
+    internal static void PlayAbilityCardArrivalImpact(Character actor)
     {
         if (
             actor == null
@@ -1034,7 +1050,7 @@ public partial class CharacterControl
         }
 
         actor.PlayAbilityCardActivationPulse();
-        CharacterEffect.Spawn(actor, "transition", new Vector2(0f, -42f));
+        CharacterEffect.Spawn(actor, "transition", new Vector2(0f, -42f), partOfCardFlight: true);
         actor.BattleNode?.PlayAbilityCardImpact();
     }
 
@@ -1073,7 +1089,7 @@ public partial class CharacterControl
 
             if (skill?.ResolvesExhaustsAtTurnEndInHand == true)
             {
-                SkillCard animationCard = CreateEndTurnHandDiscardAnimationCard(
+                SkillCard animationCard = CreateEndTurnAnimationCard(
                     i,
                     sourceCard,
                     skill,
@@ -1085,7 +1101,7 @@ public partial class CharacterControl
                 continue;
             }
 
-            SkillCard discardCard = CreateEndTurnHandDiscardAnimationCard(
+            SkillCard discardCard = CreateEndTurnAnimationCard(
                 i,
                 sourceCard,
                 skill,
@@ -1096,10 +1112,11 @@ public partial class CharacterControl
             HideDiscardedHandCardAfterSelection(i, sourceCard);
         }
 
+        var exhaustBatch = new SkillCard.ExhaustBatch();
         foreach (var entry in exhaustCards)
         {
             SkillCard card = entry.Card;
-            card.PlayExhaustEffect(EndTurnCardVanishDuration);
+            exhaustBatch.Play(card, EndTurnCardVanishDuration);
             animationTasks.Add(FreeCardAfterDelayAsync(card, EndTurnCardVanishDuration));
         }
 
@@ -1125,7 +1142,7 @@ public partial class CharacterControl
         StartBattleCardAnimation(() => PlayEndTurnHandDiscardAnimationsAsync(player, handIndexes), "回合末弃牌动画");
     }
 
-    private SkillCard CreateEndTurnHandDiscardAnimationCard(
+    private SkillCard CreateEndTurnAnimationCard(
         int index,
         SkillCard sourceCard,
         Skill skill,
@@ -1145,7 +1162,7 @@ public partial class CharacterControl
         }
 
         SkillCard card = SkillCardScene.Instantiate<SkillCard>();
-        card.Name = $"EndTurnDiscardCard{index}";
+        card.Name = $"EndTurnAnimationCard{index}";
         card.AutoPressEffect = false;
         card.UseDefaultHoverEffect = false;
         card.HoverUiEnabled = false;
@@ -1155,10 +1172,12 @@ public partial class CharacterControl
         card.SetSkill(skill);
         card.CharacterName.Text = sourceCard.CharacterName.Text;
         card.Visible = true;
-        card.GlobalPosition = sourceCard.GlobalPosition;
-        card.Scale = sourceCard.Scale;
-        card.Rotation = GetCanvasRotation(sourceCard);
+        // The hand slot contributes rotation and scale; the overlay has no slot parent.
+        Transform2D pose = card.GetCanvasTransform().AffineInverse() * sourceCard.GetGlobalTransformWithCanvas();
         card.PivotOffset = sourceCard.PivotOffset;
+        card.Scale = pose.Scale;
+        card.Rotation = pose.Rotation;
+        card.Position += pose.Origin - card.GetTransform().Origin;
         card.MouseFilter = MouseFilterEnum.Ignore;
         card.Button.Disabled = true;
         card.HoverHint.Visible = false;
@@ -1220,72 +1239,53 @@ public partial class CharacterControl
             return;
         }
 
-        SkillCard card = null;
-        bool isHandCard = false;
-        if (CanAnimateHandCardsFor(player) && IsCardIndexValid(handIndex))
+        // A frozen hand blocks input/layout, not a turn-end animation on the overlay.
+        SkillCard source = player == _activePlayer && _uiBuilt && IsVisibleInTree() && IsCardIndexValid(handIndex)
+            ? _cards[handIndex]
+            : null;
+        SkillCard card = GodotObject.IsInstanceValid(source) && source.IsVisibleInTree()
+            && ReferenceEquals(source.CurrentSkill, skill)
+            ? CreateEndTurnAnimationCard(handIndex, source, skill, PlayedCardZIndex)
+            : null;
+        if (card == null)
         {
-            SkillCard sourceCard = _cards[handIndex];
-            if (sourceCard != null && GodotObject.IsInstanceValid(sourceCard) && sourceCard.Visible)
-            {
-                card = sourceCard;
-                isHandCard = true;
-            }
+            if (triggerEffect != null)
+                await triggerEffect();
+            return;
         }
 
-        if (isHandCard)
-            _turnEndStatusTriggerCardIndexes.Add(handIndex);
-
+        _turnEndTriggerSkills.Add(skill);
+        source.Visible = false;
+        bool retained = false;
         try
         {
-            if (card != null)
-            {
-                var play = new QueuedCardPlay
-                {
-                    Actor = player,
-                    Skill = skill,
-                    Card = card,
-                };
-                card.SetEnergyCostText(I18n.Tr("ui.status.trigger", "触发"));
-                card.CharacterName.Text = string.Empty;
-                await MoveHandPlayCardToCenterAsync(play);
-            }
-            else
-            {
-                if (triggerEffect != null)
-                    await triggerEffect();
-                return;
-            }
+            card.SetEnergyCostText(I18n.Tr("ui.status.trigger", "触发"));
+            card.CharacterName.Text = string.Empty;
+            await MoveHandPlayCardToCenterAsync(new QueuedCardPlay { Actor = player, Skill = skill, Card = card });
 
             if (triggerEffect != null)
                 await triggerEffect();
 
-            await PlayCardDiscardFlyAsync(card);
-            if (isHandCard)
-                HideTriggeredStatusHandCard(handIndex);
+            if (!GodotObject.IsInstanceValid(card) || !ContainsSkillReference(GetActiveHandSkills(), skill))
+                return;
+
+            if (skill.ResolvesExhaustsAtTurnEndInHand)
+            {
+                card.PlayExhaustEffect(EndTurnCardVanishDuration);
+                await ToSignal(GetTree().CreateTimer(EndTurnCardVanishDuration), SceneTreeTimer.SignalName.Timeout);
+            }
+            else if (skill.ShowsRetainKeyword)
+                retained = true;
+            else
+                await PlayCardDiscardFlyAsync(card);
         }
         finally
         {
-            if (isHandCard)
-                _turnEndStatusTriggerCardIndexes.Remove(handIndex);
+            FreeAnimationCard(card);
+            _turnEndTriggerSkills.Remove(skill);
+            if (retained)
+                RefreshTurnUi();
         }
-    }
-
-    private void HideTriggeredStatusHandCard(int handIndex)
-    {
-        if (!IsCardIndexValid(handIndex))
-            return;
-
-        SkillCard card = _cards[handIndex];
-        if (card == null || !GodotObject.IsInstanceValid(card))
-            return;
-
-        card.ResetState();
-        card.Rotation = 0f;
-        card.PivotOffset = BattleCardBaseSize * 0.5f;
-        ResetCardMotion(handIndex, instant: true);
-        card.Visible = false;
-        card.Button.Disabled = true;
-        card.HoverHint.Visible = false;
     }
 
     private async Task PlayCardDiscardFlyAsync(SkillCard card, bool enableTrailParticles = true)
@@ -1675,8 +1675,13 @@ public partial class CharacterControl
         card.Visible = true;
         card.ResetState();
         card.SetSkill(play.Skill);
+        string caption = GetCharacterEnergyDisplayName(play.Actor, tag);
+        await AnimateTemporaryFaceAsync(card,caption);
+    }
+
+    private async Task AnimateTemporaryFaceAsync(SkillCard card,string caption) {
         card.SetEnergyCostCostText("0");
-        card.CharacterName.Text = GetCharacterEnergyDisplayName(play.Actor, tag);
+        card.CharacterName.Text = caption;
         card.Button.Disabled = true;
         card.HoverHint.Visible = false;
         card.ZIndex = TemporaryCardZIndex;

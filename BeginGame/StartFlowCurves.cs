@@ -55,15 +55,15 @@ public partial class StartFlowCurves : Control {
         Vector2 orbit = new Vector2(Mathf.Cos(angle) * (radiusX + breathing + drift * irregularity),
             Mathf.Sin(angle) * (radiusY + breathing * 0.5f + drift * irregularity));
         orbit = orbit.Rotated(tilt) * (Size.Y / 1080f);
-        Vector2 center = Size * new Vector2(0.718f, 0.445f);
-        center.Y += Mathf.Sin(_time * 0.33f) * 8f * (Size.Y / 1080f) * 0.84f;
+        Vector2 center = Size * new Vector2(0.50f, 0.38f);
+        center.Y += Mathf.Sin(_time * 0.33f) * 8f * (Size.Y / 1080f) * 0.76f;
         return (center + orbit) / Size;
     }
 
     private static float Visibility(Vector2 uv, float t) {
         // Recede above the subject, then catch light along the lower sweep.
         float depth = Mathf.Lerp(0.18f, 1f, Mathf.SmoothStep(-0.6f, 0.75f, Mathf.Sin(t * Mathf.Tau)));
-        return depth * Mathf.SmoothStep(0.43f, 0.50f, uv.X);
+        return depth * Mathf.SmoothStep(0.19f, 0.27f, uv.X);
     }
 
     private void DrawSpark(Vector2 position, float opacity, float scale) {

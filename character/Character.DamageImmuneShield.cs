@@ -22,11 +22,15 @@ public partial class Character
             }
         }
 
+        SetDamageImmuneShieldVisible(active, State == CharacterState.Dying);
+    }
+
+    internal void SetDamageImmuneShieldVisible(bool active, bool immediate) {
         if (active && !GodotObject.IsInstanceValid(_damageImmuneShield))
             _damageImmuneShield = DamageImmuneShieldVfx.Spawn(this);
 
         if (GodotObject.IsInstanceValid(_damageImmuneShield))
-            _damageImmuneShield.SetActive(active, immediate: State == CharacterState.Dying);
+            _damageImmuneShield.SetActive(active, immediate);
     }
 
     internal void PlayDamageImmuneShieldImpact(Character attacker)

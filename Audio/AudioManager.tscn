@@ -1,52 +1,64 @@
 [gd_scene format=3 uid="uid://b4i6folibqjya"]
 
 [ext_resource type="Script" uid="uid://17y24fe7hfod" path="res://Audio/AudioManager.cs" id="1"]
-[ext_resource type="AudioStream" uid="uid://1svhiv4tm2hr" path="res://Audio/Sfx/Combat/hurt_stab.wav" id="3_hurt"]
-[ext_resource type="AudioStream" uid="uid://1y44dglwr8od" path="res://Audio/block_gain.wav" id="4_lh8hr"]
-[ext_resource type="AudioStream" uid="uid://dec4s82jnu4vr" path="res://Audio/Sfx/Combat/block_impact_armor.wav" id="5_block_impact"]
+[ext_resource type="AudioStream" uid="uid://cjabpn0bl57f8" path="res://Audio/Sfx/Combat/dragon_studio_sword_slice_2_393845.wav" id="2_attack"]
+[ext_resource type="AudioStream" uid="uid://de7v68oylkla4" path="res://Audio/Sfx/Combat/fire_magic_378639.wav" id="3_magic_attack"]
+[ext_resource type="AudioStream" uid="uid://7suwaxmw5xek" path="res://Audio/Sfx/Combat/freesound_community-shield-guard-6963.mp3" id="4_lh8hr"]
 [ext_resource type="AudioStream" uid="uid://b86cum1vvx1c1" path="res://Audio/Sfx/Temporary/map_hover.mp3" id="6_ui_hover"]
 [ext_resource type="AudioStream" uid="uid://cx4ygep2stpx6" path="res://Audio/Sfx/Temporary/ui_click.wav" id="7_ui_click"]
-[ext_resource type="AudioStream" uid="uid://rt6cct2drne0" path="res://Audio/Sfx/Temporary/card_deal.mp3" id="8_card_deal"]
+[ext_resource type="AudioStream" uid="uid://l7mtbnfjyt54" path="res://Audio/Sfx/Card/card_deal.wav" id="8_card_deal"]
 [ext_resource type="AudioStream" uid="uid://jurpkykcmsfj" path="res://Audio/Sfx/Card/card_exhaust_trimmed.wav" id="9_card_exhaust"]
 [ext_resource type="AudioStream" uid="uid://cg4kfsm04x0yv" path="res://Audio/Sfx/Temporary/battle_start_1.mp3" id="10_battle_start"]
 [ext_resource type="AudioStream" uid="uid://d4i6oc7fukfp1" path="res://Audio/Sfx/Temporary/player_turn.mp3" id="11_player_turn"]
 [ext_resource type="AudioStream" uid="uid://cugpb5whgpdd8" path="res://Audio/Sfx/Card/card_hover.wav" id="11_r3j77"]
 [ext_resource type="AudioStream" uid="uid://b1l06p76i1ye8" path="res://Audio/Sfx/Temporary/enemy_turn.mp3" id="12_enemy_turn"]
-[ext_resource type="AudioStream" uid="uid://djposhbuijrn8" path="res://Audio/Sfx/Temporary/victory.mp3" id="13_victory"]
 [ext_resource type="AudioStream" uid="uid://drim4ug0hn721" path="res://Audio/Sfx/Temporary/deny.mp3" id="14_deny"]
 [ext_resource type="AudioStream" uid="uid://d27jy1mtw5ijs" path="res://Audio/Sfx/Card/card_pickup.wav" id="15_card_pickup"]
 [ext_resource type="AudioStream" uid="uid://soabffjsnt4c" path="res://Audio/Sfx/UI/Button/button_press_ice_crack.wav" id="16_button_down"]
 [ext_resource type="AudioStream" uid="uid://cf2t3u5t82g4p" path="res://Audio/Sfx/UI/Button/button_release_ice_crack.wav" id="17_button_up"]
 [ext_resource type="AudioStream" uid="uid://dt3trmqntox0m" path="res://Audio/Sfx/Buff/buff_gain_holy.wav" id="19_buff_gain"]
 [ext_resource type="AudioStream" uid="uid://d3espjsq01hy1" path="res://Audio/Sfx/Buff/buff_gain_attribute.mp3" id="20_property_gain"]
+[ext_resource type="AudioStream" uid="uid://gp3ixid0ooph" path="res://Audio/Music/title.ogg" id="21_main_music"]
+[ext_resource type="AudioStream" uid="uid://wfuhfetwp583" path="res://Audio/Music/act3.ogg" id="22_battle_music"]
 
 [node name="AudioManager" type="Node" unique_id=1535016815]
 process_mode = 3
 script = ExtResource("1")
 
+[node name="MainMusic" type="AudioStreamPlayer" parent="." unique_id=702301765]
+stream = ExtResource("21_main_music")
+
+[node name="BattleMusic" type="AudioStreamPlayer" parent="." unique_id=1002830618]
+stream = ExtResource("22_battle_music")
+
 [node name="AttackPlayer" type="AudioStreamPlayer" parent="." unique_id=2016564275]
-volume_db = -4.0
+stream = ExtResource("2_attack")
+volume_db = -10.552
+pitch_scale = 1.1
+
+[node name="MagicAttackPlayer" type="AudioStreamPlayer" parent="." unique_id=1232209976]
+stream = ExtResource("3_magic_attack")
+volume_db = -15.392
 
 [node name="HurtPlayer" type="AudioStreamPlayer" parent="." unique_id=268489212]
-stream = ExtResource("3_hurt")
 volume_db = -6.0
 pitch_scale = 0.93
 
 [node name="BlockGainPlayer" type="AudioStreamPlayer" parent="." unique_id=2129259566]
 stream = ExtResource("4_lh8hr")
-volume_db = 0.805
+volume_db = -18.25
 
 [node name="BlockImpactPlayer" type="AudioStreamPlayer" parent="." unique_id=154081632]
-stream = ExtResource("5_block_impact")
 volume_db = -4.0
 
 [node name="BuffGainPlayer" type="AudioStreamPlayer" parent="." unique_id=1277736717]
 stream = ExtResource("19_buff_gain")
-volume_db = -8.0
+volume_db = -17.353
 
 [node name="PropertyGainPlayer" type="AudioStreamPlayer" parent="." unique_id=1188026056]
 stream = ExtResource("20_property_gain")
-volume_db = -8.0
+volume_db = -10.993
+pitch_scale = 1.96
 
 [node name="UiHoverPlayer" type="AudioStreamPlayer" parent="." unique_id=602255925]
 stream = ExtResource("6_ui_hover")
@@ -66,19 +78,20 @@ volume_db = -12.0
 
 [node name="CardDealPlayer" type="AudioStreamPlayer" parent="." unique_id=571366138]
 stream = ExtResource("8_card_deal")
-volume_db = -9.0
+volume_db = -20.971
 
 [node name="CardHoverPlayer" type="AudioStreamPlayer" parent="." unique_id=1310882929]
 stream = ExtResource("11_r3j77")
-volume_db = -11.597
+volume_db = -27.31
 
 [node name="CardPickupPlayer" type="AudioStreamPlayer" parent="." unique_id=1864379469]
 stream = ExtResource("15_card_pickup")
-volume_db = -8.604
+volume_db = -23.568
 
 [node name="CardExhaustPlayer" type="AudioStreamPlayer" parent="." unique_id=208656418]
 stream = ExtResource("9_card_exhaust")
-volume_db = -4.115
+volume_db = -14.964
+pitch_scale = 1.52
 
 [node name="BattleStartPlayer" type="AudioStreamPlayer" parent="." unique_id=1866184025]
 stream = ExtResource("10_battle_start")
@@ -93,7 +106,6 @@ stream = ExtResource("12_enemy_turn")
 volume_db = -10.0
 
 [node name="VictoryPlayer" type="AudioStreamPlayer" parent="." unique_id=930727687]
-stream = ExtResource("13_victory")
 volume_db = -9.0
 
 [node name="DenyPlayer" type="AudioStreamPlayer" parent="." unique_id=2127089421]

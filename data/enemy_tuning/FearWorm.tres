@@ -8,7 +8,7 @@ EnemyKey = "FearWorm"
 Values = Dictionary[String, int]({
 "BasePowerContribution": 0,
 "BaseSurvivabilityContribution": 0,
-"MaxLife": 47,
+"MaxLife": 43,
 "PassivePowerGain": 1,
 "Power": 0,
 "Survivability": 0

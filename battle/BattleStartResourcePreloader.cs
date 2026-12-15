@@ -22,7 +22,6 @@ public static class BattleStartResourcePreloader
         "res://asset/particle/particle1.png",
         "res://asset/particle/particle2.png",
     ];
-    private static readonly HashSet<string> PrewarmedKeys = new(StringComparer.Ordinal);
     private static bool _running;
     private static bool _sharedResourcesPrewarmed;
 
@@ -60,20 +59,15 @@ public static class BattleStartResourcePreloader
         }
     }
 
-    public static async Task PrewarmBattleNodeAsync(
+    public static async Task<List<PackedScene>> PrewarmBattleNodeAsync(
         Node owner,
         LevelNode node,
         bool allocateEncounter = false
     )
     {
+        var scenes = new List<PackedScene>();
         if (owner == null || node == null || !IsBattleNode(node))
-            return;
-
-        bool hasCurrentEncounter = node.EnemiesRegeditList?.Count > 0;
-        string key =
-            $"{node.SelfCoordinate.X}:{node.SelfCoordinate.Y}:{node.Type}:{allocateEncounter}:{hasCurrentEncounter}";
-        if (!PrewarmedKeys.Add(key))
-            return;
+            return scenes;
 
         await PrewarmSharedBattleResourcesAsync(owner);
         await PrewarmPlayerResourcesAsync(owner);
@@ -88,12 +82,12 @@ public static class BattleStartResourcePreloader
             if (regedit == null)
                 continue;
 
-            _ = regedit.CharacterScene;
-            PreloadeScene.GetTexture(regedit.PortaitPath);
+            scenes.Add(regedit.CharacterScene);
             processed++;
             if (processed % YieldEvery == 0 && !await YieldFrame(owner))
-                return;
+                break;
         }
+        return scenes;
     }
 
     private static async Task PrewarmSharedBattleResourcesAsync(Node owner)

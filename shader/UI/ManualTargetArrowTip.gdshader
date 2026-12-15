@@ -1,26 +1,20 @@
 shader_type canvas_item;
+render_mode unshaded;
 
-uniform vec4 fill_color : source_color = vec4(0.76, 0.95, 1.0, 0.96);
-uniform vec4 outline_color : source_color = vec4(0.01, 0.04, 0.06, 0.78);
-uniform float outline_width : hint_range(0.0, 0.35, 0.005) = 0.11;
-uniform float edge_softness : hint_range(0.0, 0.08, 0.001) = 0.01;
-
-float triangle_edge(vec2 uv, float inset) {
-    float half_width = max(0.0, (1.0 - uv.x) * 0.5 - inset);
-    float diagonal_edge = half_width - abs(uv.y - 0.5);
-    float base_edge = uv.x - inset;
-    return min(base_edge, diagonal_edge);
-}
+uniform vec4 fill_color : source_color = vec4(0.64, 0.89, 1.0, 1.0);
+uniform vec4 gold : source_color = vec4(1.0, 0.86, 0.61, 1.0);
 
 void fragment() {
-    float outer_edge = triangle_edge(UV, 0.0);
-    float aa = max(fwidth(outer_edge), edge_softness);
-    float outer = smoothstep(0.0, aa, outer_edge);
-
-    float inner_edge = triangle_edge(UV, outline_width);
-    float inner = smoothstep(0.0, aa, inner_edge);
-
-    vec4 color = mix(outline_color, fill_color, inner);
-    color.a *= outer;
-    COLOR = color;
+    vec2 p = abs((UV - 0.5) * vec2(56.0, 48.0));
+    float d = p.x + p.y * 0.78;
+    float aa = max(0.6, fwidth(d) * 0.5);
+    float border = 1.0 - smoothstep(0.55 - aa, 0.55 + aa, abs(d - 8.0));
+    float panel = 1.0 - smoothstep(8.0 - aa, 8.0 + aa, d);
+    float gem = 1.0 - smoothstep(4.0 - aa, 4.0 + aa, d);
+    float ticks = (1.0 - smoothstep(0.0, 1.25, p.y)) * smoothstep(9.0, 11.0, p.x) * (1.0 - smoothstep(12.0, 25.0, p.x));
+    float glow = exp(-dot(p, p) * 0.009) * (0.48 + 0.08 * sin(TIME * 4.0));
+    vec3 color = mix(fill_color.rgb, vec3(0.045, 0.09, 0.16), panel);
+    color = mix(color, gold.rgb, max(border, ticks));
+    color = mix(color, mix(fill_color.rgb, vec3(1.0), 0.5), gem);
+    COLOR = vec4(color, max(max(glow, panel), max(border, ticks)) * COLOR.a);
 }

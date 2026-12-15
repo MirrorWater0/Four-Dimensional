@@ -8,8 +8,8 @@ EnemyKey = "Death"
 Values = Dictionary[String, int]({
 "BasePowerContribution": 0,
 "BaseSurvivabilityContribution": 0,
-"DisasterStacks": 4,
-"MaxLife": 465,
+"DisasterStacks": 3,
+"MaxLife": 430,
 "Power": 0,
 "Survivability": 0
 })

@@ -40,7 +40,14 @@ public partial class Battle {
     internal int RunSeed => _replayRun?.Seed ?? GameInfo.Seed;
     internal int RunDifficulty => _replayRun?.Difficulty ?? GameInfo.Difficulty;
     internal int RunContentIndex => _replayRun?.ContentIndex ?? GameInfo.GetNodeContentQueueIndex(CurrentLevelNode);
-    internal bool HasRunRelic(RelicID id) => _replayRun == null ? GameInfo.HasRelic(id) : _replayRun.Relics.Any(r=>r.ID==id);
+    internal bool HasRunRelic(RelicID id) {
+        // Slot HUDs query ownership each frame; reading it doesn't require normalizing the live list.
+        var relics = _replayRun == null ? GameInfo.Relics : _replayRun.Relics;
+        if (relics == null) return false;
+        foreach (var relic in relics)
+            if (relic.ID == id) return true;
+        return false;
+    }
     internal void SetRunRelicCount(RelicID id,int count) {
         if (_replayRun == null) { GameInfo.SetRelicCount(id,count); return; }
         int index = _replayRun.Relics.FindIndex(r=>r.ID==id);

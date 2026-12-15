@@ -43,7 +43,7 @@ public partial class ShadowExecution : Skill
     {
         return new SkillPlan(
             this,
-            AttackStep(baseDamage: BaseDamage, multiplier: V("Multiplier"), times: V("HitCount")),
+            AttackStep(baseDamage: BaseDamage, multiplier: V("Multiplier"), times: V("HitCount"),target: HostileTargetReference.All),
             ConditionStep(
                 AnyAttackTargetDying,
                 "击杀任一目标",
@@ -112,7 +112,7 @@ public partial class StasisBlade : Skill
 
 public partial class ContinuousPierce : Skill
 {
-    public override SkillRarity Rarity => SkillRarity.Uncommon;
+    public override SkillRarity Rarity => SkillRarity.Common;
     private int BaseDamage => V(nameof(BaseDamage));
 
     private bool IsAtFullLife =>
@@ -127,14 +127,14 @@ public partial class ContinuousPierce : Skill
         return new SkillPlan(
             this,
             AttackStep(baseDamage: BaseDamage, multiplier: V("Multiplier"), times: V("HitCount")),
-            ApplyBuffFriendly(Buff.BuffName.Invisible, V("InvisibleStacks"), TargetReference.ManualFriendly)
+            ModifyPropertyStep(PropertyType.Survivability,-2)
         );
     }
 }
 
 public partial class RuinBlade : Skill
 {
-    public override SkillRarity Rarity => SkillRarity.Uncommon;
+    public override SkillRarity Rarity => SkillRarity.Common;
     private int BaseDamage => V(nameof(BaseDamage));
 
     public override SkillTypes SkillType => SkillTypes.Attack;
@@ -146,8 +146,7 @@ public partial class RuinBlade : Skill
         return new SkillPlan(
             this,
             AttackStep(baseDamage: BaseDamage, multiplier: V("Multiplier"), times: V("HitCount")),
-            AddCardsStep(SkillID.None, V("RandomCardCount"), BattleCardPileTarget.HandCards),
-            ExhaustCardsStep(BattleCardPileTarget.DrawPileCards, V("ExhaustCount"))
+            ExhaustCardsStep(BattleCardPileTarget.DiscardPileCards, V("ExhaustCount"), random: false)
         );
     }
 }

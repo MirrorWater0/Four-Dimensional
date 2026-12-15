@@ -40,7 +40,7 @@ public partial class WarThrallRegedit : EnemyRegedit {
     public WarThrallRegedit() {
         CharacterName = "战仆";
         PortaitPath = "res://asset/EnemyCharater/War.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/WarThrall.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/WarThrall.tscn";
         SkillIDs = [SkillID.WarThrallAttack];
         // 战仆只有冲锋，跟随召唤者行动重复执行。
         IntentionCycle = [SkillID.WarThrallAttack];

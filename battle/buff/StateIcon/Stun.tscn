@@ -6,6 +6,8 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_stun"]
 shader = ExtResource("2_stun")
 shader_parameter/color = Color(1, 0.86, 0.16, 1)
+shader_parameter/outline_width = 0.075
+shader_parameter/outline_color = Color(0, 0, 0, 1)
 shader_parameter/spin_speed = 0.4
 
 [node name="Icon" unique_id=1043864828 instance=ExtResource("1_tpl")]

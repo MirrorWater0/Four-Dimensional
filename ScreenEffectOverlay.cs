@@ -6,7 +6,6 @@ using Godot;
 public partial class ScreenEffectOverlay : CanvasLayer
 {
     private static ScreenEffectOverlay _activeInstance;
-    internal bool ViewportOnly { get; set; }
     private const string LogPrefix = "[ScreenEffectOverlay]";
 
     private NinePatchRect _damageTint;
@@ -22,7 +21,7 @@ public partial class ScreenEffectOverlay : CanvasLayer
 
     public override void _Ready()
     {
-        if (!ViewportOnly) _activeInstance = this;
+        if (GetParent() is Map) _activeInstance = this;
         Layer = Mathf.Max(Layer, 900);
         _damageTint = GetNodeOrNull<NinePatchRect>("DamageTint");
         _healTint = GetNodeOrNull<NinePatchRect>("HealTint");
@@ -46,8 +45,9 @@ public partial class ScreenEffectOverlay : CanvasLayer
     /// </summary>
     public static ScreenEffectOverlay EnsureMounted(Node caller)
     {
-        if (caller?.GetViewport() is SubViewport viewport && viewport.GetNodeOrNull<ScreenEffectOverlay>("ReplayScreenEffects") is {} local)
-            return local;
+        // A replay owns the same authored overlay in its viewport. Never flash the covered map.
+        var battle = caller as Battle ?? (caller as Character)?.BattleNode;
+        if (battle?.IsHistoryPlayback == true) return battle.GetNodeOrNull<ScreenEffectOverlay>("ScreenEffectOverlay");
         if (IsLiveMapOverlay(_activeInstance))
         {
             GD.Print($"{LogPrefix} RESOLVE active path={_activeInstance.GetPath()}");

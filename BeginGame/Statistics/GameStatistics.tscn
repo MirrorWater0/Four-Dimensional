@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://ft3l0i72dhji"]
 
+[ext_resource type="Script" path="res://UI/VoyageScroll.cs" id="70_scroll"]
+
 [ext_resource type="Script" path="res://BeginGame/Statistics/GameStatistics.cs" id="1"]
 [ext_resource type="Shader" path="res://shader/UI/Start/DimensionalField.gdshader" id="2"]
 [ext_resource type="Script" path="res://Map/UI/ExitButton.cs" id="3"]
@@ -108,6 +110,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 material = SubResource("Backdrop")
+color = Color(0.72, 0.762, 0.798, 1)
 
 [node name="FlowCurves" type="Control" parent="."]
 anchors_preset = 15
@@ -165,7 +168,7 @@ color = Color(0.76, 0.8, 0.84, 0.20)
 
 [node name="Rail" type="ColorRect" parent="CenterPanel"]
 offset_left = 476.0
-offset_top = 186.0
+offset_top = 152.0
 offset_right = 477.0
 offset_bottom = 938.0
 mouse_filter = 2
@@ -202,65 +205,60 @@ theme_override_colors/font_color = Color(0.61, 0.68, 0.73, 1)
 
 [node name="Sidebar" type="Control" parent="CenterPanel"]
 offset_left = 128.0
-offset_top = 180.0
+offset_top = 148.0
 offset_right = 436.0
 offset_bottom = 950.0
 mouse_filter = 2
 
-[node name="DisplayTitle" type="Label" parent="CenterPanel/Sidebar"]
+[node name="ArchiveTitle" type="Label" parent="CenterPanel/Sidebar"]
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 308.0
-offset_bottom = 72.0
+offset_bottom = 33.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 58
-text = "RUN"
+theme_override_font_sizes/font_size = 18
+vertical_alignment = 1
+clip_text = true
 theme_override_fonts/font = SubResource("Font_display")
-theme_override_colors/font_color = Color(0.9, 0.94, 0.97, 1)
-
-[node name="ArchiveTitle" type="Label" parent="CenterPanel/Sidebar"]
-offset_top = 72.0
-offset_right = 308.0
-offset_bottom = 146.0
-mouse_filter = 2
-theme_override_font_sizes/font_size = 58
-theme_override_fonts/font = SubResource("Font_display")
-theme_override_colors/font_color = Color(0.9, 0.94, 0.97, 1)
-text = "ARCHIVE"
+text = "RUN  ARCHIVE"
+theme_override_colors/font_color = Color(0.62, 0.68, 0.71, 1)
 
 [node name="Title" type="Label" parent="CenterPanel/Sidebar"]
 offset_left = 0.0
-offset_top = 160.0
+offset_top = 36.0
 offset_right = 308.0
-offset_bottom = 205.0
+offset_bottom = 94.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 34
+vertical_alignment = 1
+clip_text = true
 text = "历史记录"
-
 
 [node name="Count" type="Label" parent="CenterPanel/Sidebar"]
 offset_left = 0.0
-offset_top = 218.0
+offset_top = 106.0
 offset_right = 308.0
-offset_bottom = 248.0
+offset_bottom = 136.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 14
-text = ""
-theme_override_colors/font_color = Color(0.61, 0.68, 0.73, 1)
+theme_override_font_sizes/font_size = 16
+vertical_alignment = 1
+clip_text = true
+theme_override_colors/font_color = Color(0.62, 0.68, 0.71, 1)
 
 [node name="ListRule" type="ColorRect" parent="CenterPanel/Sidebar"]
 offset_left = 0.0
-offset_top = 266.0
+offset_top = 155.0
 offset_right = 308.0
-offset_bottom = 267.0
+offset_bottom = 156.0
 mouse_filter = 2
-color = Color(0.76, 0.8, 0.84, 0.20)
+color = Color(0.76, 0.8, 0.84, 0.24)
 
 [node name="HistoryScroll" type="ScrollContainer" parent="CenterPanel/Sidebar"]
+script = ExtResource("70_scroll")
 offset_left = 0.0
-offset_top = 286.0
+offset_top = 170.0
 offset_right = 308.0
-offset_bottom = 676.0
+offset_bottom = 718.0
 horizontal_scroll_mode = 0
 
 [node name="HistoryList" type="VBoxContainer" parent="CenterPanel/Sidebar/HistoryScroll"]
@@ -269,61 +267,105 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
 [node name="PageIndex" type="Label" parent="CenterPanel/Sidebar"]
-offset_left = 0.0
-offset_top = 704.0
-offset_right = 308.0
-offset_bottom = 740.0
+offset_left = 72.0
+offset_top = 736.0
+offset_right = 236.0
+offset_bottom = 784.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 15
-text = "— / —"
-horizontal_alignment = 1
+theme_override_font_sizes/font_size = 19
+vertical_alignment = 1
+clip_text = true
 theme_override_fonts/font = SubResource("Font_display")
+horizontal_alignment = 1
+
+[node name="Overview" type="Control" parent="CenterPanel"]
+offset_left = 528.0
+offset_top = 150.0
+offset_right = 1792.0
+offset_bottom = 242.0
+mouse_filter = 2
 
 [node name="Detail" type="Control" parent="CenterPanel"]
 offset_left = 528.0
-offset_top = 182.0
+offset_top = 270.0
 offset_right = 1792.0
 offset_bottom = 962.0
 mouse_filter = 2
 
-[node name="RecordTitle" type="Label" parent="CenterPanel/Detail"]
+[node name="Backdrop" type="ColorRect" parent="CenterPanel/Detail"]
 offset_left = 0.0
 offset_top = 0.0
-offset_right = 930.0
-offset_bottom = 48.0
+offset_right = 1264.0
+offset_bottom = 200.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 34
-text = "航行档案"
+color = Color(0.73, 0.78, 0.80, 0.055)
 
+[node name="Portraits" type="Control" parent="CenterPanel/Detail"]
+offset_left = 500.0
+offset_top = 0.0
+offset_right = 1264.0
+offset_bottom = 200.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="OutcomeRule" type="ColorRect" parent="CenterPanel/Detail"]
+offset_left = 0.0
+offset_top = 22.0
+offset_right = 2.0
+offset_bottom = 178.0
+mouse_filter = 2
+
+[node name="RecordTitle" type="Label" parent="CenterPanel/Detail"]
+offset_left = 32.0
+offset_top = 17.0
+offset_right = 507.0
+offset_bottom = 49.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 17
+vertical_alignment = 1
+clip_text = true
+theme_override_colors/font_color = Color(0.73, 0.79, 0.83, 1)
+
+[node name="Outcome" type="Label" parent="CenterPanel/Detail"]
+offset_left = 30.0
+offset_top = 52.0
+offset_right = 494.0
+offset_bottom = 134.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 54
+vertical_alignment = 1
+clip_text = true
 
 [node name="Description" type="Label" parent="CenterPanel/Detail"]
-offset_left = 0.0
-offset_top = 59.0
-offset_right = 1264.0
-offset_bottom = 99.0
+offset_left = 32.0
+offset_top = 137.0
+offset_right = 502.0
+offset_bottom = 185.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 16
-text = ""
+theme_override_font_sizes/font_size = 17
+vertical_alignment = 1
+clip_text = true
 autowrap_mode = 3
-theme_override_colors/font_color = Color(0.69, 0.74, 0.78, 1)
+theme_override_colors/font_color = Color(0.73, 0.79, 0.83, 1)
 
 [node name="Scroll" type="ScrollContainer" parent="CenterPanel/Detail"]
+script = ExtResource("70_scroll")
 offset_left = 0.0
-offset_top = 118.0
+offset_top = 226.0
 offset_right = 1264.0
-offset_bottom = 780.0
+offset_bottom = 692.0
 horizontal_scroll_mode = 0
 
 [node name="Content" type="VBoxContainer" parent="CenterPanel/Detail/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 24
+theme_override_constants/separation = 26
 
 [node name="SummaryRow" type="GridContainer" parent="CenterPanel/Detail/Scroll/Content"]
 layout_mode = 2
 size_flags_horizontal = 3
-columns = 5
-theme_override_constants/h_separation = 22
+columns = 7
+theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 16
 
 [node name="NodeSection" type="PanelContainer" parent="CenterPanel/Detail/Scroll/Content"]
@@ -340,11 +382,12 @@ theme_override_constants/separation = 18
 [node name="NodeTitle" type="Label" parent="CenterPanel/Detail/Scroll/Content/NodeSection/NodeMargin/NodeVBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 21
 text = "01 / 行进路线"
 
 
 [node name="RouteScroll" type="ScrollContainer" parent="CenterPanel/Detail/Scroll/Content/NodeSection/NodeMargin/NodeVBox"]
+script = ExtResource("70_scroll")
 layout_mode = 2
 horizontal_scroll_mode = 1
 vertical_scroll_mode = 0
@@ -368,7 +411,7 @@ theme_override_constants/separation = 12
 [node name="RelicTitle" type="Label" parent="CenterPanel/Detail/Scroll/Content/RelicSection/RelicMargin/RelicVBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 21
 text = "02 / 遗物收藏"
 
 
@@ -423,7 +466,7 @@ offset_top = 0.0
 offset_right = 650.0
 offset_bottom = 30.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 21
 text = "03 / 角色与技能"
 
 

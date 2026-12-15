@@ -36,7 +36,7 @@ public partial class MapBattleSuspensionSmoke : Node
         battleLayer.AddChild(battle);
         await battle.WhenPresentationReadyAsync();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        for (int i = 0; i < 60 && !IsStarfieldActive(battle); i++)
+        for (int i = 0; i < 60 && !IsBattleStageActive(battle); i++)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
         bool worldSuspended = map.IsBattleWorldSuspended;
@@ -47,9 +47,10 @@ public partial class MapBattleSuspensionSmoke : Node
             map.GetNodeOrNull<WorldEnvironment>("WorldEnvironment")?.Environment == null;
         bool resourceStatePreserved = IsPreserved(map.GetNodeOrNull("PlayerResourceState"));
         bool menuLayerPreserved = IsPreserved(map.GetNodeOrNull("MenuLayer"));
-        bool resourceInputIdle = !map.PlayerResourceState.IsProcessingUnhandledInput();
+        // The HUD still handles Escape for the pause menu; only drag input should be idle.
+        bool dragInputIdle = !map.PlayerResourceState.IsProcessingInput();
         bool itemInputIdle = AreItemInputsIdle(map.PlayerResourceState);
-        bool starfieldActive = IsStarfieldActive(battle);
+        bool stageActive = IsBattleStageActive(battle);
         bool entered =
             worldSuspended
             && levelProgressSuspended
@@ -58,17 +59,17 @@ public partial class MapBattleSuspensionSmoke : Node
             && environmentSuspended
             && resourceStatePreserved
             && menuLayerPreserved
-            && resourceInputIdle
+            && dragInputIdle
             && itemInputIdle
-            && starfieldActive;
+            && stageActive;
         passed &= entered;
         GD.Print(
             "[MapBattleSuspensionSmoke] entered="
                 + $"{entered} world={worldSuspended} level={levelProgressSuspended} "
                 + $"label={mapLabelSuspended} ui={uiSuspended} environment={environmentSuspended} "
                 + $"resources={resourceStatePreserved} menu={menuLayerPreserved} "
-                + $"resource_input_idle={resourceInputIdle} item_input_idle={itemInputIdle} "
-                + $"starfield={starfieldActive}"
+                + $"drag_input_idle={dragInputIdle} item_input_idle={itemInputIdle} "
+                + $"stage={stageActive}"
         );
 
         map.EnterMapPeekMode();
@@ -82,7 +83,8 @@ public partial class MapBattleSuspensionSmoke : Node
         passed &= peek;
         GD.Print($"[MapBattleSuspensionSmoke] peek={peek}");
 
-        map.ExitMapPeekMode();
+        GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, Pressed = true });
+        GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, Pressed = false });
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         bool peekClosed =
             !map.IsMapPeekModeActive
@@ -124,14 +126,14 @@ public partial class MapBattleSuspensionSmoke : Node
     private static bool IsPreserved(Node node) =>
         node != null && node.ProcessMode != ProcessModeEnum.Disabled;
 
-    private static bool IsStarfieldActive(Battle battle)
+    private static bool IsBattleStageActive(Battle battle)
     {
-        Control starfield = battle?.GetNodeOrNull<Control>("bg/StarfieldBackground3D");
-        SubViewport viewport = battle?.GetNodeOrNull<SubViewport>(
-            "bg/StarfieldBackground3D/StarfieldViewportContainer/StarfieldViewport"
-        );
-        return starfield?.Visible == true
-            && viewport?.RenderTargetUpdateMode != SubViewport.UpdateMode.Disabled;
+        var backdrop = battle?.GetNodeOrNull<TextureRect>("bg/BattleAtmosphere");
+        var viewport = battle?.GetNodeOrNull<SubViewport>("bg/SanctumViewport");
+        return backdrop?.IsVisibleInTree() == true
+            && backdrop.Texture is ViewportTexture
+            && viewport != null && viewport.RenderTargetUpdateMode != SubViewport.UpdateMode.Disabled
+            && viewport.GetCamera3D() != null;
     }
 
     private static bool AreItemInputsIdle(PlayerResourceState playerResourceState)

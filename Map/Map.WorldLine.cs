@@ -12,7 +12,7 @@ public partial class Map {
         _roadWorldLineUiConnected = true;
         RoadWorldLinePanel?.Bind(LevelProgressNode);
         if (RoadAdvanceButton != null)
-            RoadAdvanceButton.Pressed += () => LevelProgressNode?.AdvanceAlongRoad();
+            RoadAdvanceButton.Pressed += () => LevelProgressNode?.BossNode?.PressButton();
         UpdateRoadWorldLineUi();
     }
 
@@ -28,8 +28,6 @@ public partial class Map {
         if (RoadAdvanceButton == null)
             return;
         RoadAdvanceButton.Visible = showRoadUi && !IsMapPeekModeActive;
-        RoadAdvanceButton.Disabled = !LevelProgressNode.CanAdvanceAlongRoad();
-        RoadAdvanceButton.Text = LevelProgressNode.IsWorldLineTransitioning
-            ? "轨迹重构中…" : LevelProgressNode.GetRoadAdvanceText();
+        RoadAdvanceButton.Disabled = !LevelProgressNode.CanEnterBoss();
     }
 }

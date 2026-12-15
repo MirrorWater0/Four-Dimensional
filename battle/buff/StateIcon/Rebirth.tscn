@@ -5,6 +5,7 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_nsqb1"]
 shader = ExtResource("1_878a6")
+shader_parameter/buff_outline_px = 1.5
 shader_parameter/color = Color(0, 0.8328853, 0, 1)
 shader_parameter/thickness = 0.2890000137275
 shader_parameter/cross_size = 0.766000036385

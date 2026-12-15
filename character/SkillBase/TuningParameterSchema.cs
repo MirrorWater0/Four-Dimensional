@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Threading.Tasks;
 using Godot;
 
 // Read parameter references from the compiled code, including callbacks and async methods.
@@ -52,6 +53,10 @@ public static class TuningParameterSchema {
         CardParameters.Add(implementation, parameters);
         return parameters;
     }
+
+    // The first enemy lookup scans the whole assembly. Share the same thread-safe lazy cache.
+    internal static Task PrepareEnemiesAsync() => EnemyParameters.IsValueCreated
+        ? Task.CompletedTask : Task.Run(() => EnemyParameters.Value);
 
     public static Parameters GetEnemy(string key) {
         return EnemyParameters.Value.GetValueOrDefault(key);

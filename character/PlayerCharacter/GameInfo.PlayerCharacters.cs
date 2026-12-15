@@ -14,7 +14,6 @@ public static partial class GameInfo
     [
         SkillID.BasicAttack,
         SkillID.BasicDefense,
-        SkillID.BasicGuard,
         SkillID.BasicSpecial,
         SkillID.KasiyaBasicSpecial,
         SkillID.EchoBasicSpecial,
@@ -231,7 +230,6 @@ public static partial class GameInfo
         var poolSet = pool.ToHashSet();
         poolSet.Add(SkillID.BasicAttack);
         poolSet.Add(SkillID.BasicDefense);
-        poolSet.Add(SkillID.BasicGuard);
         poolSet.Add(SkillID.BasicSpecial);
         poolSet.Add(SkillID.KasiyaBasicSpecial);
         poolSet.Add(SkillID.EchoBasicSpecial);

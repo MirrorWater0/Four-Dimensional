@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardTuningResource" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="CardTuningResource" format=3]
 
 [ext_resource type="Script" path="res://character/SkillBase/CardTuningResource.cs" id="1_script"]
 
@@ -13,5 +13,5 @@ Values = Dictionary[String, int]({
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 0,
 "Multiplier": 1,
-"WeakenStacks": 1
+"Stacks": 2
 })

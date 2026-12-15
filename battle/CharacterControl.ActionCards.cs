@@ -74,7 +74,13 @@ public partial class CharacterControl {
         var rack = BattleNode.ActionCardsUi?.GetRack(owner);
         if (index < 0 || rack == null)
             return;
-        rack.BeginInstallation(index);
+        await FlyInstallationVisualAsync(play,rack,index);
+    }
+
+    private async Task FlyInstallationVisualAsync(QueuedCardPlay play,ActionCardRack rack,int index, ActionCardRack.CardEntry reserved = null) {
+        var incoming = reserved ?? rack.ReserveInstallation(index);
+        index = rack.FindIncomingSlot(incoming);
+        if (index < 0) return;
         play.AbilityActivationVisualInProgress = true;
         try {
             var ui = BattleNode.ActionCardsUi;
@@ -87,7 +93,7 @@ public partial class CharacterControl {
                 FlightScale = ui.InstallFlightScale,
                 OnArrival = (rotation, scale) => {
                     if (GodotObject.IsInstanceValid(rack))
-                        rack.RevealInstallation(index, ui.InstallImpactScale, rotation, scale);
+                        rack.RevealInstallation(rack.FindIncomingSlot(incoming), ui.InstallImpactScale, rotation, scale);
                 },
             });
             if (flew)
@@ -96,7 +102,7 @@ public partial class CharacterControl {
         finally {
             play.AbilityActivationVisualInProgress = false;
             if (GodotObject.IsInstanceValid(rack))
-                rack.RevealInstallation(index);
+                rack.RevealInstallation(rack.FindIncomingSlot(incoming));
         }
     }
 

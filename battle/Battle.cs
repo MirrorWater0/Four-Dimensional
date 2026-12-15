@@ -64,7 +64,7 @@ public partial class Battle : Node2D
     private int _hitStopVersion;
     private bool _hitStopActive;
     private double _hitStopOriginalTimeScale = 1.0;
-    private float _backgroundSaturation = 0.08f;
+    private float _backgroundSaturation = 0.78f;
     private const float HitBackgroundDimBase = 0.78f;
     private const float HitStopMinTimeScale = 0.12f;
 
@@ -119,9 +119,12 @@ public partial class Battle : Node2D
     [Signal]
     public delegate void NextEventHandler(Character character);
 
+    private Random _fallbackRandom;
+    private Random GetFallbackBattleRandom() => _fallbackRandom ??= CreateBattleRandom(0x195c5301);
     public Map MapNode => IsHistoryPlayback ? null : (field ??= GetNodeOrNull<Map>("/root/Map"));
     public List<PlayerCharacter> PlayersList = new();
     public List<EnemyCharacter> EnemiesList = new();
+    private readonly Dictionary<int, Vector2> _openingEnemyPositions = new();
     public List<SummonCharacter> PlayerSummons = new();
     public List<SummonCharacter> EnemySummons = new();
     public Node2D Right => field ??= GetNode<Node2D>("Right");
@@ -503,6 +506,7 @@ public partial class Battle : Node2D
     public const int MaxFormationSlots = 5;
     public const int CenterFormationSlot = (MaxFormationSlots + 1) / 2;
     public const int MaxEnemyFormationSlots = 4;
+    private const float FormationStaggerY = 8f;
     public const int EnemyCenterFormationSlot = (MaxEnemyFormationSlots + 1) / 2;
     private const int MaxBattleTurns = 100;
     private const int PostActionDelayMs = 420;
@@ -608,14 +612,7 @@ public partial class Battle : Node2D
 
     private void ApplyBackgroundSaturation()
     {
-        var backgroundNeutralizer = GetNodeOrNull<ColorRect>("bg/BackgroundHueNeutralizer");
-        if (
-            backgroundNeutralizer?.Material is ShaderMaterial material
-            && GodotObject.IsInstanceValid(material)
-        )
-        {
-            material.SetShaderParameter("max_saturation", _backgroundSaturation);
-        }
+        Atmosphere?.SetMaxSaturation(_backgroundSaturation);
     }
 
     public Task WhenPresentationReadyAsync()
@@ -905,7 +902,7 @@ public partial class Battle : Node2D
 
     private Random CreateBattleRandom(int salt)
     {
-        return new Random(GetBattleBaseSeed() ^ salt);
+        return CreateGameplayStream(GetBattleBaseSeed() ^ salt);
     }
 
     public Skill DrawPlayerBattleSkill(
@@ -1087,7 +1084,7 @@ public partial class Battle : Node2D
         InvalidatePlayerTeamSkillTooltips();
         CharacterControl?.RefreshCurrentTurnUi();
         if (actualDelta > 0 && playGainAnimation)
-            BattleAnimationPlayer?.Play("blue");
+            PlayEnergyGainFeedback();
         if (recordChange)
         {
             RecordPlayerEnergyChange(actualDelta, source);
@@ -1096,6 +1093,10 @@ public partial class Battle : Node2D
         if (actualDelta > 0)
             TriggerVoidOnEnergyGained(actualDelta);
         return actualDelta;
+    }
+
+    private void PlayEnergyGainFeedback() {
+        BattleAnimationPlayer?.Play("blue");
     }
 
     private static void PlayEnergyLossEffect(Character target)
@@ -1212,7 +1213,7 @@ public partial class Battle : Node2D
     }
 
     public Task ResolvePendingSearchAfterShuffleAsync() => _pendingSearchShuffleCount <= 0
-        || _resolvingSearchAfterShuffle ? Task.CompletedTask
+        || _resolvingSearchAfterShuffle || !CanResolveRecordedSearch() ? Task.CompletedTask
         : ExecuteBattleEffectAsync(ResolvePendingSearchAfterShuffleCoreAsync, "洗牌后的搜寻");
 
     private async Task ResolvePendingSearchAfterShuffleCoreAsync()
@@ -1233,8 +1234,13 @@ public partial class Battle : Node2D
         {
             while (_pendingSearchShuffleCount > 0)
             {
+                // Replay command delays must not move a deferred search into an earlier card.
+                // Keep it pending until the recorded selection's model boundary is reached.
+                if (!CanResolveRecordedSearch())
+                    return;
+
                 ulong nowMsec = Time.GetTicksMsec();
-                if (_searchShuffleResolveAfterMsec > nowMsec)
+                if (!IsHistoryPlayback && _searchShuffleResolveAfterMsec > nowMsec)
                 {
                     bool continued = await DelayOrCancel(
                         (int)Math.Min(_searchShuffleResolveAfterMsec - nowMsec, int.MaxValue),
@@ -1681,9 +1687,11 @@ public partial class Battle : Node2D
 
         // Overflow always goes to discard, even for cards that exhaust when played.
         PlayerTeamBattleCardPiles piles = GetOrCreatePlayerTeamBattleCardPiles();
-        if (piles != null)
+        if (piles != null) {
             piles.DiscardPile.Add(new BattleCardPileEntry(skill.OwnerCharater as PlayerCharacter,
                 skill.SkillId.Value, GetOrCreateBattleCardInstanceId(skill)));
+            NoteCardSettlement("overflow", skill, source);
+        }
         CharacterControl?.PlayHandOverflowAnimation(skill, origin, source, sourceCard, overflowOrder);
         InvalidatePlayerTeamSkillTooltips();
         return -1;
@@ -1730,6 +1738,7 @@ public partial class Battle : Node2D
         for (int i = emptyIndex; i > insertIndex; i--)
             hand[i] = hand[i - 1];
         hand[insertIndex] = skill;
+        NoteCardSettlement("hand", skill, skill.OwnerCharater);
         skill.PrepareActionCardPreviewTargets(skill.GetManualFriendlyTarget(), null);
         return insertIndex;
     }
@@ -2022,6 +2031,7 @@ public partial class Battle : Node2D
         else
             piles.DiscardPile.Add(entry);
 
+        NoteCardSettlement(exhausted ? "exhaust" : "discard", skill, player);
         player.InvalidateSkillTooltipCache();
     }
 
@@ -2202,6 +2212,7 @@ public partial class Battle : Node2D
         if (CharacterControl != null && GodotObject.IsInstanceValid(CharacterControl))
         {
             var animationTasks = new List<Task>();
+            var exhaustBatch = new SkillCard.ExhaustBatch();
             if (
                 handIndexes.Count > 0
                 && teamContext != null
@@ -2209,11 +2220,11 @@ public partial class Battle : Node2D
             )
             {
                 animationTasks.Add(
-                    CharacterControl.PlayHandCardExhaustAnimationAsync(teamContext, handIndexes)
+                    CharacterControl.PlayHandCardExhaustAnimationAsync(teamContext, handIndexes, batch: exhaustBatch)
                 );
             }
             if (previewEntries.Count > 0)
-                animationTasks.Add(CharacterControl.PlayOwnedCardExhaustPreviewAnimationAsync(previewEntries));
+                animationTasks.Add(CharacterControl.PlayOwnedCardExhaustPreviewAnimationAsync(previewEntries, batch: exhaustBatch));
 
             if (animationTasks.Count > 0)
                 await Task.WhenAll(animationTasks);
@@ -3404,14 +3415,14 @@ public partial class Battle : Node2D
         if (_playerBattleSkillRandoms.TryGetValue(characterKey, out Random rng))
             return rng;
 
-        rng = new Random(CreatePlayerBattleSkillSeed(characterKey));
+        rng = CreateGameplayStream(CreatePlayerBattleSkillSeed(characterKey));
         _playerBattleSkillRandoms[characterKey] = rng;
         return rng;
     }
 
     private Random GetOrCreatePlayerTeamBattleSkillRandom()
     {
-        return _playerTeamBattleSkillRandom ??= new Random(
+        return _playerTeamBattleSkillRandom ??= CreateGameplayStream(
             HashSeed(GetBattleBaseSeed(), unchecked((int)0x52A4E11D))
         );
     }
@@ -3528,6 +3539,35 @@ public partial class Battle : Node2D
         card.OwnerCharater = picked.Entry.Owner;
         card.BattleCardInstanceId = picked.Entry.InstanceId;
         piles.DrawPile.RemoveAt(picked.Index);
+        InvalidatePlayerTeamSkillTooltips();
+        return card;
+    }
+
+    internal static bool IsPlayableNonAbilityDrawPileCard(BattleCardPileEntry entry) =>
+        IsCharacterAlive(entry.Owner)
+        && Skill.GetSkill(entry.SkillId) is Skill card
+        && card.SkillType != Skill.SkillTypes.none
+        && card.SkillType != Skill.SkillTypes.Ability
+        && !card.IsStatusCard;
+
+    internal Skill TakeNonAbilityDrawPileCard(ulong instanceId)
+    {
+        PlayerTeamBattleCardPiles piles = GetOrCreatePlayerTeamBattleCardPiles();
+        if (piles == null)
+            return null;
+
+        int index = piles.DrawPile.FindIndex(entry => entry.InstanceId == instanceId);
+        if (index < 0)
+            return null;
+
+        BattleCardPileEntry entry = piles.DrawPile[index];
+        if (!IsPlayableNonAbilityDrawPileCard(entry))
+            return null;
+
+        Skill card = Skill.GetSkill(entry.SkillId);
+        card.OwnerCharater = entry.Owner;
+        card.BattleCardInstanceId = entry.InstanceId;
+        piles.DrawPile.RemoveAt(index);
         InvalidatePlayerTeamSkillTooltips();
         return card;
     }
@@ -4230,8 +4270,33 @@ public partial class Battle : Node2D
 
     public void SetCharaterPostion()
     {
+        CacheOpeningEnemyPositions();
         SetCharacterPositionGroup(PlayersList, Left, -1);
         SetCharacterPositionGroup(EnemiesList, Right, 1);
+    }
+
+    private void CacheOpeningEnemyPositions()
+    {
+        _openingEnemyPositions.Clear();
+        int count = EnemiesList.Count;
+        if (count == 0 || count >= MaxEnemyFormationSlots || EnemySummons.Count > 0)
+            return;
+
+        // Markers are slot centers. Divide the full row width among the enemies that spawned.
+        Vector2 first = GetFormationMarkerPosition(1, 1);
+        Vector2 last = GetFormationMarkerPosition(MaxEnemyFormationSlots, 1);
+        Vector2 center = (first + last) * 0.5f;
+        Vector2 slotWidth = (last - first) / (MaxEnemyFormationSlots - 1);
+        Vector2 spacing = slotWidth * MaxEnemyFormationSlots / count;
+
+        // EnemiesList is sorted by logical slot; keep those slots for combat and swaps.
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 position = center + spacing * (i - (count - 1) * 0.5f);
+            _openingEnemyPositions[EnemiesList[i].PositionIndex] = count == 1
+                ? position
+                : position + FormationStagger(i);
+        }
     }
 
     private void SetCharacterPositionGroup<T>(List<T> characters, Node container, int side)
@@ -4257,11 +4322,22 @@ public partial class Battle : Node2D
         character.PrepareHoverTooltipInstances();
     }
 
+    private static Vector2 FormationStagger(int rowIndex) =>
+        new(0, rowIndex % 2 == 0 ? FormationStaggerY : -FormationStaggerY);
+
     public Vector2 GetFormationPosition(int positionIndex, int side)
     {
+        int slot = Math.Clamp(positionIndex, 1, side < 0 ? MaxFormationSlots : MaxEnemyFormationSlots);
+        if (side > 0 && _openingEnemyPositions.TryGetValue(slot, out var position))
+            return position;
+
+        return GetFormationMarkerPosition(slot, side) + FormationStagger(slot - 1);
+    }
+
+    private Vector2 GetFormationMarkerPosition(int slot, int side)
+    {
         Node2D container = side < 0 ? Left : Right;
-        int maxSlot = side < 0 ? MaxFormationSlots : MaxEnemyFormationSlots;
-        return container.GetNode<Marker2D>($"Slot{Math.Clamp(positionIndex, 1, maxSlot)}").Position;
+        return container.GetNode<Marker2D>($"Slot{slot}").Position;
     }
 
     public static int ResolveEnemyFormationPositionIndex(
@@ -4328,6 +4404,16 @@ public partial class Battle : Node2D
 
         var container = summon.IsPlayer ? Left : Right;
         ReparentCharacter(summon, container);
+        // Restore all four anchors once a summon needs one of the vacant slots.
+        if (!summon.IsPlayer && _openingEnemyPositions.Count > 0)
+        {
+            _openingEnemyPositions.Clear();
+            foreach (var enemy in EnemiesList)
+            {
+                if (GodotObject.IsInstanceValid(enemy))
+                    ApplyFormationPosition(enemy, 1);
+            }
+        }
         RefreshSummonPositions(summoner);
         RecordSummon(summon, summoner);
         if (!summon.IsPlayer)
@@ -5336,7 +5422,7 @@ public partial class Battle : Node2D
         PlayersList?.Clear();
         EnemiesList?.Clear();
         ClearSummons(queueFree: true);
-        UnlockMapNodes();
+        UnlockMapNodes(abandonVisit: !isWin && !Istest);
 
         SceneTree tree = GetTree();
         QueueFreeBattleRoot();
@@ -5383,7 +5469,7 @@ public partial class Battle : Node2D
         EnemiesList?.Clear();
         ClearSummons(queueFree: true);
         if (unlockMapNodes)
-            UnlockMapNodes();
+            UnlockMapNodes(abandonVisit: true);
 
         QueueFreeBattleRoot();
     }
@@ -5460,10 +5546,11 @@ public partial class Battle : Node2D
         GameInfo.UpdateActiveLevelNodeBattleStatistics(CurrentLevelNode);
     }
 
-    private void UnlockMapNodes()
+    private void UnlockMapNodes(bool abandonVisit)
     {
         var levelProgress = MapNode?.GetNodeOrNull<LevelProgress>("LevelProgress");
         levelProgress ??= CurrentLevelNode?.GetParent()?.GetParent() as LevelProgress;
+        if (abandonVisit) levelProgress?.AbandonVisit(CurrentLevelNode);
         levelProgress?.UnlockAllNodes();
     }
 

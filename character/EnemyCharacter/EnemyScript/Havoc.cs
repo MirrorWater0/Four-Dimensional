@@ -52,7 +52,7 @@ public partial class HavocRegedit : EnemyRegedit
     {
         CharacterName = "Havoc";
         PortaitPath = "res://asset/EnemyCharater/Havoc_v4.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/Havoc.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/Havoc.tscn";
         SkillIDs = [SkillID.HavocAttack, SkillID.HavocSpecial];
         // 第四轮天灾之证施加全阵脆弱，第五轮崩坏回响全阵爆发。
         IntentionCycle = [SkillID.HavocAttack, SkillID.HavocAttack, random, SkillID.HavocSurvive, SkillID.HavocSpecial, SkillID.HavocAttack];

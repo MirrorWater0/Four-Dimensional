@@ -6,28 +6,38 @@ using System.Threading.Tasks;
 using Godot;
 
 public partial class Skill {
-    protected SkillStep PlayDrawPileCardStep(SkillTypes skillType, bool random = false) =>
-        new PlayDrawPileCardSkillStep(skillType, random);
+    protected SkillStep PlayDrawPileCardStep(SkillTypes skillType, bool random = false, int count = 1) =>
+        new PlayDrawPileCardSkillStep(skillType, random, count);
 
     private sealed class PlayDrawPileCardSkillStep : SkillStep {
         private readonly SkillTypes _skillType;
         private readonly bool _random;
+        private readonly int _count;
 
-        public PlayDrawPileCardSkillStep(SkillTypes skillType, bool random) {
+        public PlayDrawPileCardSkillStep(SkillTypes skillType, bool random, int count) {
             _skillType = skillType;
             _random = random;
+            _count = Math.Max(0, count);
         }
 
         public override async Task Execute(Skill skill) {
             Battle battle = skill?.OwnerCharater?.BattleNode;
             if (battle == null)
                 return;
-            Skill card = skill.OwnerCharater is PlayerCharacter
-                ? battle.TakeDrawPileSkill(_skillType, _random)
-                : battle.DrawCharacterSkill(skill.OwnerCharater, _skillType, _random);
-            if (card == null)
-                return;
+            for (int i = 0; i < _count; i++) {
+                if (!GodotObject.IsInstanceValid(battle) || !GodotObject.IsInstanceValid(skill.OwnerCharater)
+                    || skill.OwnerCharater.BattleNode != battle || skill.OwnerCharater.Life <= 0)
+                    return;
+                Skill card = skill.OwnerCharater is PlayerCharacter
+                    ? battle.TakeDrawPileSkill(_skillType, _random)
+                    : battle.DrawCharacterSkill(skill.OwnerCharater, _skillType, _random);
+                if (card == null)
+                    return;
+                await PlayCardAsync(battle, card);
+            }
+        }
 
+        private static async Task PlayCardAsync(Battle battle, Skill card) {
             Character actor = card.OwnerCharater;
             Relic.ApplyDrawPilePlayRelicEffects(actor);
             CharacterControl control = battle.CharacterControl;
@@ -81,7 +91,8 @@ public partial class Skill {
                 _ => I18n.Tr("skill.step.skill_type.any", "任意卡"),
             };
             yield return I18n.Format(_random ? "skill.step.play_draw_pile.random" : "skill.step.play_draw_pile.first",
-                _random ? "随机打出抽牌堆的1张{type}。" : "打出抽牌堆中1张{type}。", ("type", type));
+                _random ? "随机打出抽牌堆的{count}张{type}。" : "打出抽牌堆中{count}张{type}。",
+                ("count", _count), ("type", type), ("cards", _count == 1 ? "card" : "cards"));
         }
 
         public override IEnumerable<PreviewEffectEntry> PreviewEffects(Skill skill, PreviewDamageContext context) {
@@ -109,6 +120,29 @@ public partial class Skill {
             if (!hasCard)
                 yield return PreviewEffectEntry.Message(skill?.OwnerCharater,
                     I18n.Tr("battle.draw_pile.no_matching_card", "抽牌堆没有符合类型的卡"), skill?.OwnerCharater);
+        }
+    }
+
+    protected SkillStep ChooseNonAbilityDrawPileCardStep() => new ChooseNonAbilityDrawPileCardSkillStep();
+
+    private sealed class ChooseNonAbilityDrawPileCardSkillStep : SkillStep {
+        public override async Task Execute(Skill skill) {
+            if (skill?.OwnerCharater is PlayerCharacter player
+                && player.BattleNode?.CharacterControl is CharacterControl control
+                && GodotObject.IsInstanceValid(control) && control.IsInsideTree())
+                await control.SelectNonAbilityDrawPileCardToPlayAsync(player);
+        }
+
+        public override IEnumerable<string> Describe(Skill skill) {
+            yield return I18n.Tr("skill.step.play_draw_pile.choose_non_ability", "选择并打出抽牌堆中1张非能力卡。");
+        }
+
+        public override IEnumerable<PreviewEffectEntry> PreviewEffects(Skill skill, PreviewDamageContext context) {
+            if (skill?.OwnerCharater is PlayerCharacter player
+                && player.BattleNode is Battle battle
+                && !battle.GetDrawBattleCardPileEntries(player).Any(Battle.IsPlayableNonAbilityDrawPileCard))
+                yield return PreviewEffectEntry.Message(player,
+                    I18n.Tr("battle.draw_pile.no_matching_card", "抽牌堆没有符合类型的卡"), player);
         }
     }
 

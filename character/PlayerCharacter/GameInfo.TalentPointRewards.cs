@@ -36,30 +36,9 @@ public static partial class GameInfo
         return BuildRandomTalentPointReward(node, BattleTalentPointRewardAmount, grant: true);
     }
 
-    public static TalentPointRewardResult PreviewRestTalentPointReward(LevelNode node)
-    {
-        if (!CanGrantRestTalentPointReward(node))
-            return default;
-
-        return BuildRandomTalentPointReward(node, BattleTalentPointRewardAmount, grant: false);
-    }
-
-    public static TalentPointRewardResult TryGrantRestTalentPointReward(LevelNode node)
-    {
-        if (!CanGrantRestTalentPointReward(node))
-            return default;
-
-        return BuildRandomTalentPointReward(node, BattleTalentPointRewardAmount, grant: true);
-    }
-
     private static bool CanGrantBattleTalentPointReward(LevelNode node)
     {
         return node?.Type == LevelNode.LevelType.Boss;
-    }
-
-    private static bool CanGrantRestTalentPointReward(LevelNode node)
-    {
-        return node?.Type == LevelNode.LevelType.Rest;
     }
 
     private static TalentPointRewardResult BuildRandomTalentPointReward(

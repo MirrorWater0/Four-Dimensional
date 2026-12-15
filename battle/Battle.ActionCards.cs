@@ -10,7 +10,10 @@ public partial class Battle {
     public const int InitialActionCardSlotsPerCharacter = 2;
     public const int MaxActionCardSlotsPerCharacter = 4;
     [Export(PropertyHint.Range, "1,4,1")] public int ActionCardSlotsPerCharacter { get; set; } = InitialActionCardSlotsPerCharacter;
-    public int EffectiveActionCardSlotsPerCharacter => Math.Clamp(ActionCardSlotsPerCharacter, 1, MaxActionCardSlotsPerCharacter);
+    public int EffectiveActionCardSlotsPerCharacter =>
+        Math.Clamp(ActionCardSlotsPerCharacter, 1, MaxActionCardSlotsPerCharacter) + Relic.GetActionCardSlotBonus(this);
+    public int EffectiveMaxActionCardSlotsPerCharacter =>
+        MaxActionCardSlotsPerCharacter + Relic.GetActionCardSlotBonus(this);
     [Export(PropertyHint.Range, "0,1,0.01")] public float ActionCardTriggerDelay { get; set; } = 0.12f;
 
     public sealed record InstalledActionCard(Skill Skill, Character FriendlyTarget, int PaidEnergy);
@@ -30,7 +33,7 @@ public partial class Battle {
         owner != null && _installedActionCards.TryGetValue(owner, out var cards) ? cards.ToArray() : [];
 
     internal InstalledActionCard[] GetActionCardExecutionOrder(PlayerCharacter owner) =>
-        GetInstalledActionCards(owner).Reverse().ToArray();
+        Enumerable.Reverse(GetInstalledActionCards(owner)).ToArray();
 
     internal InstalledActionCard GetRightActionCard(Skill skill, Func<Skill, bool> isAvailable = null) {
         if (skill?.OwnerCharater is not PlayerCharacter owner)
@@ -108,6 +111,7 @@ public partial class Battle {
         }
         cards.Add(entry); // Oldest first; each installation becomes the newest card.
         ActionCardsChanged?.Invoke(owner);
+        NoteCardSettlement("install", skill, owner);
         ActionCardInstalled?.Invoke(owner, skill);
         NotifyHandPreviewContextChanged();
         RecordAutomationEvent("action_card_installed", new Dictionary<string, object> {

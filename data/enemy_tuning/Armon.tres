@@ -8,7 +8,7 @@ EnemyKey = "Armon"
 Values = Dictionary[String, int]({
 "BasePowerContribution": 0,
 "BaseSurvivabilityContribution": 0,
-"MaxLife": 45,
+"MaxLife": 40,
 "Power": 0,
 "Survivability": 0,
 "TurnEndBaseBlock": 4

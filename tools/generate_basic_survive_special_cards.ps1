@@ -66,15 +66,6 @@ Main visual: a broad translucent white-gold crystal light plane cuts diagonally 
 Motion detail: make the guard plane the subject; it should look like a wall of holy light, not a physical shield.
 Avoid shield silhouettes, full-body stance, centered portrait, halo rings, and heavy armor.
 "@
-            BasicGuard = @"
-Skill: Basic Guard.
-Composition bucket: ally-covering guard lane.
-Camera and pose: three-quarter back view from behind Kasiya's sword arm, cropped at waist and shoulder. She steps across the frame from left to right to cover an offscreen ally.
-Action beat: the sword draws a vertical white-gold guard line between the camera and an unseen incoming strike.
-Main visual: one tall blade-like light line dominates the near foreground, with crystal facets fanning outward toward the lower-right as protective VFX.
-Motion detail: show a directional cover motion, not a static defense pose. The ally is implied only by a warm glow behind the guard line; do not draw another character.
-Avoid physical shields, crowd scenes, centered portrait, extra swords, wings, or halo.
-"@
             BasicSpecial = @"
 Skill: Basic Special.
 Composition bucket: sword-core power shift.
@@ -105,15 +96,6 @@ Main visual: a pale green-white crescent ward arc fills the left and upper porti
 Motion detail: the staff shaft and crescent head must feel connected to the ward arc; no floating weapon.
 Avoid centered portrait, prayer pose, shields, gloves, detached sleeves, and busy holy symbols.
 "@
-            BasicGuard = @"
-Skill: Basic Guard.
-Composition bucket: support protection ribbon.
-Camera and pose: side-back crop from behind Mariya's shoulder. She leans forward from the right edge, guiding the crescent staff diagonally toward the lower-left.
-Action beat: a protective healing ribbon leaves the staff and bends toward an offscreen ally.
-Main visual: one pale gold-green ribbon of light curves through the center as the guard lane, with small translucent crescent fragments around it.
-Motion detail: imply the ally only as a faint warm light at the far left; do not draw another character. Make the ribbon the subject.
-Avoid portrait-first composition, shield shapes, full-body standing pose, and ornate divine accessories.
-"@
             BasicSpecial = @"
 Skill: Basic Special.
 Composition bucket: energy transfer and weakening split.
@@ -143,15 +125,6 @@ Main visual: a translucent black crescent veil curves through the center, redire
 Motion detail: the deflection bend is the subject; Nightingale remains secondary and partially offscreen.
 Avoid shield, armor, centered portrait, full-body pose, stage curtains, and extra weapons.
 "@
-            BasicGuard = @"
-Skill: Basic Guard.
-Composition bucket: afterimage cover.
-Camera and pose: diagonal crop from above. Nightingale's solid figure is low and off to the right, already moving away, while a pale afterimage remains near the center-left.
-Action beat: the afterimage intercepts pressure for an offscreen ally.
-Main visual: a ghostly black-white afterimage silhouette and a small curved shadow ward absorb a thin incoming streak.
-Motion detail: the afterimage is incomplete and translucent, not a second character. The ally is implied only by a small warm glow behind the ward.
-Avoid shield, full-body pair pose, centered portrait, physical barrier, and literal stage props.
-"@
             BasicSpecial = @"
 Skill: Basic Special.
 Composition bucket: shadow tempo power shift.
@@ -180,15 +153,6 @@ Action beat: she emits a controlled resonance wall to reduce incoming harm.
 Main visual: stacked pale purple-white waveform bands form a translucent vertical-leaning sound wall across the center, catching a faint impact ripple from the right.
 Motion detail: the wall is transparent VFX, not a physical shield or glass plate. Keep it clean and readable.
 Avoid portrait, armor, shield, staff, wings, horns, and creature-like dark shapes.
-"@
-            BasicGuard = @"
-Skill: Basic Guard.
-Composition bucket: relay shelter line.
-Camera and pose: close side crop from behind Echo's shoulder, with her face hidden by white hair at the left edge.
-Action beat: a resonance line expands from Echo toward an offscreen ally to cover them.
-Main visual: one curved purple-white relay line runs from left to lower-right, then blooms into a soft circular ward at the far end.
-Motion detail: imply the ally only through the endpoint glow. The relay line and ward are the subject.
-Avoid physical shield, extra character, full-body stance, staff, and broad explosion.
 "@
             BasicSpecial = @"
 Skill: Basic Special.
@@ -251,7 +215,7 @@ function Convert-ToCardSize {
 }
 
 $allCharacterNames = @("Kasiya", "Mariya", "Nightingale", "Echo")
-$allSkillNames = @("BasicDefense", "BasicGuard", "BasicSpecial")
+$allSkillNames = @("BasicDefense", "BasicSpecial")
 
 $selectedCharacters = if ($CharacterName) {
     $unknownCharacters = $CharacterName | Where-Object { $_ -notin $allCharacterNames }

@@ -15,7 +15,9 @@ public abstract partial class EnemyRegedit
 
     public string PortaitPath;
 
-    public PackedScene CharacterScene;
+    // Map nodes keep encounter stats for the entire region, not the scene's GPU assets.
+    public string CharacterScenePath { get; protected init; }
+    public PackedScene CharacterScene => GD.Load<PackedScene>(CharacterScenePath);
 
     public int PositionIndex;
     // Random steps select exclusively from this pool.
@@ -50,11 +52,24 @@ public abstract partial class EnemyRegedit
     public int BaseSurvivabilityContribution => ReadStat(nameof(BaseSurvivabilityContribution), _statMultipliers);
     // An explicit instance override is used by existing diagnostic fixtures.
     // Normal enemy definitions always read their value from the Resource.
+    internal double RegionLifeBonusPercent { get; private set; }
     public int MaxLife {
-        get => _maxLifeOverride ?? ReadStat(nameof(MaxLife), _lifeMultipliers);
+        get {
+            // A replay override is the final recorded maximum, including the region bonus.
+            if (_maxLifeOverride is int recorded) return recorded;
+            int baseLife = ReadStat(nameof(MaxLife), _lifeMultipliers);
+            return (int)Math.Ceiling(baseLife * (100 + RegionLifeBonusPercent) / 100);
+        }
         set => _maxLifeOverride = value;
     }
     public int CurrentLife = -1;
+    internal void SetRegionLifeBonus(double percent) {
+        if (RegionLifeBonusPercent == percent) return;
+        int oldMax = MaxLife;
+        RegionLifeBonusPercent = percent;
+        // Keep damage already dealt on retreat; never revive a defeated enemy.
+        if (CurrentLife > 0) CurrentLife = Math.Clamp(CurrentLife + (MaxLife - oldMax), 1, MaxLife);
+    }
     public bool HasAttackVulnerableIntention;
 
     internal float[] ReplayStatMultipliers => _statMultipliers;

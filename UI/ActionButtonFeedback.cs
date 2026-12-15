@@ -3,9 +3,10 @@ using Godot;
 // A child scene defines the underline in the editor without
 // replacing the parent button's script or gameplay signals.
 public partial class ActionButtonFeedback : Control {
+    private const float RevealDuration = 0.16f;
+    private const float RetractDuration = 0.12f;
     private Button _button;
     private ColorRect _underline;
-    private bool _hovered;
     private bool _pressed;
     private float _hoverAmount;
     private float _pressAmount;
@@ -17,7 +18,6 @@ public partial class ActionButtonFeedback : Control {
             SetProcess(false);
             return;
         }
-        _button.MouseEntered += OnMouseEntered;
         _button.MouseExited += OnMouseExited;
         _button.ButtonDown += OnButtonDown;
         _button.ButtonUp += OnButtonUp;
@@ -29,30 +29,33 @@ public partial class ActionButtonFeedback : Control {
     private void UpdateFeedback(float delta) {
         bool enabled = !_button.Disabled && _button.IsVisibleInTree();
         if (!enabled) {
-            _hovered = false;
             _pressed = false;
         }
-        float target = enabled && (_hovered || _button.HasFocus()) ? 1f : 0f;
-        _hoverAmount = Mathf.Lerp(_hoverAmount, target, Mathf.Min(1f, delta * 12f));
-        _pressAmount = Mathf.Lerp(_pressAmount, enabled && _pressed ? 1f : 0f,
-            Mathf.Min(1f, delta * 24f));
+        bool activeInput = enabled && (_button.IsHovered() || _button.HasFocus() || _pressed);
+        if (!activeInput && _hoverAmount == 0f && _pressAmount == 0f && _underline.Visible == false)
+            return;
+
+        _hoverAmount = enabled ? Mathf.MoveToward(_hoverAmount, activeInput ? 1f : 0f,
+            delta / (activeInput ? RevealDuration : RetractDuration)) : 0f;
+        _pressAmount = enabled ? Mathf.MoveToward(_pressAmount, _pressed ? 1f : 0f,
+            delta / (_pressed ? 0.06f : 0.10f)) : 0f;
+        float reveal = 1f - (1f - _hoverAmount) * (1f - _hoverAmount);
+        _underline.Visible = reveal > 0f;
         Color active = _button.GetThemeColor("font_hover_color");
-        _underline.Scale = new Vector2(_hoverAmount, 1f);
+        _underline.Scale = new Vector2(reveal, 1f);
         _underline.OffsetTop = -2f - _pressAmount;
-        _underline.Color = active with { A = enabled ? _hoverAmount * 0.78f : 0f };
+        _underline.Color = active with { A = reveal * (0.78f + 0.22f * _pressAmount) };
     }
 
     public override void _ExitTree() {
         if (!GodotObject.IsInstanceValid(_button))
             return;
-        _button.MouseEntered -= OnMouseEntered;
         _button.MouseExited -= OnMouseExited;
         _button.ButtonDown -= OnButtonDown;
         _button.ButtonUp -= OnButtonUp;
     }
 
-    private void OnMouseEntered() => _hovered = true;
-    private void OnMouseExited() { _hovered = false; _pressed = false; }
+    private void OnMouseExited() => _pressed = false;
     private void OnButtonDown() => _pressed = true;
     private void OnButtonUp() => _pressed = false;
 

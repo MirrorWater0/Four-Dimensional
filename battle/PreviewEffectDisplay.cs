@@ -20,8 +20,7 @@ public static class PreviewEffectDisplay
         new();
 
     /// <param name="showRowBackground">
-    /// Whether each effect row receives its chip background. Incoming-damage readouts sit above
-    /// the health bar, where only the icon and value should remain visible.
+    /// Selects the callout row layout. Incoming damage uses the plain row above the health bar.
     /// </param>
     public static VBoxContainer CreatePanel(bool showRowBackground = true)
     {
@@ -62,22 +61,9 @@ public static class PreviewEffectDisplay
 
         bool wasVisible = panel.Visible;
         Vector2 previousPosition = panel.Position;
-        PanelPoolState state = BeginPanelRefresh(panel);
-        AddOrderedEffectRows(panel, effects);
-        EndPanelRefresh(state);
-
-        if (state.UsedRows == 0)
-        {
-            panel.Visible = false;
+        if (!PreparePanel(panel, effects, out _))
             return;
-        }
-
-        panel.Visible = true;
-        Vector2 size = panel.GetCombinedMinimumSize();
-        if (size == Vector2.Zero)
-            size = new Vector2(120f, 44f);
-
-        panel.Size = size;
+        Vector2 size = panel.Size;
         panel.PivotOffset = size * 0.5f;
         if (preservePosition && wasVisible)
         {
@@ -105,24 +91,33 @@ public static class PreviewEffectDisplay
         }
     }
 
-    /// <summary>
-    /// Displays a card or intention effect preview next to its target using the shared target
-    /// preview layout. Keep callers on this path so manual targeting and regular hover cannot
-    /// drift to different sides of the character.
-    /// </summary>
+    private static bool PreparePanel(VBoxContainer panel, IReadOnlyList<Skill.PreviewEffectEntry> effects,
+        out PanelPoolState state)
+    {
+        state = BeginPanelRefresh(panel);
+        AddOrderedEffectRows(panel, effects);
+        EndPanelRefresh(state);
+        panel.Visible = state.UsedRows > 0;
+        if (!panel.Visible)
+            return false;
+
+        Vector2 size = panel.GetCombinedMinimumSize();
+        panel.Size = size == Vector2.Zero ? new Vector2(120f, 44f) : size;
+        return true;
+    }
+
+    // Manual targeting, card hover and enemy intentions share the same leader geometry.
     public static void ShowTargetEffectPanel(
         VBoxContainer panel,
         IReadOnlyList<Skill.PreviewEffectEntry> effects,
         Vector2 targetScreenPosition
     )
     {
-        ShowPanel(
-            panel,
-            effects,
-            targetScreenPosition,
-            ((EffectPreviewLayout)panel).TargetOffset,
-            anchor: PreviewAnchor.Left
-        );
+        if (panel is not EffectPreviewLayout layout)
+            return;
+        bool wasVisible = layout.Visible;
+        if (PreparePanel(layout, effects, out var state))
+            layout.PlaceCallout(targetScreenPosition, state.Rows[0].Accent, !wasVisible);
     }
 
     private static Vector2 ResolvePanelPosition(
@@ -235,7 +230,7 @@ public static class PreviewEffectDisplay
                 AddRow(
                     panel,
                     PreviewIconKey.Block,
-                    $"+{Math.Max(0, effect.Value)}",
+                    FormatSigned(effect.Value),
                     BlockColor
                 );
                 break;
@@ -519,30 +514,21 @@ public static class PreviewEffectDisplay
     {
         public readonly PanelContainer Row;
         private readonly HBoxContainer _content;
-        private readonly StyleBoxFlat _plate;
         private readonly Label _label;
-        private readonly bool _showRowBackground;
         private Control _icon;
         private PreviewIconKey _iconKey;
         private int _fontSize;
         private int _outlineSize;
-        private Color _plateAccent = Colors.Transparent;
-        private Color _plateFill;
+        public Color Accent { get; private set; }
 
         public PreviewEffectRow(bool showRowBackground)
         {
-            _showRowBackground = showRowBackground;
             string path = showRowBackground ? "EffectPreviewRow" : "EffectPreviewPlainRow";
             Row = GD.Load<PackedScene>($"res://battle/UIScene/{path}.tscn").Instantiate<PanelContainer>();
             _content = Row.GetNode<HBoxContainer>("Content");
             _label = _content.GetNode<Label>("Value");
             _fontSize = _label.GetThemeFontSize("font_size");
             _outlineSize = _label.GetThemeConstant("outline_size");
-            if (showRowBackground)
-            {
-                _plate = (StyleBoxFlat)Row.GetThemeStylebox("panel");
-                _plateFill = _plate.BgColor;
-            }
         }
 
         public void Configure(
@@ -565,14 +551,8 @@ public static class PreviewEffectDisplay
                 _outlineSize = outlineSize;
                 _label.AddThemeConstantOverride("outline_size", outlineSize);
             }
+            Accent = color;
             _label.AddThemeColorOverride("font_color", color);
-
-            if (_showRowBackground && _plateAccent != color)
-            {
-                _plateAccent = color;
-                _plate.BorderColor = color with { A = 0.85f };
-                _plate.BgColor = _plateFill.Lerp(color, 0.07f) with { A = _plateFill.A };
-            }
         }
 
         private void ConfigureIcon(PreviewIconKey iconKey)

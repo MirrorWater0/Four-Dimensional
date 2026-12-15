@@ -9,9 +9,9 @@ uniform float radius : hint_range(0.1, 0.5) = 0.4;
 // 抗锯齿强度，值越小边缘越锐利
 uniform float smoothness : hint_range(0.001, 0.1) = 0.01;
 
-void fragment() {
+vec4 buff_icon_sample(vec2 icon_uv) {
     // 将 UV 坐标中心化到 (-0.5, -0.5) 到 (0.5, 0.5)
-    vec2 uv = UV - 0.5;
+    vec2 uv = icon_uv - 0.5;
     float aa = max(fwidth(length(uv)), 0.0015);
     float edge = max(smoothness, aa);
     
@@ -29,5 +29,7 @@ void fragment() {
     float moon_mask = clamp(circle1 - circle2, 0.0, 1.0);
     
     // 输出最终颜色
-    COLOR *= vec4(moon_color.rgb, moon_mask * moon_color.a);
+    return vec4(moon_color.rgb, moon_mask * moon_color.a);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

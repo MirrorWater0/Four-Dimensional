@@ -33,7 +33,7 @@ public partial class AlienBodyRegedit : EnemyRegedit
     {
         CharacterName = "AlienBody";
         PortaitPath = "res://asset/EnemyCharater/AlienBody.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/AlienBody.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/AlienBody.tscn";
         SkillIDs = [SkillID.AlienBodyAttack];
         // 已有减生存，只有缺少优先施加者的多人阵容启用第三轮护壳脆弱。
         IntentionCycle = [random, SkillID.AlienBodyAttack, SkillID.AlienBodySurvive];

@@ -5,21 +5,32 @@
 [ext_resource type="Shader" uid="uid://g6impjte5rnh" path="res://shader/Charater.gdshader" id="4_57vc2"]
 [ext_resource type="Shader" uid="uid://bmp8mhtmpwx70" path="res://shader/Icon/TerminateSkill.gdshader" id="5_4wy8e"]
 [ext_resource type="Texture2D" uid="uid://ckruqxh8uhe04" path="res://asset/PlayerCharater/Kasiya/kasiya.png" id="5_7guyf"]
-[ext_resource type="Texture2D" uid="uid://bkhpahg1835kf" path="res://asset/PlayerCharater/Kasiya/KasiyaPortrait.png" id="5_qnjc5"]
 [ext_resource type="Script" uid="uid://785tunxxmoss" path="res://character/PlayerCharacter/spine_sprite.gd" id="6_hk3p4"]
 [ext_resource type="SpineSkeletonDataResource" uid="uid://b33uiy2f51sf0" path="res://asset/PlayerCharater/Kasiya/Kasiya_skeleton_data_resource.tres" id="6_q00pj"]
 [ext_resource type="Shader" uid="uid://bymfuv7reqeku" path="res://shader/Effect/SpineCharacter.gdshader" id="7_q00pj"]
+[ext_resource type="Shader" uid="uid://b125070kk3bmy" path="res://shader/UI/CharacterShadow.gdshader" id="9_7guyf"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_asyb8"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0k6kc"]
 resource_local_to_scene = true
 shader = ExtResource("4_57vc2")
+shader_parameter/arrival_phase = 1.0
+shader_parameter/arrival_ink = Color(0.52, 0.78, 1, 1)
 shader_parameter/progress = 0.0
 shader_parameter/line_density = 80.0
 shader_parameter/line_speed = 8.0
 shader_parameter/aberration_amount = 0.03
 shader_parameter/beam_color = Color(0, 1, 1, 1)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_0k6kc"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_7guyf"]
+shader = ExtResource("7_q00pj")
+shader_parameter/arrival_phase = 1.0
+shader_parameter/arrival_ink = Color(0.52, 0.78, 1, 1)
+shader_parameter/character_height = 2500.0
+shader_parameter/progress = 0.0
+shader_parameter/line_density = 80.0
+shader_parameter/beam_color = Color(0, 1, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_y5hae"]
 resource_local_to_scene = true
 shader = ExtResource("5_4wy8e")
 shader_parameter/symbol_color = Color(1, 1, 1, 1)
@@ -34,27 +45,78 @@ shader_parameter/ring_radius = 0.72
 shader_parameter/glow_intensity = 0.6
 shader_parameter/tip_softness = 1.5
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_7guyf"]
-shader = ExtResource("7_q00pj")
-shader_parameter/character_height = 2500.0
-shader_parameter/progress = 0.0
-shader_parameter/line_density = 80.0
-shader_parameter/beam_color = Color(0, 1, 1, 1)
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_7q0wl"]
+resource_local_to_scene = true
+shader = ExtResource("9_7guyf")
+shader_parameter/fill_color = Color(0.62, 0.63, 0.66, 0.6)
+shader_parameter/wall_color = Color(0.62, 0.63, 0.66, 1)
+shader_parameter/hover_amount = 0.0
+shader_parameter/ring_center = Vector2(0.5, 0.8956044)
+shader_parameter/ring_radius = Vector2(0.325, 0.05714286)
+shader_parameter/projection_size = Vector2(400, 364)
+shader_parameter/ring_thickness = 2.0
+shader_parameter/ring_glow_width = 4.0
+shader_parameter/ring_phase = 2.472646
+shader_parameter/ring_arc_length = 2.25
+shader_parameter/depth_layer = -1.0
+shader_parameter/near_ring_alpha = 1.0
+shader_parameter/far_ring_alpha = 0.36
+shader_parameter/highlight_phase = 0.8
+shader_parameter/highlight_arc_length = 0.2
+shader_parameter/highlight_alpha = 0.46
+shader_parameter/outer_ring_scale = Vector2(1.18, 1.375)
+shader_parameter/outer_ring_phase = 3.1415927
+shader_parameter/outer_ring_arc_length = 2.25
+shader_parameter/outer_ring_alpha = 0.28
+shader_parameter/projection_glow_alpha = 0.2
+shader_parameter/wall_height = 0.8
+shader_parameter/wall_edge_softness = 0.012
+shader_parameter/wall_fade_power = 1.4
+shader_parameter/wall_alpha = 0.52
+shader_parameter/wall_glow = 0.42
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hgsdl"]
+resource_local_to_scene = true
+shader = ExtResource("9_7guyf")
+shader_parameter/fill_color = Color(0.62, 0.63, 0.66, 0.6)
+shader_parameter/wall_color = Color(0.62, 0.63, 0.66, 1)
+shader_parameter/hover_amount = 0.0
+shader_parameter/ring_center = Vector2(0.5, 0.8956044)
+shader_parameter/ring_radius = Vector2(0.325, 0.05714286)
+shader_parameter/projection_size = Vector2(400, 364)
+shader_parameter/ring_thickness = 2.0
+shader_parameter/ring_glow_width = 4.0
+shader_parameter/ring_phase = 2.472646
+shader_parameter/ring_arc_length = 2.25
+shader_parameter/depth_layer = 1.0
+shader_parameter/near_ring_alpha = 1.0
+shader_parameter/far_ring_alpha = 0.36
+shader_parameter/highlight_phase = 0.8
+shader_parameter/highlight_arc_length = 0.2
+shader_parameter/highlight_alpha = 0.46
+shader_parameter/outer_ring_scale = Vector2(1.18, 1.375)
+shader_parameter/outer_ring_phase = 3.1415927
+shader_parameter/outer_ring_arc_length = 2.25
+shader_parameter/outer_ring_alpha = 0.28
+shader_parameter/projection_glow_alpha = 0.2
+shader_parameter/wall_height = 0.8
+shader_parameter/wall_edge_softness = 0.012
+shader_parameter/wall_fade_power = 1.4
+shader_parameter/wall_alpha = 0.52
+shader_parameter/wall_glow = 0.42
 
 [node name="Kasiya" unique_id=1054388605 node_paths=PackedStringArray("Sprite") instance=ExtResource("1_qhjne")]
 script = ExtResource("2_q5rnf")
-Portrait = ExtResource("5_qnjc5")
+Portrait = ExtResource("5_7guyf")
 Sprite = NodePath("SpineSprite")
+StageFootOffset = Vector2(0, 30)
 
 [node name="Sprite" parent="." index="6" unique_id=968479023]
-material = SubResource("ShaderMaterial_asyb8")
+material = SubResource("ShaderMaterial_0k6kc")
 position = Vector2(-48.571434, 27.142853)
 texture = ExtResource("5_7guyf")
 
-[node name="Special" parent="Intention" parent_id_path=PackedInt32Array(1751708892) index="1" unique_id=1589759617]
-material = SubResource("ShaderMaterial_0k6kc")
-
-[node name="SpineSprite" parent="." index="11" unique_id=313145576]
+[node name="SpineSprite" parent="." index="7" unique_id=313145576]
 skeleton_data_res = ExtResource("6_q00pj")
 normal_material = SubResource("ShaderMaterial_7guyf")
 preview_skin = "Default"
@@ -64,3 +126,12 @@ preview_time = 0.0
 visible = false
 scale = Vector2(0.16, 0.16)
 script = ExtResource("6_hk3p4")
+
+[node name="Special" parent="Intention" parent_id_path=PackedInt32Array(1751708892) index="1" unique_id=1589759617]
+material = SubResource("ShaderMaterial_y5hae")
+
+[node name="CharacterShadow" parent="." index="11" unique_id=1983746502]
+material = SubResource("ShaderMaterial_7q0wl")
+
+[node name="CharacterShadowFront" parent="CharacterShadow" index="0" unique_id=1308730758]
+material = SubResource("ShaderMaterial_hgsdl")

@@ -1037,7 +1037,6 @@ public static class GlobalFunction
         AddKeywordVariants(entries, "keyword.colorless", "无色", "#b8bcc6");
         AddKeywordVariants(entries, "keyword.retain", "保留", "#ffd98f");
         AddKeywordVariants(entries, "keyword.voidness", "虚无", "#b9a6ff");
-        AddKeywordVariants(entries, "keyword.immediate", "即时", "#8fe3ff");
         AddKeywordVariants(
             entries,
             "keyword.rebirth",
@@ -1046,11 +1045,15 @@ public static class GlobalFunction
             useRebirthValidation: true
         );
 
+        const string buffColor = "#a8f0ad";
         foreach (Buff.BuffName buffName in Enum.GetValues(typeof(Buff.BuffName)))
         {
-            AddKeyword(entries, Buff.GetBuffDisplayName(buffName), "#a8f0ad");
-            AddKeyword(entries, buffName.GetDescription(), "#a8f0ad");
+            AddKeyword(entries, Buff.GetBuffDisplayName(buffName), buffColor);
+            AddKeyword(entries, buffName.GetDescription(), buffColor);
         }
+
+        // Match the full buff alias before the shorter damage and immunity keywords.
+        AddKeyword(entries, "伤害免疫", buffColor);
 
         return entries
             .Where(entry => !string.IsNullOrWhiteSpace(entry.Text))

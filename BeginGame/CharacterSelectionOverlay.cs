@@ -12,11 +12,8 @@ public partial class CharacterSelectionOverlay : Control
     private const int MaxDifficulty = GameInfo.MaxDifficulty;
     private const int MaxSeedDigits = 9;
     private const int MaxSeedValue = 999_999_999;
-    private const float EnterAnimationDuration = 0.24f;
-    private const float ExitAnimationDuration = 0.18f;
-    private const float MaskTransitionDuration = 0.22f;
-    private const float PanelEnterSlideOffset = 28f;
-    private const float PanelExitSlideOffset = 18f;
+    private const float EnterAnimationDuration = 0.58f;
+    private const float ExitAnimationDuration = 0.42f;
     private const string CharacterCardScenePath = "res://BeginGame/CharacterSelectButton.tscn";
     private const int SpaceSm = 6;
     private const int SpaceMd = 12;
@@ -34,12 +31,15 @@ public partial class CharacterSelectionOverlay : Control
     private readonly List<CharacterOption> _options = new();
     private readonly List<CharacterOption> _selectedOptions = new();
     private CharacterOption _focusedOption;
+    private CharacterOption _previewOption;
+    private CharacterOption _hoverOption;
+    private float _previewDelay;
     private static readonly Dictionary<string, string> CharacterHeroPaths = new()
     {
-        ["Echo"] = "res://asset/UI/CharacterSelect/EchoHero.png",
-        ["Kasiya"] = "res://asset/UI/CharacterSelect/KasiyaHero.png",
-        ["Mariya"] = "res://asset/UI/CharacterSelect/MariyaHero.png",
-        ["Nightingale"] = "res://asset/UI/CharacterSelect/NightingaleHero.png",
+        ["Echo"] = "res://asset/UI/CharacterSelect/EchoSelect.png",
+        ["Kasiya"] = "res://asset/UI/CharacterSelect/KasiyaSelect.png",
+        ["Mariya"] = "res://asset/UI/CharacterSelect/MariyaSelect.png",
+        ["Nightingale"] = "res://asset/UI/CharacterSelect/NightingaleSelect.png",
     };
     private static readonly Dictionary<string, string> CharacterIconPaths = new()
     {
@@ -58,32 +58,28 @@ public partial class CharacterSelectionOverlay : Control
     private bool _normalizingSeedInput;
     private bool _difficultyTooltipVisible;
     private Tween _overlayTween;
+    private float _travel;
+    private Control SafeArea => field ??= GetNode<Control>("SafeArea");
+    private ColorRect Space => field ??= GetNode<ColorRect>("Space");
     private Tween _previewTween;
     private Tip _difficultyTooltip;
     private PackedScene _characterCardScene;
     private const string FormationPath = "SafeArea/Center/Panel/Margin/VBox/TeamBar";
     private ColorRect Shade => field ??= GetNodeOrNull<ColorRect>("Shade");
-    private TextureRect HeroImage => field ??= GetNode<TextureRect>(DossierPath + "/Plate/HeroImage");
-    private Label Folio => field ??= GetNode<Label>(DossierPath + "/Plate/Folio");
+    private Control Stage => field ??= GetNode<Control>("Stage");
+    private TextureRect HeroImage => field ??= GetNode<TextureRect>("Stage/HeroImage");
+    private ShaderMaterial Backlight => field ??= (ShaderMaterial)GetNode<ColorRect>("Stage/Backlight").Material;
     private Control DossierText => field ??= GetNode<Control>(DossierStackPath);
-    private Label Callsign => field ??= GetNode<Label>(DossierStackPath + "/Callsign");
+    private Label Callsign => field ??= GetNode<Label>(DossierStackPath + "/Identity/Callsign");
+    private Label Guide => field ??= GetNode<Label>("SafeArea/Center/Panel/Margin/VBox/Header/TitleRow/Guide");
     private Label PassiveTitle => field ??= GetNode<Label>(DossierStackPath + "/DossierScroll/DossierContent/PassiveTitle");
     private Label TeamCount => field ??= GetNode<Label>(FormationPath + "/TeamCount");
-    private Control Panel => field ??= GetNodeOrNull<Control>("SafeArea/Center/Panel");
     private const string DossierPath = "SafeArea/Center/Panel/Margin/VBox/Body/DossierColumn";
     private const string DossierStackPath = DossierPath + "/CaptionArea/Stack";
 
     private Label TitleLabel => field ??= GetNodeOrNull<Label>(DossierStackPath + "/Title");
-    private Label EyebrowLabel =>
-        field ??= GetNodeOrNull<Label>("SafeArea/Center/Panel/Margin/VBox/Header/Eyebrow");
     private Label ScreenTitleLabel =>
         field ??= GetNodeOrNull<Label>("SafeArea/Center/Panel/Margin/VBox/Header/TitleRow/ScreenTitle");
-    private Label RosterLabel =>
-        field ??= GetNodeOrNull<Label>(
-            "SafeArea/Center/Panel/Margin/VBox/Body/RosterColumn/RosterLabel"
-        );
-    private Label DossierLabel =>
-        field ??= GetNodeOrNull<Label>(DossierStackPath + "/DossierLabel");
     private Control DossierColumn => field ??= GetNodeOrNull<Control>(DossierPath);
     private Label HintLabel =>
         field ??= GetNodeOrNull<Label>(DossierStackPath + "/DossierScroll/DossierContent/HintLabel")
@@ -174,7 +170,10 @@ public partial class CharacterSelectionOverlay : Control
 
     public override void _ExitTree()
     {
+        _overlayTween?.Kill();
         _previewTween?.Kill();
+        if (GetParent() is StartInterface home && !home.IsQueuedForDeletion())
+            home.SetRosterTravel(0f);
         HideDifficultyTooltip();
     }
 
@@ -299,12 +298,13 @@ public partial class CharacterSelectionOverlay : Control
         RefreshDifficultyState();
         _isClosing = false;
         Visible = true;
+        RefreshFocusedCharacterPreview(wipePortrait: false);
         RevealRoster();
         Modulate = Colors.White;
+        _overlayTween?.Kill();
+        SetTravel(playEnterAnimation ? 0f : 1f);
         if (playEnterAnimation)
-            _ = PlayEnterAnimationAsync();
-        else
-            ApplyOpenedVisualState();
+            AnimateTravel(true);
     }
 
     private void PopulateCharacters(IReadOnlyList<PlayerInfoStructure> availableCharacters)
@@ -313,18 +313,21 @@ public partial class CharacterSelectionOverlay : Control
         _options.Clear();
         _displayedFormation.Clear();
         _selectedOptions.Clear();
+        _hoverOption = _previewOption = null;
+        _previewDelay = 0;
 
         for (int i = 0; i < availableCharacters.Count; i++)
         {
+            var info = availableCharacters[i];
             var option = new CharacterOption
             {
-                Info = availableCharacters[i],
-                Portrait = string.IsNullOrWhiteSpace(availableCharacters[i].PortaitPath)
-                    ? null
-                    : GD.Load<Texture2D>(availableCharacters[i].PortaitPath),
+                Info = info,
+                Hero = LoadHeroTexture(info),
+                Icon = LoadCharacterIcon(info),
             };
-            option.Hero = LoadHeroTexture(option.Info);
-            option.Icon = LoadCharacterIcon(option.Info);
+            if ((option.Hero == null || option.Icon == null) && !string.IsNullOrWhiteSpace(info.PortaitPath)
+                && ResourceLoader.Exists(info.PortaitPath))
+                option.Portrait = GD.Load<Texture2D>(info.PortaitPath);
 
             option.CardButton = CreateCharacterCard(option);
             if (option.CardButton == null)
@@ -339,7 +342,6 @@ public partial class CharacterSelectionOverlay : Control
 
         _focusedOption = _options.FirstOrDefault();
         RefreshSelectionState();
-        RefreshFocusedCharacterPreview(animate: false);
     }
 
     private CharacterSelectButton CreateCharacterCard(CharacterOption option)
@@ -360,19 +362,27 @@ public partial class CharacterSelectionOverlay : Control
         card.ActionMode = BaseButton.ActionModeEnum.Press;
         card.MouseFilter = MouseFilterEnum.Stop;
         card.FocusMode = FocusModeEnum.None;
-        card.SetCharacter(option.Hero, option.Icon ?? option.Portrait, option.Info, ResolveCharacterAssetKey(option.Info));
+        card.SetCharacter(option.Hero, option.Icon ?? option.Portrait, option.Info,
+            ResolveCharacterAssetKey(option.Info), AccentFor(option));
 
         ApplyCardVisualState(option);
         card.MouseEntered += () =>
         {
             card.SetHoverMotion(true);
             option.Hovered = true;
+            _hoverOption = option;
+            _previewDelay = .085f;
             ApplyCardVisualState(option);
         };
         card.MouseExited += () =>
         {
             card.SetHoverMotion(false);
             option.Hovered = false;
+            if (_hoverOption == option)
+            {
+                _hoverOption = null;
+                _previewDelay = .12f;
+            }
             ApplyCardVisualState(option);
         };
         card.Pressed += () => ToggleSelection(option);
@@ -381,10 +391,10 @@ public partial class CharacterSelectionOverlay : Control
 
     private void ToggleSelection(CharacterOption option)
     {
-        if (option == null)
+        if (_isClosing || option == null)
             return;
 
-        CharacterOption previousFocus = _focusedOption;
+        _previewDelay = 0;
         bool wasSelected = _selectedOptions.Contains(option);
         if (wasSelected)
         {
@@ -413,7 +423,7 @@ public partial class CharacterSelectionOverlay : Control
         }
 
         RefreshSelectionState();
-        if (_focusedOption != previousFocus)
+        if (_focusedOption != _previewOption)
             RefreshFocusedCharacterPreview();
     }
 
@@ -452,15 +462,7 @@ public partial class CharacterSelectionOverlay : Control
         for (int i = 0; i < _options.Count; i++)
         {
             var option = _options[i];
-            bool selected = _selectedOptions.Contains(option);
             ApplyCardVisualState(option);
-
-            int selectedIndex = _selectedOptions.IndexOf(option);
-            bool focused = option == _focusedOption;
-            option.CardButton?.SetBadge(
-                selectedIndex >= 0 || focused,
-                selectedIndex >= 0 ? (selectedIndex + 1).ToString("00") : "·"
-            );
         }
 
         bool exactSelection = _selectedOptions.Count == _requiredSelectionCount;
@@ -482,6 +484,7 @@ public partial class CharacterSelectionOverlay : Control
 
         TeamCount.Text = $"{_selectedOptions.Count:00} / {_requiredSelectionCount:00}";
         RefreshTeamSlots();
+        RefreshGuide(_focusedOption);
     }
 
     private void RefreshTeamSlots()
@@ -520,10 +523,11 @@ public partial class CharacterSelectionOverlay : Control
             MouseFilter = MouseFilterEnum.Stop,
             Disabled = !filled,
         };
-        slot.AddThemeStyleboxOverride("normal", CreateTeamSlotStyleBox(filled, focused, 0.24f));
-        slot.AddThemeStyleboxOverride("hover", CreateTeamSlotStyleBox(filled, true, 0.38f));
-        slot.AddThemeStyleboxOverride("pressed", CreateTeamSlotStyleBox(filled, true, 0.44f));
-        slot.AddThemeStyleboxOverride("disabled", CreateTeamSlotStyleBox(false, false, 0.16f));
+        Color accent = filled ? AccentFor(option) : Colors.White;
+        slot.AddThemeStyleboxOverride("normal", SlotStyle(accent, focused ? .95f : .25f));
+        slot.AddThemeStyleboxOverride("hover", SlotStyle(accent, 1f));
+        slot.AddThemeStyleboxOverride("pressed", SlotStyle(accent, .8f));
+        slot.AddThemeStyleboxOverride("disabled", SlotStyle(accent, .12f));
 
         var margin = new MarginContainer
         {
@@ -547,62 +551,41 @@ public partial class CharacterSelectionOverlay : Control
         row.AddThemeConstantOverride("separation", SpaceMd);
         margin.AddChild(row);
 
-        var portrait = new TextureRect
-        {
-            CustomMinimumSize = new Vector2(SpaceSm * 7, SpaceSm * 7),
-            Texture = option?.Icon ?? option?.Portrait,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            MouseFilter = MouseFilterEnum.Ignore,
+        var order = new Label {
+            Text = (index + 1).ToString("00"), MouseFilter = MouseFilterEnum.Ignore,
+            CustomMinimumSize = new Vector2(52, 0),
         };
-        row.AddChild(portrait);
-
-        var textStack = new VBoxContainer
-        {
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
+        order.AddThemeFontSizeOverride("font_size", 20);
+        order.AddThemeColorOverride("font_color", filled ? accent : new Color("98a7b1"));
+        row.AddChild(order);
+        if (filled)
+            row.AddChild(new TextureRect {
+                CustomMinimumSize = new Vector2(38, 38),
+                Texture = option.Icon ?? option.Portrait,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                MouseFilter = MouseFilterEnum.Ignore,
+            });
+        var nameLabel = new Label {
+            Text = filled ? option.Info.CharacterName : I18n.Tr("ui.character_select.slot.click_to_join", "点击角色加入"),
+            MouseFilter = MouseFilterEnum.Ignore, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        textStack.AddThemeConstantOverride("separation", 0);
-        row.AddChild(textStack);
-
-        var positionLabel = new Label
-        {
-            Text = filled
-                ? I18n.Format("ui.character_select.slot.filled", "#{index} 出战", ("index", index + 1))
-                : I18n.Format("ui.character_select.slot.empty", "#{index} 空位", ("index", index + 1)),
-            MouseFilter = MouseFilterEnum.Ignore,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        positionLabel.AddThemeFontSizeOverride("font_size", 15);
-        positionLabel.AddThemeColorOverride(
-            "font_color",
-            filled
-                ? new Color(0.9f, 0.91f, 0.95f, 0.96f)
-                : new Color(0.62f, 0.64f, 0.7f, 0.46f)
-        );
-        textStack.AddChild(positionLabel);
-
-        var nameLabel = new Label
-        {
-            Text = filled
-                ? option.Info.CharacterName
-                : I18n.Tr("ui.character_select.slot.click_to_join", "点击角色加入"),
-            MouseFilter = MouseFilterEnum.Ignore,
-            ClipText = true,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        nameLabel.AddThemeFontSizeOverride("font_size", 18);
-        nameLabel.AddThemeColorOverride(
-            "font_color",
-            filled ? new Color(0.94f, 0.95f, 0.97f, 0.96f) : new Color(0.66f, 0.68f, 0.74f, 0.56f)
-        );
-        textStack.AddChild(nameLabel);
+        nameLabel.AddThemeFontSizeOverride("font_size", 21);
+        nameLabel.AddThemeColorOverride("font_color", filled ? new Color("e7edf2") : new Color("abb7c3"));
+        row.AddChild(nameLabel);
 
         if (filled)
         {
+            var remove = new Label { Text = "×", MouseFilter = MouseFilterEnum.Ignore };
+            remove.AddThemeFontSizeOverride("font_size", 24);
+            remove.Modulate = Colors.White with { A = .42f };
+            row.AddChild(remove);
+            slot.MouseEntered += () => remove.Modulate = Colors.White;
+            slot.MouseExited += () => remove.Modulate = Colors.White with { A = .42f };
             slot.Pressed += () =>
             {
+                if (_isClosing)
+                    return;
                 RemoveFromTeam(option);
                 RefreshSelectionState();
             };
@@ -623,48 +606,50 @@ public partial class CharacterSelectionOverlay : Control
         _selectedOptions.RemoveAt(removedIndex);
     }
 
-    private static StyleBoxFlat CreateTeamSlotStyleBox(bool filled, bool focused, float alpha)
-    {
-        Color borderColor = focused
-            ? new Color(0.94f, 0.96f, 0.98f, 0.90f)
-            : filled
-                ? new Color(0.72f, 0.78f, 0.84f, 0.45f)
-                : new Color(0.55f, 0.58f, 0.65f, 0.20f);
+    private static StyleBoxFlat SlotStyle(Color accent, float emphasis) => new() {
+        BgColor = accent with { A = .065f * emphasis },
+        BorderColor = accent with { A = emphasis },
+        BorderWidthBottom = emphasis > .5f ? 2 : 1,
+    };
 
-        return new StyleBoxFlat
+    private void RefreshGuide(CharacterOption option)
+    {
+        if (option != null && !_selectedOptions.Contains(option) && _selectedOptions.Count == _requiredSelectionCount)
         {
-            BgColor = filled
-                ? new Color(0.18f, 0.25f, 0.30f, alpha + 0.12f)
-                : new Color(0.03f, 0.035f, 0.045f, 0.12f),
-            BorderColor = borderColor,
-            BorderWidthLeft = focused ? 2 : 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            CornerRadiusTopLeft = 0,
-            CornerRadiusTopRight = 0,
-            CornerRadiusBottomLeft = 0,
-            CornerRadiusBottomRight = 0,
-            ContentMarginLeft = 0,
-            ContentMarginTop = 0,
-            ContentMarginRight = 0,
-            ContentMarginBottom = 0,
-        };
+            var target = _selectedOptions.Contains(_focusedOption) ? _focusedOption : _selectedOptions[^1];
+            Guide.Text = I18n.Format("ui.character_select.swap", "{candidate}  替换  {member}",
+                ("candidate", option.Info.CharacterName), ("member", target.Info.CharacterName));
+            Guide.AddThemeColorOverride("font_color", AccentFor(option));
+        }
+        else
+        {
+            Guide.Text = string.Empty;
+        }
     }
 
-    private void RefreshFocusedCharacterPreview(bool animate = true)
+    private void RefreshFocusedCharacterPreview(bool animate = true, bool wipePortrait = true)
+    {
+        ShowPreview(_focusedOption, animate, wipePortrait);
+    }
+
+    private void ShowPreview(CharacterOption option, bool animate = true, bool wipePortrait = true)
     {
         _previewTween?.Kill();
-        if (_focusedOption == null)
-        {
-            DossierColumn.Visible = false;
+        _previewOption = option;
+        DossierColumn.Visible = Stage.Visible = option != null;
+        if (option == null)
             return;
-        }
 
-        DossierColumn.Visible = true;
-        ApplyFocusedCharacterPreview(_focusedOption);
-        AnimateDossier(animate && IsVisibleInTree());
+        RefreshGuide(option);
+        var material = (ShaderMaterial)HeroImage.Material;
+        var outgoing = HeroImage.Texture;
+        if (material.GetShaderParameter("reveal").AsSingle() < 0.5f)
+            outgoing = material.GetShaderParameter("previous_plate").AsGodotObject() as Texture2D ?? outgoing;
+        ApplyFocusedCharacterPreview(option);
+        material.SetShaderParameter("previous_plate", outgoing ?? HeroImage.Texture);
+        AnimateDossier(animate && IsVisibleInTree(), wipePortrait);
     }
+
 
     private void ApplyFocusedCharacterPreview(CharacterOption option)
     {
@@ -675,9 +660,10 @@ public partial class CharacterSelectionOverlay : Control
         GetNode<Label>(DossierStackPath + "/Vitals/Power/Value").Text = option.Info.Power.ToString();
         GetNode<Label>(DossierStackPath + "/Vitals/Survival/Value").Text = option.Info.Survivability.ToString();
         HeroImage.Texture = option.Hero ?? option.Portrait;
-        int number = _options.IndexOf(option) + 1;
-        Callsign.Text = ResolveCharacterAssetKey(option.Info)?.ToUpperInvariant() ?? $"UNIT {number:00}";
-        Folio.Text = $"FIELD ARCHIVE     /     {number:00}";
+        var key = ResolveCharacterAssetKey(option.Info);
+        Callsign.Text = string.Equals(key, option.Info.CharacterName, StringComparison.OrdinalIgnoreCase)
+            ? I18n.Tr("ui.character_select.profile", "角色档案") : key?.ToUpperInvariant();
+        DossierText.GetNode<TextureRect>("Identity/Emblem").Texture = option.Icon;
         GetNode<ScrollContainer>(DossierStackPath + "/DossierScroll").ScrollVertical = 0;
 
         if (TitleLabel != null)
@@ -701,7 +687,8 @@ public partial class CharacterSelectionOverlay : Control
     {
         string characterKey = ResolveCharacterAssetKey(info);
         if (!string.IsNullOrWhiteSpace(characterKey)
-            && CharacterHeroPaths.TryGetValue(characterKey, out string heroPath))
+            && CharacterHeroPaths.TryGetValue(characterKey, out string heroPath)
+            && ResourceLoader.Exists(heroPath))
         {
             return PreloadeScene.GetTexture(heroPath) ?? GD.Load<Texture2D>(heroPath);
         }
@@ -800,7 +787,11 @@ public partial class CharacterSelectionOverlay : Control
             return;
         }
 
-        _ = CloseAsync();
+        _isClosing = true;
+        _previewTween?.Kill();
+        SetSelectionControlsEnabled(false);
+        HideDifficultyTooltip();
+        AnimateTravel(false);
     }
 
     private async Task ConfirmSelectionAsync(
@@ -827,133 +818,36 @@ public partial class CharacterSelectionOverlay : Control
         _confirmAction?.Invoke(selectedCharacters, seed, difficulty);
     }
 
-    private async Task CloseAsync()
-    {
-        SceneTransitionLayer transitionLayer = SceneTransitionLayer.Ensure(this);
-        if (transitionLayer != null)
-        {
-            _isClosing = true;
-            _isAnimating = true;
-            _overlayTween?.Kill();
-            _previewTween?.Kill();
-            SetSelectionControlsEnabled(false);
-            HideDifficultyTooltip();
-
-            await transitionLayer.FadeToBlackAsync(MaskTransitionDuration);
-
-            if (GodotObject.IsInstanceValid(this))
+    private void AnimateTravel(bool opening) {
+        _overlayTween?.Kill();
+        _isAnimating = true;
+        float target = opening ? 1f : 0f;
+        float duration = Mathf.Abs(target - _travel) * (opening ? EnterAnimationDuration : ExitAnimationDuration);
+        _overlayTween = CreateTween();
+        _overlayTween.TweenMethod(Callable.From<float>(SetTravel), _travel, target, duration);
+        _overlayTween.TweenCallback(Callable.From(() => {
+            _isAnimating = false;
+            if (!opening)
                 QueueFree();
-
-            await transitionLayer.FadeFromBlackAsync(MaskTransitionDuration);
-            return;
-        }
-
-        await PlayExitAnimationAsync();
-
-        if (GodotObject.IsInstanceValid(this))
-            QueueFree();
+        }));
     }
 
-    private async Task PlayEnterAnimationAsync()
-    {
-        _overlayTween?.Kill();
-        _isAnimating = true;
+    private void SetTravel(float progress) {
+        _travel = progress;
+        float movement = Mathf.SmoothStep(0f, 1f, progress);
+        if (GetParent() is StartInterface home)
+            home.SetRosterTravel(movement);
 
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-
-        var shade = Shade;
-        var panel = Panel;
-        Vector2 panelRestPosition = panel?.Position ?? Vector2.Zero;
-
-        SetCanvasItemAlpha(shade, 0f);
-        if (panel != null)
-        {
-            SetCanvasItemAlpha(panel, 0f);
-            panel.Position = panelRestPosition + new Vector2(0f, PanelEnterSlideOffset);
-        }
-
-        _overlayTween = CreateTween();
-        _overlayTween.SetEase(Tween.EaseType.Out);
-        _overlayTween.SetTrans(Tween.TransitionType.Cubic);
-
-        if (shade != null)
-            _overlayTween.TweenProperty(shade, "modulate:a", 1f, EnterAnimationDuration * 0.75f);
-
-        if (panel != null)
-        {
-            _overlayTween
-                .Parallel()
-                .TweenProperty(panel, "modulate:a", 1f, EnterAnimationDuration);
-            _overlayTween
-                .Parallel()
-                .TweenProperty(panel, "position:y", panelRestPosition.Y, EnterAnimationDuration);
-        }
-
-        await ToSignal(_overlayTween, Tween.SignalName.Finished);
-
-        SetCanvasItemAlpha(shade, 1f);
-        if (panel != null)
-        {
-            panel.Position = panelRestPosition;
-            SetCanvasItemAlpha(panel, 1f);
-        }
-
-        _isAnimating = false;
-    }
-
-    private void ApplyOpenedVisualState()
-    {
-        _overlayTween?.Kill();
-        SetCanvasItemAlpha(Shade, 1f);
-        if (Panel != null)
-            SetCanvasItemAlpha(Panel, 1f);
-        _isAnimating = false;
-    }
-
-    private async Task PlayExitAnimationAsync()
-    {
-        if (_isClosing)
-            return;
-
-        _isClosing = true;
-        _isAnimating = true;
-        _overlayTween?.Kill();
-
-        var shade = Shade;
-        var panel = Panel;
-        Vector2 panelRestPosition = panel?.Position ?? Vector2.Zero;
-
-        SetCanvasItemAlpha(shade, 1f);
-        if (panel != null)
-        {
-            panel.Position = panelRestPosition;
-            SetCanvasItemAlpha(panel, 1f);
-        }
-
-        _overlayTween = CreateTween();
-        _overlayTween.SetEase(Tween.EaseType.In);
-        _overlayTween.SetTrans(Tween.TransitionType.Cubic);
-
-        if (shade != null)
-            _overlayTween.TweenProperty(shade, "modulate:a", 0f, ExitAnimationDuration);
-
-        if (panel != null)
-        {
-            _overlayTween
-                .Parallel()
-                .TweenProperty(panel, "modulate:a", 0f, ExitAnimationDuration);
-            _overlayTween
-                .Parallel()
-                .TweenProperty(
-                    panel,
-                    "position:y",
-                    panelRestPosition.Y + PanelExitSlideOffset,
-                    ExitAnimationDuration
-                );
-        }
-
-        await ToSignal(_overlayTween, Tween.SignalName.Finished);
-        _isAnimating = false;
+        float background = Mathf.SmoothStep(0.12f, 0.94f, progress);
+        SetCanvasItemAlpha(Space, background);
+        SetCanvasItemAlpha(Shade, background);
+        SetCanvasItemAlpha(Stage, Mathf.SmoothStep(.14f, .85f, progress));
+        Stage.PivotOffset = Stage.Size * new Vector2(.5f, .35f);
+        Stage.Scale = Vector2.One * Mathf.Lerp(1.065f, 1f, movement);
+        SetCanvasItemAlpha(SafeArea, Mathf.SmoothStep(0.18f, 0.91f, progress));
+        SafeArea.PivotOffset = SafeArea.Size * new Vector2(0.70f, 0.40f);
+        SafeArea.Scale = Vector2.One * Mathf.Lerp(0.94f, 1f, movement);
+        SafeArea.Position = new Vector2(-36f * (1f - movement), 0f);
     }
 
     private static void SetCanvasItemAlpha(CanvasItem item, float alpha)
@@ -1016,11 +910,7 @@ public partial class CharacterSelectionOverlay : Control
     private void RefreshDifficultyState()
     {
         if (DifficultyValueLabel != null)
-            DifficultyValueLabel.Text = I18n.Format(
-                "ui.common.difficulty_value",
-                "难度 {value}",
-                ("value", _selectedDifficulty)
-            );
+            DifficultyValueLabel.Text = _selectedDifficulty.ToString();
 
         if (DifficultyMinusButton != null)
             DifficultyMinusButton.Disabled = _selectedDifficulty <= MinDifficulty;
@@ -1031,19 +921,13 @@ public partial class CharacterSelectionOverlay : Control
 
     private void LocalizeStaticTexts()
     {
-        GetNode<Label>("SafeArea/Center/Panel/Margin/VBox/Header/TitleRow/Guide").Text =
-            I18n.Tr("ui.character_select.formation_guide", "满队时，新干员替换当前查看的队员。点击下方出战位可移出。");
         GetNode<Label>(DossierStackPath + "/Vitals/Life/Caption").Text = I18n.Tr("ui.common.life", "生命");
         GetNode<Label>(DossierStackPath + "/Vitals/Power/Caption").Text = I18n.Tr("property.power", "力量");
         GetNode<Label>(DossierStackPath + "/Vitals/Survival/Caption").Text = I18n.Tr("property.survivability", "生存");
         if (TeamLabel != null)
-            TeamLabel.Text = I18n.Tr("ui.character_select.team", "TEAM // 出战顺序");
+            TeamLabel.Text = I18n.Tr("ui.character_select.team", "出战顺序");
         if (ScreenTitleLabel != null)
             ScreenTitleLabel.Text = I18n.Tr("ui.character_select.screen_title", "选择出击小队");
-        if (RosterLabel != null)
-            RosterLabel.Text = I18n.Tr("ui.character_select.roster", "ROSTER // 可选干员");
-        if (DossierLabel != null)
-            DossierLabel.Text = I18n.Tr("ui.character_select.dossier", "DOSSIER // 干员档案");
         if (SeedLabel != null)
             SeedLabel.Text = I18n.Tr("ui.character_select.seed", "SEED");
         if (SeedInput != null)
@@ -1059,8 +943,6 @@ public partial class CharacterSelectionOverlay : Control
             CancelButton.Text = I18n.Tr("ui.common.cancel", "返回");
         if (RandomStartButton != null)
             RandomStartButton.Text = I18n.Tr("ui.character_select.random_start", "随机并开始");
-        if (EyebrowLabel != null)
-            EyebrowLabel.Text = I18n.Tr("ui.character_select.eyebrow", "SQUAD ASSEMBLY // 编队组建");
         if (HintLabel != null)
             HintLabel.Text = I18n.Tr("ui.common.passive", "被动");
     }
@@ -1247,74 +1129,10 @@ public partial class CharacterSelectionOverlay : Control
         }
     }
 
-    private static void IgnoreChildMouseFilters(Node parent)
+
+    private void ApplyCardVisualState(CharacterOption option)
     {
-        if (parent == null)
-            return;
-
-        foreach (Node child in parent.GetChildren())
-        {
-            if (child is Control control)
-                control.MouseFilter = MouseFilterEnum.Ignore;
-
-            IgnoreChildMouseFilters(child);
-        }
-    }
-
-    private void ApplyCardVisualState(CharacterOption option, bool? selectedOverride = null)
-    {
-        if (option == null)
-            return;
-
-        bool selected = selectedOverride ?? _selectedOptions.Contains(option);
-        bool focused = option == _focusedOption;
-        ApplyCardStyle(option.CardButton, selected, focused, option.Hovered);
-    }
-
-    private static void ApplyCardStyle(Button card, bool selected, bool focused, bool hovered)
-    {
-        if (card == null)
-            return;
-
-        card.Modulate = hovered
-            ? new Color(1.08f, 1.08f, 1.08f, 1f)
-            : Colors.White;
-        card.Scale = Vector2.One;
-        card.ZIndex = hovered ? 8 : 0;
-
-        card.AddThemeStyleboxOverride("normal", CreateCardStyleBox(selected, focused, hovered, 0.22f));
-        card.AddThemeStyleboxOverride("hover", CreateCardStyleBox(selected, true, true, 0.38f));
-        card.AddThemeStyleboxOverride("pressed", CreateCardStyleBox(selected, true, true, 0.50f));
-        card.AddThemeStyleboxOverride("focus", CreateCardStyleBox(selected, true, true, 0.38f));
-    }
-
-    private static StyleBoxFlat CreateCardStyleBox(bool selected, bool focused, bool hovered, float alpha)
-    {
-        Color borderColor = selected
-            ? new Color(0.68f, 0.85f, 0.90f, focused || hovered ? 1f : 0.56f)
-            : focused || hovered
-                ? new Color(0.84f, 0.88f, 0.94f, 0.80f)
-                : new Color(0.62f, 0.66f, 0.72f, 0.25f);
-
-        return new StyleBoxFlat
-        {
-            BgColor = selected
-                ? new Color(0.17f, 0.22f, 0.27f, focused ? 0.98f : 0.64f)
-                : focused || hovered
-                    ? new Color(0.10f, 0.12f, 0.16f, 0.26f)
-                    : new Color(0.10f, 0.13f, 0.16f, 0.64f),
-            BorderColor = borderColor,
-            BorderWidthLeft = focused ? 4 : selected ? 2 : 0,
-            CornerRadiusTopLeft = 0,
-            CornerRadiusTopRight = 0,
-            CornerRadiusBottomLeft = 0,
-            CornerRadiusBottomRight = 0,
-            ContentMarginLeft = 0,
-            ContentMarginTop = 0,
-            ContentMarginRight = 0,
-            ContentMarginBottom = 0,
-            ShadowColor = new Color(0f, 0f, 0f, 0f),
-            ShadowSize = 0,
-        };
+        int index = _selectedOptions.IndexOf(option);
+        option.CardButton?.SetState(index, option == _focusedOption, option.Hovered);
     }
 }

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EnemyTuningResource" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="EnemyTuningResource" format=3]
 
 [ext_resource type="Script" path="res://character/EnemyCharacter/EnemyTuningResource.cs" id="1_script"]
 
@@ -6,11 +6,11 @@
 script = ExtResource("1_script")
 EnemyKey = "Havoc"
 Values = Dictionary[String, int]({
-"MaxLife": 264,
-"Power": 0,
-"Survivability": 0,
 "BasePowerContribution": 0,
 "BaseSurvivabilityContribution": 0,
+"MaxLife": 240,
+"PassiveDisasterStacks": 8,
 "PassiveTriggerInterval": 3,
-"PassiveDisasterStacks": 6
+"Power": 0,
+"Survivability": 0
 })

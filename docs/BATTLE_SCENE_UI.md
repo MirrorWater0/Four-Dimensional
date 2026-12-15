@@ -19,7 +19,8 @@
 | 弃牌选择区域 | `CharacterControlLayer/DiscardSelectionOverlay` | 调整区域；选中卡牌的间距和高度在 CharacterControl 的 Selection Layout 中调整 |
 | 手动选目标箭头、提示和取消按钮 | `LiftedCardOverlay/ManualTargetArrowPicker` | 修改节点 Layout 和箭头场景资源 |
 | 角色站位 | `Left/Slot1…5`、`Right/Slot1…4` | 移动 Marker2D；初始化、召唤和换位使用同一组标记 |
-| 超立方体背景 | `bg/BattleAtmosphere` | 调整 Structure Center、Structure Size、Projection Height、Orbit Radius、Glow Radius、色调和 Glow Texture |
+| 星穹圣坛背景与机位 | `bg/SanctumViewport/AstralSanctum`、`bg/SanctumViewport/StageCamera` | 战斗使用水平相机；更改构图优先修改 bg 画幅中心，保持 TextureRect 与 SubViewport 宽高比一致，避免柱线汇聚或 2D 交互错位。AstralSanctum 实例的 Lighting Scale 和 Motion Strength 控制战斗用的灯光强度与转环、悬石、光束脉冲和夜雾的运动强度。Background Saturation 只影响 3D 舞台合成，不影响前景 UI。 |
+| 角色 3D 投影与接地 | `bg/SanctumViewport/StageActors` | 角色原节点和交互控件留在 2D；美术用透明视口输出到舞台上的 3D 平面。每个角色场景的 Stage Foot Offset 校正落地点；原站位标记仍决定 2D 交互位置。 |
 
 顶部 72px 留给 Map 的全局 HUD，道具栏在战斗中继续可见、可用。调整战报按钮时保留这段空间。
 
@@ -40,7 +41,7 @@
 
 | 内容 | 编辑文件 |
 | --- | --- |
-| 战斗手牌外框、序号 | `battle/UIScene/BattleHandCard.tscn` |
+| 战斗手牌外框、序号 | `battle/UIScene/Reward/SkillCard.tscn` |
 | 手牌槽模板 | `battle/UIScene/BattleHandSlot.tscn` |
 | 通用卡牌内部布局 | `battle/UIScene/Reward/SkillCard.tscn` |
 | 牌堆遮罩、滚动范围、确认按钮 | `battle/UIScene/BattlePileOverlay.tscn` |
@@ -55,7 +56,7 @@
 | 效果预览的背景、字号和图标间距 | `battle/UIScene/EffectPreviewRow.tscn`、`EffectPreviewPlainRow.tscn` |
 | 效果图标的尺寸和材质 | `battle/UIScene/EffectPreviewIconHolder.tscn`、`EffectPreview*Icon.tscn` |
 | 伤害、治疗等效果的语义颜色 | `battle/UIScene/EffectPreviewPalette.tres` |
-| 角色名、无背景框血条、敌方意图和伤害汇总 | `character/CharacterTemplate.tscn` |
+| 角色名、描边血条、敌方意图和伤害汇总 | `character/CharacterTemplate.tscn` |
 
 弹层默认隐藏。可在编辑器临时打开 Visible 检查布局，保存前恢复初始隐藏状态。重复组件的数量由数据决定，运行时实例化以上场景模板。
 
@@ -71,7 +72,7 @@
 
 材质的基础颜色和几何参数在场景资源中编辑；运行时只更新时间、悬停、按下、禁用、受击等状态参数。
 
-角色血条使用无背景框的线条样式：生命条保持红色并提高对比度，受伤缓冲条保持浅色并提高亮度；拥有护盾时保持蓝色系。血条外层面板和 ProgressBar 背景轨道均不绘制，保留角色名、生命数值、护盾图标和缓冲动画。
+角色血条使用深色细描边的线条样式：生命条保持红色并提高对比度，受伤缓冲条保持浅色并提高亮度；拥有护盾时保持蓝色系。ProgressBar 背景轨道只绘制外沿的深色描边，不填充空血区域，也不添加外层面板，保留角色名、生命数值、护盾图标和缓冲动画。
 
 `EndTurnButton/CrystalSurface` 使用透明底切角细线轮廓，角部略微提亮；悬停时线条增亮，按下时偏淡青，禁用时降低透明度，各状态均无面板填充。材质的 `line_color`、`line_width`、`corner_cut` 控制线色、线宽和切角大小，`EndTurnKeyHint` 的样式盒关闭 Draw Center，保留空心快捷键提示。
 

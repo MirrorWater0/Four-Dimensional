@@ -25,11 +25,12 @@ public partial class AudioManager : Node
         EnemyTurn,
         Victory,
         Deny,
+        MagicAttack,
     }
 
     private const string SfxBusName = "SFX";
     private const int MaxPlayerCount = 16;
-    private const ulong AttackCueCooldownMsec = 80;
+    private const ulong DefaultCueCooldownMsec = 80;
     private const ulong HurtCueCooldownMsec = 65;
     private const ulong BlockImpactCueCooldownMsec = 65;
     private const ulong BuffGainCueCooldownMsec = 250;
@@ -42,9 +43,12 @@ public partial class AudioManager : Node
     private const ulong CardExhaustCueCooldownMsec = 250;
 
     private readonly List<AudioStreamPlayer> _runtimeSfxPlayers = new();
-    private readonly Dictionary<AudioCue, AudioStreamPlayer> _cuePlayers = new();
+    private readonly Dictionary<AudioCue, (AudioStreamPlayer Player, float VolumeDb, float PitchScale)> _cuePlayers = new();
     private readonly Dictionary<AudioCue, ulong> _lastCuePlayTicks = new();
     private readonly HashSet<ulong> _boundButtonInstanceIds = new();
+    private readonly HashSet<ulong> _activeBattles = new();
+    private AudioStreamPlayer _currentMusic;
+    private Tween _musicFade;
 
     public static AudioManager Instance { get; private set; }
 
@@ -56,9 +60,12 @@ public partial class AudioManager : Node
     public override void _ExitTree()
     {
         SceneTree tree = GetTree();
-        if (tree != null)
+        if (tree != null) {
             tree.NodeAdded -= OnTreeNodeAdded;
+            tree.NodeRemoved -= OnTreeNodeRemoved;
+        }
 
+        _activeBattles.Clear();
         _boundButtonInstanceIds.Clear();
 
         if (Instance == this)
@@ -73,8 +80,10 @@ public partial class AudioManager : Node
         BindExistingButtonSfx();
 
         SceneTree tree = GetTree();
-        if (tree != null)
+        if (tree != null) {
             tree.NodeAdded += OnTreeNodeAdded;
+            tree.NodeRemoved += OnTreeNodeRemoved;
+        }
     }
 
     public static void RefreshSettings()
@@ -89,6 +98,11 @@ public partial class AudioManager : Node
     public static void PlayAttack(Node source = null, float volumeDbOffset = 0f, float pitchScale = 1f)
     {
         Instance?.PlayCue(AudioCue.Attack, source, volumeDbOffset, pitchScale);
+    }
+
+    public static void PlayMagicAttack(Node source = null, float volumeDbOffset = 0f, float pitchScale = 1f)
+    {
+        Instance?.PlayCue(AudioCue.MagicAttack, source, volumeDbOffset, pitchScale);
     }
 
     public static void PlayHurt(Node source = null, float volumeDbOffset = 0f, float pitchScale = 1f)
@@ -231,14 +245,15 @@ public partial class AudioManager : Node
 
     public void SetCueStream(AudioCue cue, AudioStream stream)
     {
-        if (_cuePlayers.TryGetValue(cue, out AudioStreamPlayer player) && player != null)
-            player.Stream = stream;
+        if (_cuePlayers.TryGetValue(cue, out var binding))
+            binding.Player.Stream = stream;
     }
 
     private void BindCuePlayers()
     {
         _cuePlayers.Clear();
         BindCuePlayer(AudioCue.Attack, "AttackPlayer");
+        BindCuePlayer(AudioCue.MagicAttack, "MagicAttackPlayer");
         BindCuePlayer(AudioCue.Hurt, "HurtPlayer");
         BindCuePlayer(AudioCue.BlockGain, "BlockGainPlayer");
         BindCuePlayer(AudioCue.BlockImpact, "BlockImpactPlayer");
@@ -296,38 +311,31 @@ public partial class AudioManager : Node
         if (IsCueCoolingDown(cue))
             return;
 
-        if (!_cuePlayers.TryGetValue(cue, out AudioStreamPlayer template) || template == null)
-            return;
-        if (template.Stream == null)
+        if (!_cuePlayers.TryGetValue(cue, out var binding) || binding.Player.Stream == null)
             return;
 
-        AudioStreamPlayer player = AcquirePlayer(template);
+        AudioStreamPlayer player = AcquirePlayer(binding.Player);
         if (player == null)
             return;
 
-        player.VolumeDb = template.VolumeDb + volumeDbOffset;
-        player.PitchScale = Math.Max(0.05f, template.PitchScale * pitchScale);
+        player.VolumeDb = binding.VolumeDb + volumeDbOffset;
+        player.PitchScale = Math.Max(0.05f, binding.PitchScale * pitchScale);
         player.Play();
         _lastCuePlayTicks[cue] = Time.GetTicksMsec();
     }
 
     private bool IsCueCoolingDown(AudioCue cue)
     {
-        ulong cooldown = GetCueCooldownMsec(cue);
-        if (cooldown == 0)
-            return false;
-
         if (!_lastCuePlayTicks.TryGetValue(cue, out ulong lastPlayTick))
             return false;
 
-        return Time.GetTicksMsec() - lastPlayTick < cooldown;
+        return Time.GetTicksMsec() - lastPlayTick < GetCueCooldownMsec(cue);
     }
 
     private static ulong GetCueCooldownMsec(AudioCue cue)
     {
         return cue switch
         {
-            AudioCue.Attack => AttackCueCooldownMsec,
             AudioCue.Hurt => HurtCueCooldownMsec,
             AudioCue.BlockImpact => BlockImpactCueCooldownMsec,
             AudioCue.BuffGain => BuffGainCueCooldownMsec,
@@ -339,7 +347,8 @@ public partial class AudioManager : Node
             AudioCue.CardHover => CardHoverCueCooldownMsec,
             AudioCue.CardPickup => CardPickupCueCooldownMsec,
             AudioCue.CardExhaust => CardExhaustCueCooldownMsec,
-            _ => 0,
+            // Merge a simultaneous burst across targets, but keep 100 ms attack waves distinct.
+            _ => DefaultCueCooldownMsec,
         };
     }
 
@@ -355,6 +364,50 @@ public partial class AudioManager : Node
     private void OnTreeNodeAdded(Node node)
     {
         BindButtonSfxRecursive(node);
+
+        // Battles can overlay a map that remains in the tree for the whole fight.
+        if (node is Battle { WarmupMode: false }) {
+            _activeBattles.Add(node.GetInstanceId());
+            SwitchMusic(inBattle: true);
+        } else if (_activeBattles.Count == 0 && node is StartInterface or Map { WarmupMode: false }) {
+            SwitchMusic(inBattle: false);
+        }
+    }
+
+    private void OnTreeNodeRemoved(Node node) {
+        if (node is Battle && _activeBattles.Remove(node.GetInstanceId()) && _activeBattles.Count == 0)
+            SwitchMusic(inBattle: false);
+    }
+
+    private void SwitchMusic(bool inBattle) {
+        const double fadeSeconds = 0.6;
+        var next = GetNode<AudioStreamPlayer>(inBattle ? "BattleMusic" : "MainMusic");
+        if (_currentMusic == next)
+            return;
+
+        var previous = _currentMusic;
+        _currentMusic = next;
+        _musicFade?.Kill();
+        if (next.StreamPaused) {
+            next.StreamPaused = false;
+        } else if (!next.Playing) {
+            next.VolumeLinear = 0f;
+            next.Play();
+        }
+
+        _musicFade = CreateTween().SetParallel().SetIgnoreTimeScale(true);
+        float level = Mathf.DbToLinear(inBattle ? -12f : -15f);
+        _musicFade.TweenProperty(next, "volume_linear", level, fadeSeconds);
+        if (previous == null)
+            return;
+
+        _musicFade.TweenProperty(previous, "volume_linear", 0f, fadeSeconds);
+        _musicFade.Chain().TweenCallback(Callable.From(() => {
+            if (inBattle)
+                previous.StreamPaused = true;
+            else
+                previous.Stop();
+        }));
     }
 
     private void BindButtonSfxRecursive(Node node)
@@ -435,7 +488,8 @@ public partial class AudioManager : Node
 
         player.Bus = SfxBusName;
         player.ProcessMode = ProcessModeEnum.Always;
-        _cuePlayers[cue] = player;
+        // The template can play the cue itself, so its live settings include the last playback's offsets.
+        _cuePlayers[cue] = (player, player.VolumeDb, player.PitchScale);
     }
 
     private AudioStreamPlayer AcquirePlayer(AudioStreamPlayer template)

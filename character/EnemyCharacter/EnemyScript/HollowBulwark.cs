@@ -37,7 +37,7 @@ public partial class HollowBulwarkRegedit : EnemyRegedit
     {
         CharacterName = "空壳壁卫";
         PortaitPath = "res://asset/EnemyCharater/HollowBulwark.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/HollowBulwark.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/HollowBulwark.tscn";
         SkillIDs =
         [
             SkillID.HollowBulwarkAttack,

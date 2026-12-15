@@ -5,9 +5,11 @@
 [ext_resource type="Script" uid="uid://dns18hb3n8rq8" path="res://battle/Effect/Line.cs" id="3_line"]
 [ext_resource type="Shader" uid="uid://dd5rulw85c75n" path="res://shader/Icon/EnergeStartIcon.gdshader" id="3_sitiv"]
 [ext_resource type="Texture2D" uid="uid://db57mlgxptddt" path="res://asset/particle/particle2.png" id="4_particle"]
+[ext_resource type="Texture2D" uid="uid://bagjwf4mnafj6" path="res://asset/CardPicture/Echo/Purity.jpg" id="5_86vtp"]
 [ext_resource type="Shader" uid="uid://cqhlq7i8p42di" path="res://shader/Effect/PlayableCardCrystalBorder.gdshader" id="5_playable_highlight"]
 [ext_resource type="Texture2D" uid="uid://djywemb5bhgf3" path="res://asset/UI/CardFrame/SkillCardTrim.svg" id="5_tttt4"]
 [ext_resource type="Shader" uid="uid://dc4rj8vkellso" path="res://shader/UI/ChamferedRect.gdshader" id="6_chamfered_rect"]
+[ext_resource type="Texture2D" path="res://asset/UI/CardFrame/Orbit.svg" id="Orbit"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_wi1bx"]
 shader = ExtResource("1_wi1bx")
@@ -98,14 +100,26 @@ shader_parameter/anti_alias_strength = 1.25
 bg_color = Color(0.075, 0.1, 0.15, 1)
 
 [sub_resource type="Gradient" id="Gradient_art_shade"]
-offsets = PackedFloat32Array(0, 0.32, 0.66, 1)
-colors = PackedColorArray(0.025, 0.04, 0.07, 0.28, 0.025, 0.04, 0.07, 0, 0.025, 0.04, 0.07, 0, 0.043, 0.056, 0.08, 1)
+offsets = PackedFloat32Array(0, 0.25, 0.59, 0.84, 1)
+colors = PackedColorArray(0.03, 0.05, 0.08, 0.2, 0.03, 0.05, 0.08, 0, 0.03, 0.05, 0.08, 0, 0.04, 0.05, 0.08, 0.75, 0.043, 0.056, 0.08, 1)
 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_art_shade"]
 gradient = SubResource("Gradient_art_shade")
 width = 4
-height = 192
+height = 174
 fill_to = Vector2(0, 1)
+
+[sub_resource type="StyleBoxFlat" id="Owner"]
+resource_local_to_scene = true
+content_margin_bottom = 0.0
+bg_color = Color(0.063, 0.082, 0.122, 0.98)
+border_width_bottom = 2
+border_color = Color(0.61, 0.72, 0.81, 0.85)
+corner_radius_bottom_right = 8
+corner_detail = 1
+expand_margin_left = 16.0
+expand_margin_right = 4.0
+expand_margin_bottom = 1.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_energy"]
 bg_color = Color(0.035, 0.052, 0.081, 0.96)
@@ -136,6 +150,7 @@ shader_parameter/curvature = 0.61500002595262
 shader_parameter/rotation_speed = 0.0
 shader_parameter/pulse_speed = 0.0
 shader_parameter/edge_softness = 0.5
+shader_parameter/buff_outline_px = 0.0
 
 [sub_resource type="Gradient" id="Gradient_sitiv"]
 colors = PackedColorArray(0.72, 0.66, 0.38, 1, 1, 1, 1, 0)
@@ -254,8 +269,8 @@ anchors_preset = 0
 offset_right = 240.0
 offset_bottom = 370.0
 script = ExtResource("1_td24b")
-EnergyCostNumberTint = Color(0.9098039, 0.9215686, 0.9333333, 1)
-EnergyCostInsufficientNumberTint = Color(0.5215686, 0.545098, 0.572549, 1)
+EnergyCostNumberTint = Color(0.98, 0.98, 1, 1)
+EnergyCostInsufficientNumberTint = Color(1, 0.54, 0.46, 1)
 
 [node name="VisualTransform" type="Control" parent="." unique_id=2635845]
 custom_minimum_size = Vector2(240, 370)
@@ -312,6 +327,7 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_footer")
 
 [node name="NamePlate" type="Polygon2D" parent="VisualTransform/SubViewport/BG2" unique_id=489562878]
+visible = false
 color = Color(1, 1, 1, 0.1)
 antialiased = true
 polygon = PackedVector2Array(8, 14, 210, 14, 202, 16, 8, 16)
@@ -323,6 +339,7 @@ antialiased = true
 polygon = PackedVector2Array(8, 143, 82, 143, 86, 144, 8, 144)
 
 [node name="CharacterAccent" type="ColorRect" parent="VisualTransform/SubViewport" unique_id=1938204411]
+visible = false
 offset_left = 19.0
 offset_top = 225.0
 offset_right = 22.0
@@ -335,7 +352,7 @@ clip_contents = true
 offset_left = 10.0
 offset_top = 10.0
 offset_right = 230.0
-offset_bottom = 202.0
+offset_bottom = 184.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_art_frame")
 
@@ -394,8 +411,9 @@ texture_filter = 4
 material = SubResource("ShaderMaterial_art_chamfer")
 layout_mode = 0
 offset_right = 220.0
-offset_bottom = 192.0
+offset_bottom = 174.0
 mouse_filter = 2
+texture = ExtResource("5_86vtp")
 expand_mode = 1
 stretch_mode = 6
 
@@ -403,7 +421,7 @@ stretch_mode = 6
 material = SubResource("ShaderMaterial_art_chamfer")
 layout_mode = 0
 offset_right = 220.0
-offset_bottom = 192.0
+offset_bottom = 174.0
 mouse_filter = 2
 texture = SubResource("GradientTexture2D_art_shade")
 expand_mode = 1
@@ -411,60 +429,83 @@ expand_mode = 1
 [node name="TypeBadge" type="Control" parent="VisualTransform/SubViewport" unique_id=1653600046]
 layout_mode = 3
 anchors_preset = 0
-offset_left = 151.0
-offset_top = 222.0
+offset_left = 18.0
+offset_top = 186.0
 offset_right = 222.0
-offset_bottom = 243.0
+offset_bottom = 210.0
 mouse_filter = 2
 
 [node name="TypeLabel" type="Label" parent="VisualTransform/SubViewport/TypeBadge" unique_id=1519905069]
 layout_mode = 0
-offset_right = 71.0
-offset_bottom = 21.0
+offset_right = 204.0
+offset_bottom = 24.0
 theme_override_colors/font_color = Color(0.69, 0.75, 0.81, 1)
 theme_override_colors/font_outline_color = Color(0.01, 0.02, 0.04, 0.8)
 theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 13
 text = "生存"
-horizontal_alignment = 2
+horizontal_alignment = 0
 vertical_alignment = 1
 clip_text = true
 text_overrun_behavior = 3
+offset_left = 98.0
+
+[node name="Timing" type="RichTextLabel" parent="VisualTransform/SubViewport/TypeBadge"]
+offset_right = 98.0
+offset_bottom = 24.0
+mouse_filter = 2
+theme_override_font_sizes/normal_font_size = 14
+bbcode_enabled = true
+scroll_active = false
+autowrap_mode = 0
+vertical_alignment = 1
 
 [node name="EnergyBadge" type="Control" parent="VisualTransform/SubViewport" unique_id=1300825066]
+z_index = 1
 layout_mode = 3
 anchors_preset = 0
-offset_left = 14.0
-offset_top = 15.0
-offset_right = 117.0
-offset_bottom = 53.0
+offset_left = 9.0
+offset_top = 9.0
+offset_right = 65.0
+offset_bottom = 65.0
 mouse_filter = 2
 
 [node name="CostSurface" type="Panel" parent="VisualTransform/SubViewport/EnergyBadge" unique_id=81242350]
+visible = false
 layout_mode = 0
 offset_right = 103.0
-offset_bottom = 37.0
+offset_bottom = 46.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_energy")
+offset_top = 7.0
+
+[node name="Orbit" type="TextureRect" parent="VisualTransform/SubViewport/EnergyBadge"]
+offset_right = 56.0
+offset_bottom = 56.0
+mouse_filter = 2
+texture = ExtResource("Orbit")
+expand_mode = 1
 
 [node name="EnergyCost" type="RichTextLabel" parent="VisualTransform/SubViewport/EnergyBadge" unique_id=1575399771]
+z_index = 1
 layout_mode = 0
-offset_left = 3.0
+offset_left = 0.0
 offset_top = -1.0
-offset_right = 98.0
-offset_bottom = 39.0
+offset_right = 56.0
+offset_bottom = 55.0
 mouse_filter = 2
 theme_override_colors/default_color = Color(0.94, 0.97, 1, 0.98)
 theme_override_colors/font_outline_color = Color(0.01, 0.02, 0.04, 0.92)
 theme_override_constants/outline_size = 0
 theme_override_font_sizes/normal_font_size = 14
 bbcode_enabled = true
-text = "[center]耗能 [font_size=28][b]1[/b][/font_size][/center]"
+text = "[center][font_size=28][b]1[/b][/font_size][/center]"
 scroll_active = false
 autowrap_mode = 0
 vertical_alignment = 1
 
 [node name="EnergyPlate" type="Polygon2D" parent="VisualTransform/SubViewport" unique_id=1300825067]
+visible = false
 z_index = 3
 position = Vector2(14, 14.760982)
 scale = Vector2(1, 0.97997427)
@@ -494,17 +535,17 @@ polygon = PackedVector2Array(0, -6, 6, 0, 0, 6, -6, 0)
 
 [node name="TopAccent" type="ColorRect" parent="VisualTransform/SubViewport" unique_id=128579300]
 offset_left = 19.0
-offset_top = 247.0
+offset_top = 218.0
 offset_right = 221.0
-offset_bottom = 248.0
+offset_bottom = 219.0
 mouse_filter = 2
 color = Color(1, 1, 1, 0.65)
 
 [node name="Description" type="RichTextLabel" parent="VisualTransform/SubViewport" unique_id=574232235]
-offset_left = 18.0
-offset_top = 251.0
-offset_right = 222.0
-offset_bottom = 349.0
+offset_left = 16.0
+offset_top = 225.0
+offset_right = 224.0
+offset_bottom = 348.0
 mouse_filter = 2
 theme_override_colors/default_color = Color(0.86, 0.89, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.01, 0.02, 0.04, 0.9)
@@ -521,31 +562,33 @@ metadata/_edit_lock_ = true
 [node name="NameLabel" type="Label" parent="VisualTransform/SubViewport" unique_id=359977757]
 custom_minimum_size = Vector2(0, 28)
 offset_left = 19.0
-offset_top = 191.0
+offset_top = 151.0
 offset_right = 221.0
-offset_bottom = 223.0
+offset_bottom = 183.0
 theme_override_colors/font_color = Color(0.95, 0.945, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.01, 0.02, 0.04, 0.9)
-theme_override_constants/outline_size = 1
-theme_override_font_sizes/font_size = 22
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 23
 text = "月落残影"
 vertical_alignment = 1
 clip_text = true
 text_overrun_behavior = 3
 
 [node name="CharacterName" type="Label" parent="VisualTransform/SubViewport" unique_id=803558591]
-offset_left = 29.0
-offset_top = 222.0
-offset_right = 148.0
-offset_bottom = 243.0
+offset_left = 61.0
+offset_top = 23.0
+offset_right = 115.0
+offset_bottom = 50.0
 theme_override_colors/font_color = Color(0.68, 0.71, 0.74, 0.92)
 theme_override_colors/font_outline_color = Color(0.01, 0.02, 0.04, 0.86)
 theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 13
 text = "夜莺"
 vertical_alignment = 1
-clip_text = true
+clip_text = false
 text_overrun_behavior = 3
+theme_override_styles/normal = SubResource("Owner")
+horizontal_alignment = 1
 
 [node name="NativeFrame" type="Node2D" parent="VisualTransform/SubViewport" unique_id=48530284]
 visible = false
@@ -606,6 +649,7 @@ mouse_filter = 2
 texture = ExtResource("5_tttt4")
 expand_mode = 1
 metadata/_edit_lock_ = true
+self_modulate = Color(0.84, 0.84, 0.84, 1)
 
 [node name="HoverHint" type="Panel" parent="VisualTransform/SubViewport" unique_id=904079227]
 visible = false
@@ -623,10 +667,10 @@ z_index = 500
 offset_top = -48.0
 offset_right = 240.0
 offset_bottom = -10.0
-theme_override_colors/font_color = Color(0.72, 0.66, 0.38, 1)
+theme_override_colors/font_color = Color(0.55, 0.66, 0.69, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0)
 theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 20
 text = "1"
 horizontal_alignment = 1
 vertical_alignment = 1

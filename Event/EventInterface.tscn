@@ -1,14 +1,19 @@
-[gd_scene load_steps=7 format=3 uid="uid://dlsb6wasvrln5"]
+[gd_scene format=3 uid="uid://dlsb6wasvrln5"]
 
 [ext_resource type="Script" uid="uid://ciweo42q0w4h8" path="res://Event/EventInterface.cs" id="1"]
 [ext_resource type="Theme" path="res://Event/EventTheme.tres" id="2"]
 [ext_resource type="PackedScene" uid="uid://4opia7kg26cu" path="res://Event/TargetSelectOverlay.tscn" id="3"]
 
-[ext_resource type="Theme" path="res://UI/ActionButtonTheme.tres" id="90_action_theme"]
-[ext_resource type="PackedScene" path="res://UI/ActionButtonFeedback.tscn" id="91_action_feedback"]
+[ext_resource type="PackedScene" path="res://Event/EventChoice.tscn" id="choice"]
+[ext_resource type="PackedScene" path="res://Map/UI/PartyPanelBackdrop.tscn" id="paper"]
+[ext_resource type="Shader" path="res://shader/UI/EventHorizon.gdshader" id="chart"]
+
+[sub_resource type="ShaderMaterial" id="projection"]
+resource_local_to_scene = true
+shader = ExtResource("chart")
 
 [sub_resource type="StyleBoxFlat" id="Outcome"]
-bg_color = Color(0.045, 0.065, 0.09, 0.76)
+bg_color = Color(0.045, 0.065, 0.09, 0.98)
 border_width_left = 2
 border_color = Color(0.65, 0.8, 0.9, 0.55)
 shadow_color = Color(0.01, 0.02, 0.03, 0.3)
@@ -36,68 +41,70 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.025, 0.035, 0.05, 0.58)
 
+[node name="Paper" parent="." instance=ExtResource("paper")]
+visible = false
+
 [node name="Frame" type="Panel" parent="." unique_id=1256450934]
-layout_mode = 0
-offset_left = 368.0
-offset_top = 160.0
-offset_right = 1768.0
-offset_bottom = 860.0
+offset_left = 449.0
+offset_top = 168.0
+offset_right = 1849.0
+offset_bottom = 912.0
 mouse_filter = 2
 
-[node name="HeaderBar" type="Panel" parent="Frame" unique_id=883487435]
-layout_mode = 0
-offset_left = 48.0
-offset_top = 40.0
-offset_right = 672.0
-offset_bottom = 68.0
+[node name="HeaderBar" type="Control" parent="Frame"]
+offset_left = 18.0
+offset_right = 660.0
+offset_bottom = 54.0
 mouse_filter = 2
 
-[node name="HeaderAccent" type="ColorRect" parent="Frame/HeaderBar" unique_id=257999464]
-layout_mode = 0
-offset_top = 12.0
-offset_right = 24.0
-offset_bottom = 14.0
-mouse_filter = 2
-color = Color(0.65, 0.8, 0.9, 0.8)
-
-[node name="HeaderTitle" type="Label" parent="Frame/HeaderBar" unique_id=917490944]
-layout_mode = 0
-offset_left = 38.0
+[node name="HeaderTitle" type="Label" parent="Frame/HeaderBar"]
 offset_right = 624.0
-offset_bottom = 28.0
+offset_bottom = 52.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.51, 0.64, 0.73, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.68, 0.87, 0.9, 1)
+theme_override_font_sizes/font_size = 22
 text = "航程事件"
 vertical_alignment = 1
 
-[node name="Title" type="Label" parent="Frame" unique_id=1282100988]
-layout_mode = 0
-offset_left = 48.0
-offset_top = 100.0
-offset_right = 672.0
-offset_bottom = 204.0
+[node name="Divider" type="ColorRect" parent="Frame"]
+offset_left = 18.0
+offset_top = 64.0
+offset_right = 1382.0
+offset_bottom = 65.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.9, 0.94, 0.97, 1)
-theme_override_font_sizes/font_size = 38
-text = "未知信号"
-autowrap_mode = 2
+color = Color(0.73, 0.85, 0.9, 0.24)
 
-[node name="Divider" type="ColorRect" parent="Frame" unique_id=1145919192]
-layout_mode = 0
-offset_left = 736.0
-offset_top = 100.0
-offset_right = 737.0
-offset_bottom = 542.0
+[node name="Accent" type="ColorRect" parent="Frame/Divider"]
+offset_top = -1.0
+offset_right = 56.0
+offset_bottom = 1.0
 mouse_filter = 2
-color = Color(0.6, 0.75, 0.86, 0.12)
+color = Color(0.61, 0.86, 0.91, 1)
 
-[node name="ContentGroup" type="Control" parent="Frame" unique_id=1739182743]
-layout_mode = 0
-offset_left = 48.0
-offset_top = 226.0
-offset_right = 672.0
-offset_bottom = 542.0
+[node name="Horizon" type="ColorRect" parent="Frame"]
+material = SubResource("projection")
+offset_top = 78.0
+offset_right = 680.0
+offset_bottom = 438.0
+pivot_offset = Vector2(340, 180)
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Frame"]
+offset_left = 18.0
+offset_top = 442.0
+offset_right = 695.0
+offset_bottom = 510.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 0.98, 1)
+theme_override_font_sizes/font_size = 44
+text = "能量场"
+vertical_alignment = 1
+
+[node name="ContentGroup" type="Control" parent="Frame"]
+offset_left = 18.0
+offset_top = 534.0
+offset_right = 696.0
+offset_bottom = 744.0
 mouse_filter = 2
 
 [node name="StoryText" type="RichTextLabel" parent="Frame/ContentGroup" unique_id=2073938372]
@@ -108,9 +115,9 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 1
-theme_override_colors/default_color = Color(0.69, 0.77, 0.84, 1)
+theme_override_colors/default_color = Color(0.78, 0.83, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0.01, 0.02, 0.04, 0.6)
-theme_override_constants/line_separation = 12
+theme_override_constants/line_separation = 9
 theme_override_constants/outline_size = 1
 theme_override_font_sizes/normal_font_size = 21
 bbcode_enabled = true
@@ -120,102 +127,34 @@ text = "终端屏幕上滚动着重复的提示：
 你注意到机壳侧面留有一条刚好够手指插入的凹槽，像是等待着某种指令。"
 scroll_active = true
 
-[node name="EnterButton" type="Button" parent="Frame" unique_id=85447888]
-visible = false
-layout_mode = 0
-offset_left = 800.0
-offset_top = 148.0
-offset_right = 1336.0
-offset_bottom = 220.0
-mouse_default_cursor_shape = 2
-text = "进入事件"
-theme = ExtResource("90_action_theme")
-alignment = 0
-clip_text = true
-
-[node name="ActionFeedback" parent="Frame/EnterButton" instance=ExtResource("91_action_feedback")]
-layout_mode = 1
-
-[node name="ExitButton" type="Button" parent="Frame" unique_id=835730917]
-visible = false
-layout_mode = 0
-offset_left = 800.0
-offset_top = 238.0
-offset_right = 1336.0
-offset_bottom = 310.0
-mouse_default_cursor_shape = 2
-text = "离开"
-theme = ExtResource("90_action_theme")
-alignment = 0
-clip_text = true
-
-[node name="ActionFeedback" parent="Frame/ExitButton" instance=ExtResource("91_action_feedback")]
-layout_mode = 1
-
-[node name="OptionsTitle" type="Label" parent="Frame" unique_id=528145064]
-visible = false
-layout_mode = 0
-offset_left = 800.0
-offset_top = 106.0
-offset_right = 1336.0
-offset_bottom = 132.0
+[node name="OptionsTitle" type="Label" parent="Frame"]
+offset_left = 734.0
+offset_right = 1382.0
+offset_bottom = 52.0
+vertical_alignment = 1
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.51, 0.64, 0.73, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.68, 0.87, 0.9, 1)
+theme_override_font_sizes/font_size = 22
 text = "抉择"
 
-[node name="Options" type="Control" parent="Frame" unique_id=175369410]
-visible = false
-layout_mode = 0
-offset_left = 800.0
-offset_top = 160.0
-offset_right = 1336.0
-offset_bottom = 456.0
+[node name="Options" type="Control" parent="Frame"]
+offset_left = 734.0
+offset_top = 155.0
+offset_right = 1382.0
+offset_bottom = 641.0
 mouse_filter = 2
 
-[node name="Option1" type="Button" parent="Frame/Options" unique_id=924565209]
-layout_mode = 0
-offset_right = 536.0
-offset_bottom = 88.0
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 21
-text = "尝试入侵终端"
-alignment = 0
-clip_text = true
-theme = ExtResource("90_action_theme")
+[node name="Option1" parent="Frame/Options" instance=ExtResource("choice")]
+offset_top = 0.0
+offset_bottom = 146.0
 
-[node name="ActionFeedback" parent="Frame/Options/Option1" instance=ExtResource("91_action_feedback")]
-layout_mode = 1
+[node name="Option2" parent="Frame/Options" instance=ExtResource("choice")]
+offset_top = 170.0
+offset_bottom = 316.0
 
-[node name="Option2" type="Button" parent="Frame/Options" unique_id=185492456]
-layout_mode = 0
-offset_top = 104.0
-offset_right = 536.0
-offset_bottom = 192.0
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 21
-text = "拔下电源并带走模块"
-alignment = 0
-clip_text = true
-theme = ExtResource("90_action_theme")
-
-[node name="ActionFeedback" parent="Frame/Options/Option2" instance=ExtResource("91_action_feedback")]
-layout_mode = 1
-
-[node name="Option3" type="Button" parent="Frame/Options" unique_id=1079330241]
-layout_mode = 0
-offset_top = 208.0
-offset_right = 536.0
-offset_bottom = 296.0
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 21
-text = "离开"
-alignment = 0
-clip_text = true
-theme = ExtResource("90_action_theme")
-
-[node name="ActionFeedback" parent="Frame/Options/Option3" instance=ExtResource("91_action_feedback")]
-layout_mode = 1
+[node name="Option3" parent="Frame/Options" instance=ExtResource("choice")]
+offset_top = 340.0
+offset_bottom = 486.0
 
 [node name="OutcomeOverlay" type="Control" parent="Frame" unique_id=1820456001]
 visible = false
@@ -234,7 +173,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.025, 0.035, 0.05, 0.24)
+color = Color(0.025, 0.035, 0.05, 0.58)
 
 [node name="Banner" type="Panel" parent="Frame/OutcomeOverlay" unique_id=1815927300]
 layout_mode = 1
@@ -260,7 +199,7 @@ offset_right = 608.0
 offset_bottom = 46.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.55, 0.69, 0.78, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 18
 text = "结果"
 
 [node name="OutcomeText" type="RichTextLabel" parent="Frame/OutcomeOverlay/Banner" unique_id=633810421]
@@ -284,7 +223,7 @@ offset_right = 608.0
 offset_bottom = 290.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.49, 0.6, 0.69, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 16
 text = "点击继续"
 horizontal_alignment = 2
 

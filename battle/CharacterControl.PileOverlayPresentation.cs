@@ -181,7 +181,7 @@ public partial class CharacterControl
             _pileOverlayConfirmButton.Modulate = Colors.White;
     }
 
-    private void PlayPileOverlayIntroAnimation()
+    private void PlayPileOverlayIntroAnimation(bool fadeMask)
     {
         if (_pileOverlayRoot == null || !GodotObject.IsInstanceValid(_pileOverlayRoot))
             return;
@@ -193,9 +193,13 @@ public partial class CharacterControl
 
         if (_pileOverlayMask != null && GodotObject.IsInstanceValid(_pileOverlayMask))
         {
-            Color maskColor = _pileOverlayMask.Color;
-            maskColor.A = PileOverlayMaskMaxAlpha;
-            _pileOverlayMask.Color = maskColor;
+            if (fadeMask)
+                _pileOverlayFadeTween
+                    .TweenProperty(_pileOverlayMask, "color:a", PileOverlayMaskMaxAlpha, PileOverlayContentMoveDuration)
+                    .SetTrans(Tween.TransitionType.Quad)
+                    .SetEase(Tween.EaseType.Out);
+            else
+                _pileOverlayMask.Color = new Color(_pileOverlayMask.Color, PileOverlayMaskMaxAlpha);
         }
 
         if (_pileOverlayScroll != null && GodotObject.IsInstanceValid(_pileOverlayScroll))

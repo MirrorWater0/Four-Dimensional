@@ -14,8 +14,8 @@ public partial class Battle {
         .Where(owner => IsTalentCharacterAlive(owner) && owner.SpecialBuffs.Any(buff => buff.ThisBuffName == name && buff.Stack > 0)).ToArray();
     public bool HasActiveTalent(Buff.BuffName name) => TalentOwners(name).Length > 0;
     public int GetTalentHealingBonus() => TalentOwners(Buff.BuffName.TalentHealingPlus).Length;
-    public float GetTalentVulnerableMultiplier(Character target) =>
-        1.5f + (target?.IsPlayer == false ? 0.2f * TalentOwners(Buff.BuffName.TalentVulnerableAmplify).Length : 0f);
+    internal int GetTalentVulnerableDamagePercent(Character target) =>
+        150 + (target?.IsPlayer == false ? 20 * TalentOwners(Buff.BuffName.TalentVulnerableAmplify).Length : 0);
     public float GetTalentDivinityMultiplier(Character attacker) =>
         attacker?.IsPlayer == true && HasActiveTalent(Buff.BuffName.TalentDivinity) ? 2.5f : 2f;
 

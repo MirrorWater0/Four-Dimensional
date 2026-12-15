@@ -190,7 +190,6 @@ public enum SkillID
     SunMoonCycle = 110,
     [PlayerSkill(PlayerCharacterKey.Mariya)]
     ConcordSlash = 111,
-    BasicGuard = 112,
     [PlayerSkill(PlayerCharacterKey.Nightingale)]
     NightingaleEnergy = 113,
     [PlayerSkill(PlayerCharacterKey.Kasiya)]
@@ -310,4 +309,14 @@ public enum SkillID
     HarmonicBarrier = 188,
     RedHuskAttack2 = 189,
     DeathFortify = 190,
+    [PlayerSkill(PlayerCharacterKey.Kasiya)]
+    VulnerabilityMastery = 191,
+    [PlayerSkill(PlayerCharacterKey.Kasiya)]
+    BloodforgedGuard = 192,
+    [PlayerSkill(PlayerCharacterKey.Kasiya)]
+    FractureRiposte = 193,
+    [PlayerSkill(PlayerCharacterKey.Nightingale)]
+    MoonveilRelay = 194,
+    [PlayerSkill(PlayerCharacterKey.Nightingale)]
+    NightwovenBarrier = 195,
 }

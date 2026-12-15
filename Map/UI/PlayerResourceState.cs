@@ -7,15 +7,17 @@ public partial class PlayerResourceState : CanvasLayer
 {
     private static readonly PackedScene MenuScene = GD.Load<PackedScene>("res://Menu/Menu.tscn");
     private const long MaxDisplayHours = 99;
-    private const float AcquireFlightDuration = 0.42f;
-    private const float AcquireTargetPulseDuration = 0.1f;
     private static readonly Dictionary<string, Texture2D> PortraitCache = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, string> MapPortraitPaths = new(
         StringComparer.OrdinalIgnoreCase
     )
     {
+        ["res://asset/PlayerCharater/Kasiya/kasiya.png"] =
+            "res://asset/PlayerCharater/Kasiya/KasiyaMapPortrait_v1.png",
         ["res://asset/PlayerCharater/Kasiya/KasiyaPortrait.png"] =
             "res://asset/PlayerCharater/Kasiya/KasiyaMapPortrait_v1.png",
+        ["res://asset/PlayerCharater/Mariya/Mariya.png"] =
+            "res://asset/PlayerCharater/Mariya/MariyaMapPortrait_v1.png",
         ["res://asset/PlayerCharater/Mariya/MariyaPortrait.png"] =
             "res://asset/PlayerCharater/Mariya/MariyaMapPortrait_v1.png",
         ["res://asset/PlayerCharater/Nightingale/NightingalePortrait.png"] =
@@ -24,14 +26,14 @@ public partial class PlayerResourceState : CanvasLayer
             "res://asset/PlayerCharater/Echo/EchoMapPortrait_v1.png",
     };
 
-    private readonly Dictionary<ulong, RelicAssemblyBurst> _relicBursts = new();
+    private readonly Dictionary<ulong, RelicAssemblyBurst> _acquireBursts = new();
     private readonly List<PartyLifeSlot> _partyLifeSlots = new();
     private readonly List<ResourceVisibilitySnapshot> _mapPeekHiddenResources = new();
     private Tip _mapPeekTip;
     private bool _mapPeekButtonHovered;
     private Tween _mapPeekHoverTween;
     private int _activeBattleCount;
-    private float? _mapRelicDockTop;
+    private Rect2? _mapRelicDockRect;
     private int _formationDragIndex = -1;
     private int _formationDropIndex = -1;
     private Vector2 _formationDragStart;
@@ -49,7 +51,7 @@ public partial class PlayerResourceState : CanvasLayer
     private Tween _formationSettleTween;
 
     [Export(PropertyHint.Range, "0,1080,1")]
-    public float BattleRelicDockTop { get; set; } = 126f;
+    public float BattleRelicDockTop { get; set; } = 96f;
 
     private sealed class PartyLifeSlot
     {
@@ -69,6 +71,9 @@ public partial class PlayerResourceState : CanvasLayer
         public PartyActionButton DeckButton;
         public Label NameLabel;
         public Label ValueLabel;
+        public Label Power;
+        public Label Survival;
+        public Label ActionCardSlots;
     }
 
     private sealed class ResourceVisibilitySnapshot
@@ -135,14 +140,14 @@ public partial class PlayerResourceState : CanvasLayer
         : field = GetNodeOrNull<ColorRect>("ElectricityCoin");
 
     public List<Relic> RelicList = new();
-    private Control RelicDock => field is not null
+    private BoxContainer RelicDock => field is not null
         && GodotObject.IsInstanceValid(field)
         ? field
-        : field = GetNodeOrNull<Control>("RelicDock");
-    public VFlowContainer RelicContainer => field is not null
+        : field = GetNodeOrNull<BoxContainer>("RelicDock");
+    public FlowContainer RelicContainer => field is not null
         && GodotObject.IsInstanceValid(field)
         ? field
-        : field = GetNodeOrNull<VFlowContainer>("RelicDock/RelicContainer");
+        : field = GetNodeOrNull<FlowContainer>("RelicDock/RelicContainer");
 
     public List<ConsumeItem> Items = new();
     public HBoxContainer ItemContainer => field is not null
@@ -262,6 +267,10 @@ public partial class PlayerResourceState : CanvasLayer
             return;
         }
 
+        // Let the active shop or its card picker handle back before opening the pause menu.
+        if (MapNode?.GetNodeOrNull<SpaceStationShop>("SiteUI/SpaceStationShop")?.IsVisibleInTree() == true)
+            return;
+
         MenuOverlay?.Open();
         GetViewport().SetInputAsHandled();
     }
@@ -327,124 +336,26 @@ public partial class PlayerResourceState : CanvasLayer
         }
     }
 
-    public Task PlayRelicAcquireAnimationAsync(RelicID relicId, Vector2 sourcePosition) {
-        if (!IsInsideTree() || !Visible || FindRelicIcon(relicId) is not { } target
-            || !GodotObject.IsInstanceValid(target) || !target.IsVisibleInTree())
+    public Task PlayRelicAcquireAnimationAsync(RelicID relicId, Vector2 sourcePosition) =>
+        PlayAcquireAnimationAsync(FindRelicIcon(relicId), "GeneratedTextureIcon", sourcePosition);
+
+    public Task PlayItemAcquireAnimationAsync(ItemID itemId, Vector2 sourcePosition) =>
+        PlayAcquireAnimationAsync(FindItemIcon(itemId), ConsumeItem.ModelName, sourcePosition);
+
+    private Task PlayAcquireAnimationAsync(Control target, string artName, Vector2 sourcePosition) {
+        if (!IsInsideTree() || !Visible || !IsInstanceValid(target) || !target.IsVisibleInTree()
+            || target.GetNodeOrNull<TextureRect>(artName) is not { Texture: not null } art)
             return Task.CompletedTask;
 
-        // Use the exact texture already bound to the dock, including its alpha mask.
-        var art = target.GetNodeOrNull<TextureRect>("GeneratedTextureIcon");
-        if (art?.Texture == null)
-            return Task.CompletedTask;
-
+        // Track the actual slot so identical items can assemble independently.
         ulong id = target.GetInstanceId();
-        if (_relicBursts.TryGetValue(id, out var previous))
+        if (_acquireBursts.TryGetValue(id, out var previous))
             previous.Finish();
 
         var burst = new RelicAssemblyBurst();
-        _relicBursts[id] = burst;
+        _acquireBursts[id] = burst;
         AddChild(burst);
-        return burst.Start(target, art, sourcePosition, () => _relicBursts.Remove(id));
-    }
-
-    public Task PlayItemAcquireAnimationAsync(ItemID itemId, Vector2 sourcePosition)
-    {
-        return PlayResourceAcquireAnimationAsync(
-            sourcePosition,
-            () => FindItemIcon(itemId),
-            () => CreateItemAcquireIcon(itemId),
-            spin: 0.45f
-        );
-    }
-
-    private async Task PlayResourceAcquireAnimationAsync(
-        Vector2 sourcePosition,
-        Func<Control> targetResolver,
-        Func<Control> iconFactory,
-        float spin
-    )
-    {
-        if (!IsInsideTree() || targetResolver == null || iconFactory == null)
-            return;
-
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (!GodotObject.IsInstanceValid(this) || !IsInsideTree())
-            return;
-
-        Control target = targetResolver();
-        if (
-            target == null
-            || !GodotObject.IsInstanceValid(target)
-            || !target.IsInsideTree()
-        )
-        {
-            return;
-        }
-
-        Control icon = iconFactory();
-        if (icon == null)
-        {
-            icon?.QueueFree();
-            return;
-        }
-
-        Vector2 iconSize = new(
-            Mathf.Max(42f, icon.CustomMinimumSize.X),
-            Mathf.Max(42f, icon.CustomMinimumSize.Y)
-        );
-        icon.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        icon.CustomMinimumSize = iconSize;
-        icon.Size = iconSize;
-        icon.PivotOffset = iconSize * 0.5f;
-        icon.Scale = Vector2.One * 0.72f;
-        icon.Modulate = Colors.White with { A = 0f };
-        icon.MouseFilter = Control.MouseFilterEnum.Ignore;
-        icon.ZIndex = 100;
-        AddChild(icon);
-        icon.TopLevel = true;
-        icon.GlobalPosition = sourcePosition - iconSize * 0.5f;
-
-        Vector2 startCenter = sourcePosition;
-        Vector2 endCenter = target.GetGlobalRect().GetCenter();
-
-        Tween flightTween = icon.CreateTween();
-        flightTween.SetParallel(true);
-        flightTween
-            .TweenProperty(icon, "modulate:a", 1f, 0.06f)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        flightTween
-            .TweenProperty(icon, "scale", Vector2.One * 0.84f, AcquireFlightDuration)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        flightTween
-            .TweenProperty(icon, "rotation", spin, AcquireFlightDuration)
-            .SetTrans(Tween.TransitionType.Quad)
-            .SetEase(Tween.EaseType.Out);
-        flightTween
-            .TweenMethod(
-                Callable.From<float>(progress =>
-                {
-                    if (!GodotObject.IsInstanceValid(icon))
-                        return;
-
-                    float eased = progress * progress * (3f - 2f * progress);
-                    Vector2 center = startCenter.Lerp(endCenter, eased);
-                    icon.GlobalPosition = center - iconSize * 0.5f;
-                }),
-                0f,
-                1f,
-                AcquireFlightDuration
-            )
-            .SetTrans(Tween.TransitionType.Linear);
-        flightTween.SetParallel(false);
-        await ToSignal(flightTween, Tween.SignalName.Finished);
-
-        if (GodotObject.IsInstanceValid(icon))
-            icon.QueueFree();
-
-        if (GodotObject.IsInstanceValid(target) && target.IsInsideTree())
-            await PulseAcquireTargetAsync(target);
+        return burst.Start(target, art, sourcePosition, () => _acquireBursts.Remove(id));
     }
 
     private Control FindRelicIcon(RelicID relicId)
@@ -477,31 +388,6 @@ public partial class PlayerResourceState : CanvasLayer
         return null;
     }
 
-    private static Control CreateItemAcquireIcon(ItemID itemId)
-    {
-        Control icon = ConsumeItem.IconSence?.Instantiate<Control>()
-            ?? new ColorRect { Color = Colors.White };
-        ConsumeItem.ConfigureIcon(icon as ColorRect, itemId);
-        return icon;
-    }
-
-    private async Task PulseAcquireTargetAsync(Control target)
-    {
-        Vector2 baseScale = target.Scale == Vector2.Zero ? Vector2.One : target.Scale;
-        target.PivotOffset = target.Size * 0.5f;
-
-        Tween tween = target.CreateTween();
-        tween
-            .TweenProperty(target, "scale", baseScale * 1.16f, AcquireTargetPulseDuration)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        tween
-            .TweenProperty(target, "scale", baseScale, AcquireTargetPulseDuration + 0.04f)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.InOut);
-        await ToSignal(tween, Tween.SignalName.Finished);
-    }
-
     public void InitTransitionEnergyMax(bool resetPreviousValue = true)
     {
         if (TransitionEnergyControl == null || !GodotObject.IsInstanceValid(TransitionEnergyControl))
@@ -530,6 +416,7 @@ public partial class PlayerResourceState : CanvasLayer
 
         var players = GameInfo.PlayerCharacters ?? Array.Empty<PlayerInfoStructure>();
         if (_formationDragIndex < 0) ArrangePartyRows(players);
+        var slotCapacity = (Battle.InitialActionCardSlotsPerCharacter + Relic.GetActionCardSlotBonus(null)).ToString();
         for (int i = 0; i < _partyLifeSlots.Count; i++)
         {
             var slot = _partyLifeSlots[i];
@@ -551,6 +438,9 @@ public partial class PlayerResourceState : CanvasLayer
             int life = Math.Clamp(info.Life, 0, lifeMax);
             slot.NameLabel.Text = BuildPartyLifeSlotName(info, characterIndex);
             slot.ValueLabel.Text = $"{life} / {lifeMax}";
+            slot.Power.Text = TalentTree.GetEffectivePower(info).ToString();
+            slot.Survival.Text = TalentTree.GetEffectiveSurvivability(info).ToString();
+            slot.ActionCardSlots.Text = slotCapacity;
             slot.LifeBar.MaxValue = lifeMax;
             slot.DisplayLife = life;
             slot.LifeBar.Value = life * slot.RevealFraction;
@@ -680,6 +570,10 @@ public partial class PlayerResourceState : CanvasLayer
                 continue;
 
             var row = root.GetNode<Control>("MovingRow");
+            var actions = row.GetNode<HBoxContainer>("Panel/Margin/Content/Body/Actions");
+            actions.GetNode<Control>("PowerIcon").TooltipText = I18n.Tr("property.power", "力量");
+            actions.GetNode<Control>("SurvivalIcon").TooltipText = I18n.Tr("ui.party.survival", "生存");
+            actions.GetNode<TextureRect>("SlotsIcon").TooltipText = I18n.Tr("ui.party.action_card_slots", "常驻卡槽");
             _partyLifeSlots.Add(
                 new PartyLifeSlot
                 {
@@ -687,8 +581,11 @@ public partial class PlayerResourceState : CanvasLayer
                     FormationNumber = root.GetNode<Label>("FormationNumber"),
                     Root = root,
                     MovingRow = row,
-                    TalentButton = row.GetNode<PartyActionButton>("Actions/Talents"),
-                    DeckButton = row.GetNode<PartyActionButton>("Actions/Deck"),
+                    Power = actions.GetNode<Label>("Power"),
+                    Survival = actions.GetNode<Label>("Survival"),
+                    ActionCardSlots = actions.GetNode<Label>("Slots"),
+                    TalentButton = actions.GetNode<PartyActionButton>("Talents"),
+                    DeckButton = actions.GetNode<PartyActionButton>("Deck"),
                     Portrait = row.GetNodeOrNull<TextureRect>(
                         "Panel/Margin/Content/PortraitSlot/Portrait"
                     ),
@@ -707,36 +604,38 @@ public partial class PlayerResourceState : CanvasLayer
             var slot = _partyLifeSlots[^1];
             var deck = slot.DeckButton;
             deck.TooltipText = I18n.Tr("ui.party.deck", "牌堆");
-            void Activate(PartyActionButton button, bool talents) {
-                int owner = slot.CharacterIndex;
-                button.PlayActivation(() => { if (slot.CharacterIndex == owner) OpenPartyPanel(slot, talents); });
-            }
-            deck.Pressed += () => Activate(deck, false);
-            slot.TalentButton.Pressed += () => Activate(slot.TalentButton, true);
+            deck.Pressed += () => OpenPartyPanel(slot, false);
+            slot.TalentButton.Pressed += () => OpenPartyPanel(slot, true);
             BindPartyStatusDrag(slot, i - 1);
         }
     }
 
-    private bool CanNavigatePartyPanel(int owner, CanvasLayer current) =>
+    private bool CanNavigatePartyPanel(int owner) =>
         !_formationSettling && _formationDragIndex < 0 && _activeBattleCount == 0 && MapNode != null
         && GameInfo.PlayerCharacters != null && (uint)owner < (uint)GameInfo.PlayerCharacters.Length
-        && MapNode.CanNavigatePartyPanel(current);
+        && MapNode.CanNavigatePartyPanel();
+
+    private static Task ClosePartyPanelAsync(CanvasLayer panel) => panel switch {
+        PartyDeckView deck => deck.CloseAsync(),
+        Reward talents => talents.CloseTalentRewardTreeAsync(),
+        _ => Task.CompletedTask,
+    };
 
     private async void OpenPartyPanel(PartyLifeSlot slot, bool talents) {
         int owner = slot.CharacterIndex;
         var current = IsInstanceValid(_partyPanel) && !_partyPanel.IsQueuedForDeletion() ? _partyPanel : null;
-        if (!CanNavigatePartyPanel(owner, current)) return;
-        bool closeOnly = current != null && owner == _partyPanelOwner && (current is Reward) == talents;
+        if (!CanNavigatePartyPanel(owner)) return;
+        (talents ? slot.TalentButton : slot.DeckButton).PlayActivation();
+        bool closeOnly = current != null && !_partyPanelLeaving && owner == _partyPanelOwner && (current is Reward) == talents;
         int request = ++_navigationRequest;
         // Keep the backdrop alive across the await, even if the old panel exits before
         // the replacement is attached. Only the latest request releases the handoff.
         _paperHandoff = closeOnly ? 0 : request;
         UpdatePartyPaper();
         try {
-            if (current is PartyDeckView oldDeck) await oldDeck.CloseAsync();
-            else if (current is Reward oldTalents) await oldTalents.CloseTalentRewardTreeAsync();
+            await ClosePartyPanelAsync(current);
             if (closeOnly || !IsInstanceValid(this) || !IsInsideTree() || request != _navigationRequest
-                || slot.CharacterIndex != owner || !CanNavigatePartyPanel(owner, null)) return;
+                || slot.CharacterIndex != owner || !CanNavigatePartyPanel(owner)) return;
 
             CanvasLayer next;
             if (talents) {
@@ -751,12 +650,14 @@ public partial class PlayerResourceState : CanvasLayer
             }
             if (next == null) return;
             _partyPanel = next;
+            SetProcessInput(true);
             _partyPanelOwner = owner;
             _partyPanelLeaving = false;
             SyncPartyActionPoses();
             void StartClosing() {
                 if (_partyPanel != next) return;
                 _partyPanelLeaving = true;
+                UpdatePartyPaper();
                 SyncPartyActionPoses();
             }
             if (next is Reward reward) reward.TalentPanelClosing += StartClosing;
@@ -764,6 +665,7 @@ public partial class PlayerResourceState : CanvasLayer
             next.TreeExiting += () => {
                 if (_partyPanel != next) return;
                 _partyPanel = null;
+                SetProcessInput(_formationDragIndex >= 0);
                 _partyPanelOwner = -1;
                 SyncPartyActionPoses();
                 UpdatePartyPaper();
@@ -788,15 +690,15 @@ public partial class PlayerResourceState : CanvasLayer
 
     private void UpdatePartyPaper() {
         if (!IsInsideTree()) return;
-        bool wanted = _paperHandoff != 0 || (IsInstanceValid(_partyPanel) && !_partyPanel.IsQueuedForDeletion());
+        bool wanted = _paperHandoff != 0 || (!_partyPanelLeaving && IsInstanceValid(_partyPanel) && !_partyPanel.IsQueuedForDeletion());
         if (wanted == _paperWanted) return;
         _paperWanted = wanted;
         var paper = GetNodeOrNull<TextureRect>("../PartyBackdropLayer/Paper");
         if (paper == null || !paper.IsInsideTree()) return;
         _paperFade?.Kill();
         paper.Show();
-        _paperFade = paper.CreateTween().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-        _paperFade.TweenProperty(paper, "modulate:a", wanted ? 1f : 0f, wanted ? 0.20f : 0.16f);
+        _paperFade = paper.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        _paperFade.TweenProperty(paper, "modulate:a", wanted ? 1f : 0f, wanted ? .16f : .14f);
         if (!wanted) _paperFade.TweenCallback(Callable.From(paper.Hide));
     }
 
@@ -804,7 +706,7 @@ public partial class PlayerResourceState : CanvasLayer
     {
         slot.StatusPanel.GuiInput += inputEvent =>
         {
-            if (inputEvent is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }
+            if (inputEvent is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press
                 || _formationSettling || _formationDragIndex >= 0
                 || _activeBattleCount > 0 || MapNode?.IsMapPeekModeActive == true
                 || slot.CharacterIndex < 0)
@@ -814,7 +716,7 @@ public partial class PlayerResourceState : CanvasLayer
                 entry.MoveTween?.Kill();
             _formationDragIndex = slotIndex;
             _formationDropIndex = -1;
-            _formationDragStart = slot.StatusPanel.GetGlobalMousePosition();
+            _formationDragStart = slot.StatusPanel.GetGlobalTransform() * press.Position;
             slot.MovingRow.ZIndex = 30;
             slot.MovingRow.Modulate = new Color(0.8f, 0.95f, 1f, 0.9f);
             SetProcessInput(true);
@@ -835,10 +737,11 @@ public partial class PlayerResourceState : CanvasLayer
             .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
     }
 
-    private void UpdateFormationDrag()
+    private void UpdateFormationDrag(Vector2 viewportPosition)
     {
         var source = _partyLifeSlots[_formationDragIndex];
-        Vector2 mouse = source.StatusPanel.GetGlobalMousePosition();
+        // Compare the event position with the stationary slot bounds in canvas coordinates.
+        Vector2 mouse = source.Root.GetCanvasTransform().AffineInverse() * viewportPosition;
         // Slot roots never move, so the hit areas stay fixed while the panels preview a swap.
         AnimateFormationPanel(source, mouse - _formationDragStart, 0.06f);
         int targetIndex = -1;
@@ -873,17 +776,24 @@ public partial class PlayerResourceState : CanvasLayer
 
     public override void _Input(InputEvent inputEvent)
     {
-        if (_formationDragIndex < 0)
+        if (_formationDragIndex < 0) {
+            // Handle cancel before a control consumes the click or the underlying site handles it.
+            if (MobilePlatform.IsCancelPress(inputEvent) && IsInstanceValid(_partyPanel)
+                && _partyPanel.Visible && MapNode?.CanNavigatePartyPanel() == true) {
+                GetViewport().SetInputAsHandled();
+                _ = ClosePartyPanelAsync(_partyPanel);
+            }
             return;
+        }
 
-        if (inputEvent is InputEventMouseMotion)
+        if (inputEvent is InputEventMouseMotion motion)
         {
-            UpdateFormationDrag();
+            UpdateFormationDrag(motion.Position);
             GetViewport().SetInputAsHandled();
         }
-        else if (inputEvent is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false })
+        else if (inputEvent is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } release)
         {
-            UpdateFormationDrag();
+            UpdateFormationDrag(release.Position);
             FinishFormationDrag(confirm: _formationDropIndex >= 0);
             GetViewport().SetInputAsHandled();
         }
@@ -906,7 +816,7 @@ public partial class PlayerResourceState : CanvasLayer
         int targetIndex = confirm ? _formationDropIndex : -1;
         _formationDragIndex = -1;
         _formationDropIndex = -1;
-        SetProcessInput(false);
+        SetProcessInput(IsInstanceValid(_partyPanel));
         if (sourceIndex < 0)
             return;
 
@@ -1086,12 +996,19 @@ public partial class PlayerResourceState : CanvasLayer
 
     private void RefreshRelicDockLayout()
     {
-        Control dock = RelicDock;
-        if (dock == null)
+        var dock = RelicDock;
+        if (dock == null || RelicContainer == null)
             return;
 
-        _mapRelicDockTop ??= dock.OffsetTop;
-        dock.OffsetTop = _activeBattleCount > 0 ? BattleRelicDockTop : _mapRelicDockTop.Value;
+        _mapRelicDockRect ??= dock.GetRect();
+        Rect2 mapRect = _mapRelicDockRect.Value;
+        bool inBattle = _activeBattleCount > 0;
+        dock.Vertical = !inBattle;
+        RelicContainer.Vertical = !inBattle;
+        // Offsets keep the requested bounds while the flow recalculates its minimum size.
+        dock.OffsetTop = inBattle ? BattleRelicDockTop : mapRect.Position.Y;
+        dock.OffsetRight = inBattle ? GetViewport().GetVisibleRect().Size.X - mapRect.Position.X : mapRect.End.X;
+        dock.OffsetBottom = inBattle ? BattleRelicDockTop + 56 : mapRect.End.Y;
     }
 
     private void RefreshMapPeekButton()

@@ -7,7 +7,7 @@ script = ExtResource("1_script")
 SkillKey = "TerminateLight"
 DisplayName = "终末之光"
 Values = Dictionary[String, int]({
-"BaseDamage": 10,
+"BaseDamage": 14,
 "EnemyEnergyCost": 2,
 "EnergyCost": 2,
 "ExhaustAfterExecutions": 0,

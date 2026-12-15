@@ -22,8 +22,8 @@ float shield_mask(vec2 uv) {
     return clamp(max(top * body, crest), 0.0, 1.0);
 }
 
-void fragment() {
-    vec2 uv = UV;
+vec4 buff_icon_sample(vec2 icon_uv) {
+    vec2 uv = icon_uv;
     float time = TIME * animation_speed;
     float aa = max(fwidth(uv.x), fwidth(uv.y));
 
@@ -57,5 +57,7 @@ void fragment() {
     float alpha = clamp(max(max(cards, shield), ash) * 0.95, 0.0, 1.0);
     alpha *= smoothstep(0.52, 0.44, length(uv - 0.5));
 
-    COLOR *= vec4(rgb, alpha);
+    return vec4(rgb, alpha);
 }
+
+#include "res://shader/Icon/BuffIcon/BlackOutline.gdshaderinc"

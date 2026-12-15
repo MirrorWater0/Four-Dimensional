@@ -7,7 +7,7 @@ script = ExtResource("1_script")
 SkillKey = "ShockWave"
 DisplayName = "冲击波"
 Values = Dictionary[String, int]({
-"BaseBlock": 10,
+"BaseBlock": 5,
 "EnemyEnergyCost": 1,
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 2,

@@ -18,8 +18,6 @@ public partial class Skill
     public const string ColorlessKeyword = "无色";
     public const string ColorlessKeywordEffectText =
         "不属于任何角色的牌。";
-    public const string ImmediateKeyword = "即时";
-    public const string ImmediateKeywordEffectText = "打出时立即生效。";
     public const string RebirthKeyword = "复生";
     public const string RebirthKeywordEffectText =
         "可对濒死目标生效。";
@@ -186,8 +184,6 @@ public partial class Skill
         IEnumerable<string> lines = plan?.DescribeLines() ?? Array.Empty<string>();
         if (ShowsRetainKeyword)
             lines = new[] { GetRetainKeywordLine() }.Concat(lines);
-        if (HasImmediateKeyword)
-            lines = new[] { GetImmediateKeywordLine() }.Concat(lines);
         if (ShowsExhaustKeyword)
             lines = new[] { $"{GetExhaustKeyword()}{ExhaustExecutionLimit}（剩余{RemainingExecutions}次）。" }.Concat(lines);
         if (ShowsVoidnessKeyword)
@@ -282,18 +278,6 @@ public partial class Skill
     )
     {
         int totalBlock = baseBlock + DescriptionSurvivability * multiplier;
-        if (!IsInBattle)
-        {
-            return BasePlusXWithBattleTotal(
-                baseBlock,
-                totalBlock,
-                StatX.Survivability,
-                xMultiplier: multiplier,
-                clampMax: clampMax
-            );
-        }
-
-        totalBlock = baseBlock + OwnerSurvivability * multiplier;
         if (!UseFormulaCardDescription)
         {
             return BuildCompactBattleValueText(
@@ -412,13 +396,6 @@ public partial class Skill
         {
             entries.Add(
                 BuildKeywordTooltipEntry(GetColorlessKeyword(), GetColorlessKeywordEffectText())
-            );
-        }
-
-        if (skill.HasImmediateKeyword)
-        {
-            entries.Add(
-                BuildKeywordTooltipEntry(GetImmediateKeyword(), GetImmediateKeywordEffectText())
             );
         }
 
@@ -584,12 +561,6 @@ public partial class Skill
     private static string GetColorlessKeywordEffectText() =>
         I18n.Tr("keyword.colorless.effect", ColorlessKeywordEffectText);
 
-    private static string GetImmediateKeyword() =>
-        I18n.Tr("keyword.immediate", ImmediateKeyword);
-
-    private static string GetImmediateKeywordEffectText() =>
-        I18n.Tr("keyword.immediate.effect", ImmediateKeywordEffectText);
-
     private static string GetRebirthKeyword() => I18n.Tr("keyword.rebirth", RebirthKeyword);
 
     private static string GetRebirthKeywordEffectText() =>
@@ -597,5 +568,4 @@ public partial class Skill
 
     private static string GetRetainKeywordLine() => $"{GetRetainKeyword()}。";
     private static string GetVoidnessKeywordLine() => $"{GetVoidnessKeyword()}。";
-    private static string GetImmediateKeywordLine() => $"{GetImmediateKeyword()}。";
 }

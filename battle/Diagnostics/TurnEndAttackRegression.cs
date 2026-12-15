@@ -19,7 +19,9 @@ public partial class TurnEndAttackRegression : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Setup();
             _battle.ActionCardTriggerDelay = 0;
-            await CheckPreview();
+            CheckTargetHighlights();
+            if (!OS.GetCmdlineUserArgs().Contains("--highlight-only"))
+                await CheckPreview();
             passed = true;
         }
         catch (Exception ex) { GD.PrintErr($"[TurnEndAttackRegression] {ex}"); }
@@ -85,6 +87,62 @@ public partial class TurnEndAttackRegression : Node
         await skill.Effect();
         Require(_battle.IsActionCardInstalled(skill), "action installed");
     }
+    private void CheckTargetHighlights() {
+        Skill[] skills = _enemy.Skills;
+        int previous = _enemy.IntentionIndex;
+        var scene = GD.Load<PackedScene>("res://battle/UIScene/Reward/SkillCard.tscn");
+        SkillCard Card(PlayerCharacter owner, SkillID id) {
+            var card = scene.Instantiate<SkillCard>();
+            AddChild(card);
+            var skill = Skill.GetSkill(id);
+            skill.OwnerCharater = owner;
+            card.SetSkill(skill);
+            card.SetPlayableHighlight(true, instant: true);
+            return card;
+        }
+        static bool Orange(SkillCard card) => ((ShaderMaterial)card.CardVisualRoot
+            .GetNode<ColorRect>("PlayableHighlight").Material).GetShaderParameter("enemy_targeted").AsBool();
+        void Intend(SkillID id) {
+            _enemy.Skills = [Skill.GetSkill(id)];
+            _enemy.IntentionIndex = 0;
+            _enemy.CurrentIntentionSkill.OwnerCharater = _enemy;
+            _enemy.CurrentIntentionSkill.LockPreviewTargetsForExecution();
+            _battle.RefreshIncomingDamagePreviewFromSettings();
+        }
+        _battle.SetIncomingDamagePreviewSuppressed(true);
+        var target = _players[0];
+        var other = _players[1];
+        var taunt = new HurtBuff(target, Buff.BuffName.Taunt, 1);
+        target.HurtBuffs.Add(taunt);
+        Intend(SkillID.EvilAttack);
+        var guard = Card(target, SkillID.DissonantField);
+        var otherGuard = Card(other, SkillID.DissonantField);
+        var attack = Card(target, SkillID.BasicAttack);
+        Require(Orange(guard) && !Orange(otherGuard) && !Orange(attack), "only targeted owner's permanent glows orange");
+        RemoveChild(guard);
+        AddChild(guard);
+        target.HurtBuffs.Remove(taunt);
+        taunt = new HurtBuff(other, Buff.BuffName.Taunt, 1);
+        other.HurtBuffs.Add(taunt);
+        Intend(SkillID.EvilAttack);
+        Require(!Orange(guard) && Orange(otherGuard), "retargeting moves the glow");
+        other.HurtBuffs.Remove(taunt);
+        Intend(SkillID.RedHuskAttack);
+        Require(Orange(guard) && Orange(otherGuard) && !Orange(attack), "group attack updates already lit cards");
+        var stun = new SkillBuff(_enemy, Buff.BuffName.Stun, 1);
+        _enemy.SkillBuffs.Add(stun);
+        _battle.RefreshIncomingDamagePreviewFromSettings();
+        Require(!Orange(guard) && !Orange(otherGuard), "stunned attacker clears targets");
+        _enemy.SkillBuffs.Remove(stun);
+        Intend(SkillID.EvilSurvive);
+        Require(!Orange(guard) && !Orange(otherGuard) && guard.IsPlayableHighlightEnabled, "debuff clears orange without hiding glow");
+        guard.Free(); otherGuard.Free(); attack.Free();
+        _enemy.Skills = skills;
+        _enemy.IntentionIndex = previous;
+        _battle.SetIncomingDamagePreviewSuppressed(false);
+        GD.Print("[TurnEndAttackRegression] target highlights PASS");
+    }
+
     private async Task CheckPreview() {
         Require(_players.All(player => !player.SpecialBuffs.Any(buff => buff.ThisBuffName is Buff.BuffName.AttackCount
             or Buff.BuffName.TemporaryAttackCount)), "legacy automatic attack buffs absent");

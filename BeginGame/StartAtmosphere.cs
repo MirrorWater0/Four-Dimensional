@@ -13,12 +13,14 @@ public partial class StartAtmosphere : Control {
     private ImageTexture _streamTexture;
     private readonly Color[] _faceColors = new Color[4];
     private readonly int[,] _faces = new int[24, 4];
-    private readonly int[] _faceOrder = new int[24];
+    private const int FaceCount = 24;
+    private readonly int[] _drawOrder = new int[FaceCount + 32];
+    private readonly float[] _sortDepth = new float[FaceCount + 32];
+    private readonly Vector2[] _reflectionUvs = new Vector2[4];
+    private GradientTexture1D _reflection;
     private readonly Vector2[] _ring = new Vector2[129];
     private readonly (int A, int B)[] _edges = new (int, int)[32];
-    private readonly int[] _edgeOrder = new int[32];
     private readonly Comparison<int> _depthComparison;
-    private readonly Comparison<int> _faceDepthComparison;
     private float _time;
 
     public StartAtmosphere() {
@@ -28,11 +30,9 @@ public partial class StartAtmosphere : Control {
                 int b = a ^ (1 << axis);
                 if (a >= b) continue;
                 _edges[edge] = (a, b);
-                _edgeOrder[edge] = edge;
                 edge++;
             }
         }
-        _depthComparison = (a, b) => EdgeDepth(b).CompareTo(EdgeDepth(a));
         int face = 0;
         for (int axisA = 0; axisA < 4; axisA++) {
             for (int axisB = axisA + 1; axisB < 4; axisB++) {
@@ -43,17 +43,22 @@ public partial class StartAtmosphere : Control {
                     _faces[face, 1] = origin | bitA;
                     _faces[face, 2] = origin | bitA | bitB;
                     _faces[face, 3] = origin | bitB;
-                    _faceOrder[face] = face;
                     face++;
                 }
             }
         }
-        _faceDepthComparison = (a, b) => FaceDepth(b).CompareTo(FaceDepth(a));
+        for (int i = 0; i < _drawOrder.Length; i++)
+            _drawOrder[i] = i;
+        _depthComparison = (a, b) => {
+            int byDepth = _sortDepth[b].CompareTo(_sortDepth[a]);
+            return byDepth != 0 ? byDepth : a.CompareTo(b);
+        };
     }
     public override void _Ready() {
         MouseFilter = MouseFilterEnum.Ignore;
         TextureFilter = TextureFilterEnum.Linear;
         _streamTexture = CreateStreamTexture();
+        _reflection = GlassReflection.CreateTexture();
     }
     public override void _Process(double delta) { _time += (float)delta; QueueRedraw(); }
     private float EdgeDepth(int index) {
@@ -69,8 +74,8 @@ public partial class StartAtmosphere : Control {
         (a, b) = (a * c - b * s, a * s + b * c);
     }
     public override void _Draw() {
-        float scale = Size.Y / 1080f * 0.84f;
-        Vector2 center = Size * new Vector2(0.718f, 0.445f);
+        float scale = Size.Y / 1080f * 0.76f;
+        Vector2 center = Size * new Vector2(0.50f, 0.38f);
         center.Y += Mathf.Sin(_time * 0.33f) * 8f * scale;
         for (int i = 0; i < 16; i++) {
             float x = (i & 1) == 0 ? -1f : 1f, y = (i & 2) == 0 ? -1f : 1f;
@@ -86,30 +91,40 @@ public partial class StartAtmosphere : Control {
             _depths[i] = z;
         }
         DrawProjectionRing(center, scale);
-        DrawCrystalFaces(center, scale);
-        Array.Sort(_edgeOrder, _depthComparison);
-        foreach (int index in _edgeOrder) {
-            var edge = _edges[index];
-            Vector2 a = _points[edge.A], b = _points[edge.B];
-            float front = Mathf.Clamp((1.8f - EdgeDepth(index)) / 3.6f, 0.15f, 1f);
-            Color edgeTint = index % 5 == 0 ? new Color(0.94f, 0.74f, 0.82f)
-                : index % 3 == 0 ? new Color(0.66f, 0.95f, 0.83f) : new Color(0.75f, 0.89f, 0.97f);
-            DrawLine(a, b, new Color(edgeTint, front * 0.06f), 7f * scale, true);
-            DrawLine(a, b, new Color(edgeTint, front * 0.18f), 2.8f * scale, true);
-            DrawLine(a, b, new Color(edgeTint.Lerp(Colors.White, 0.45f), front * 0.9f), 1.05f * scale, true);
-            Vector2 dispersion = (b - a).Orthogonal().Normalized() * 1.6f * scale;
-            DrawLine(a + dispersion, b + dispersion, new Color(edgeTint, front * 0.17f), 0.8f * scale, true);
-            if (index % 4 == 0) {
-                float phase = Mathf.PosMod(_time * 0.12f + index * 0.173f, 1f);
-                DrawEdgeStream(a, b, phase, front, scale);
-            }
-        }
-        for (int i = 0; i < 16; i++) {
-            float alpha = Mathf.Clamp((1.8f - _depths[i]) / 3.6f, 0.15f, 1f);
-            DrawCircle(_points[i], 4.5f * scale, new Color(0.47f, 0.76f, 0.94f, alpha * 0.10f));
-            DrawCircle(_points[i], 1.6f * scale, new Color(0.87f, 0.94f, 1f, alpha), antialiased: true);
+        // Interleave glass and wire so highlights on the back do not sit on top of the front panes.
+        for (int i = 0; i < FaceCount; i++)
+            _sortDepth[i] = FaceDepth(i);
+        for (int i = 0; i < _edges.Length; i++)
+            _sortDepth[FaceCount + i] = EdgeDepth(i);
+        Array.Sort(_drawOrder, _depthComparison);
+        foreach (int item in _drawOrder) {
+            if (item < FaceCount)
+                DrawGlassFace(item, scale);
+            else
+                DrawGlassEdge(item - FaceCount, scale);
         }
     }
+
+    private void DrawGlassEdge(int index, float scale) {
+        var edge = _edges[index];
+        Vector2 a = _points[edge.A], b = _points[edge.B];
+        Vector2 direction = (b - a).Normalized();
+        if (direction == Vector2.Zero) return;
+        float near = Mathf.SmoothStep(-1.9f, 1.55f, -EdgeDepth(index));
+        bool link = (edge.A ^ edge.B) == 8;
+        float strength = (0.21f + near * 0.72f) * (link ? 0.69f : 1f);
+        float incidence = Mathf.Abs(direction.Dot(new Vector2(0.50f, -0.866f)));
+        Color tint = new Color(0.67f, 0.83f, 0.89f).Lerp(new Color(0.98f, 0.94f, 0.91f), incidence * near);
+        // Refraction reads as a fine dark lip adjacent to the lit edge.
+        Vector2 lip = direction.Orthogonal() * (0.9f * scale);
+        DrawLine(a + lip, b + lip, new Color(0.08f, 0.15f, 0.20f, strength * 0.58f), 1.55f * scale, true);
+        DrawLine(a, b, new Color(tint, strength), (0.85f + near * 0.65f) * scale, true);
+        if (link) {
+            float phase = Mathf.PosMod(_time * 0.12f + (edge.A & 3) * 0.19f, 1f);
+            DrawEdgeStream(a, b, phase, near, scale);
+        }
+    }
+
     private static ImageTexture CreateStreamTexture() {
         // One continuous lance: a fading narrow tail, a bright shoulder, and a zero-width tip.
         // Bake the smooth coverage once so moving highlights have no overlapping line caps.
@@ -155,35 +170,34 @@ public partial class StartAtmosphere : Control {
         _streamColors[0] = new Color(1f, 1f, 1f, 0.58f + front * 0.42f);
         DrawPrimitive(_streamQuad, _streamColors, _streamUvs, _streamTexture);
     }
-    private void DrawCrystalFaces(Vector2 center, float scale) {
-        // Sort translucent faces back to front; grazing angles catch more light.
-        Array.Sort(_faceOrder, _faceDepthComparison);
-        Vector3 light = new Vector3(-0.45f, -0.65f, -1f).Normalized();
-        foreach (int index in _faceOrder) {
-            Vector3 a = _vertices[_faces[index, 0]];
-            Vector3 normal = (_vertices[_faces[index, 1]] - a).Cross(_vertices[_faces[index, 3]] - a);
-            if (normal.LengthSquared() < 0.00001f) continue;
-            normal = normal.Normalized();
-            float grazing = Mathf.Pow(1f - Mathf.Abs(normal.Z), 2f);
-            float reflection = Mathf.Pow(Mathf.Abs(normal.Dot(light)), 12f);
-            Color pearl = index % 5 == 0 ? new Color(0.90f, 0.69f, 0.79f)
-                : index % 3 == 0 ? new Color(0.61f, 0.87f, 0.75f) : new Color(0.64f, 0.82f, 0.91f);
-            for (int corner = 0; corner < 4; corner++) {
-                int vertex = _faces[index, corner];
-                _face[corner] = _points[vertex];
-                float height = Mathf.Clamp((_points[vertex].Y - center.Y) / (560f * scale) + 0.5f, 0f, 1f);
-                float sheen = Mathf.Pow(Mathf.Max(0f, 1f - height), 2f);
-                Color tint = pearl.Lerp(new Color(0.98f, 0.97f, 0.92f), sheen * 0.65f + reflection * 0.3f);
-                _faceColors[corner] = new Color(tint, 0.018f + grazing * 0.055f + reflection * 0.12f + sheen * 0.035f);
-            }
-            float area = (_face[1] - _face[0]).Cross(_face[2] - _face[0])
-                + (_face[2] - _face[0]).Cross(_face[3] - _face[0]);
-            if (Mathf.Abs(area) > 0.5f * scale * scale)
-                DrawPolygon(_face, _faceColors);
+    private void DrawGlassFace(int index, float scale) {
+        int first = _faces[index, 0];
+        Vector3 a = _vertices[first];
+        Vector3 normal = (_vertices[_faces[index, 1]] - a).Cross(_vertices[_faces[index, 3]] - a).Normalized();
+        // The 12 faces spanning W are partitions inside the glass.
+        bool partition = (first ^ _faces[index, 2]) >= 8;
+        float grazing = Mathf.Pow(1f - Mathf.Abs(normal.Z), 2f);
+        float depth = Mathf.SmoothStep(-1.7f, 1.4f, -FaceDepth(index));
+        Color glass = new Color(0.64f, 0.78f, 0.82f).Lerp(
+            new Color(0.83f, 0.73f, 0.80f), Mathf.SmoothStep(0.25f, 0.88f, Mathf.Abs(normal.X)));
+        for (int i = 0; i < 4; i++) {
+            int v = _faces[index, i];
+            _face[i] = _points[v];
+            _reflectionUvs[i] = GlassReflection.GetUv(_vertices[v], normal, new Vector3(0f, 0f, -5f));
+            _faceColors[i] = new Color(glass,
+                (0.024f + grazing * 0.065f + depth * 0.020f) * (partition ? 0.43f : 1f));
         }
+        if (Mathf.Abs((_face[2] - _face[0]).Cross(_face[3] - _face[1])) < scale * scale)
+            return;
+        DrawPolygon(_face, _faceColors);
+        if (partition) return;
+        float silvering = 0.26f + depth * 0.31f + grazing * 0.17f;
+        for (int i = 0; i < 4; i++)
+            _faceColors[i] = new Color(1f, 1f, 1f, silvering);
+        DrawPolygon(_face, _faceColors, _reflectionUvs, _reflection);
     }
     private void DrawProjectionRing(Vector2 center, float scale) {
-        Vector2 floor = new(center.X, Size.Y * 0.738f);
+        Vector2 floor = new(center.X, Size.Y * 0.64f);
         for (int i = 0; i < _ring.Length; i++) {
             float angle = i * Mathf.Tau / (_ring.Length - 1);
             _ring[i] = floor + new Vector2(Mathf.Cos(angle) * 325f, Mathf.Sin(angle) * 52f) * scale;

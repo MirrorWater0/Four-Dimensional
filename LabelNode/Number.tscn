@@ -44,6 +44,8 @@ void fragment() {
 shader = SubResource("Shader_80rvk")
 
 [node name="Node2D" type="Node2D" unique_id=209851084]
+z_index = 32
+z_as_relative = false
 script = ExtResource("1_au4bt")
 
 [node name="Label" type="Label" parent="." unique_id=1397386024]

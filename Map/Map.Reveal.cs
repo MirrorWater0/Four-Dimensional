@@ -63,7 +63,8 @@ public partial class Map {
                 _mapRevealTween.TweenMethod(Callable.From<Vector2>(value => ApplyRevealOffset(part, value)),
                     part.AppliedOffset, Vector2.Zero, 0.37f).SetDelay(part.Delay);
         }
-        PlayerResourceState?.RevealPartyLifeBars(_mapRevealTween, 0.15f);
+        if (!HasPendingRewardChoice())
+            PlayerResourceState?.RevealPartyLifeBars(_mapRevealTween, 0.15f);
         _mapRevealTween.Chain().TweenCallback(Callable.From(() => {
             _revealParts.Clear();
             _mapRevealTween = null;
@@ -72,22 +73,26 @@ public partial class Map {
 
     private void StageMapReveal(bool includeRoute = true) {
         if (includeRoute) {
-            Reveal("LevelProgress/RoadConnections", 0f);
             Reveal("LevelProgress/RoadNodes", 0.045f);
         }
         Reveal("UI/SeedLabel", 0.06f);
-        Reveal("PlayerResourceState/ItemsHContainer", 0.06f);
-        Reveal("PlayerResourceState/ElectricityCoin", 0.08f);
-        Reveal("PlayerResourceState/Difficulty", 0.09f);
-        Reveal("PlayerResourceState/StatusPanel", 0.10f);
-        Reveal("PlayerResourceState/RegionLabel", 0.11f);
-        Reveal("PlayerResourceState/MapPeekButton", 0.12f);
-        Reveal("PlayerResourceState/MenuButton", 0.12f);
-        Reveal("PlayerResourceState/TransitionEnergyControl", 0.10f);
-        Reveal("PlayerResourceState/RelicDock", 0.18f, new Vector2(0f, -8f));
+        if (_leavingForBattle || !HasPendingRewardChoice()) {
+            Reveal("PlayerResourceState/ItemsHContainer", 0.06f);
+            Reveal("PlayerResourceState/ElectricityCoin", 0.08f);
+            Reveal("PlayerResourceState/Difficulty", 0.09f);
+            Reveal("PlayerResourceState/StatusPanel", 0.10f);
+            Reveal("PlayerResourceState/RegionLabel", 0.11f);
+            Reveal("PlayerResourceState/MapPeekButton", 0.12f);
+            Reveal("PlayerResourceState/MenuButton", 0.12f);
+            Reveal("PlayerResourceState/TransitionEnergyControl", 0.10f);
+            Reveal("PlayerResourceState/RelicDock", 0.18f, new Vector2(0f, -8f));
+        }
         Reveal("MapLabel/RoadProbabilityPanel", 0.20f, new Vector2(24f, 0f));
         Reveal("UI/RoadAdvanceButton", 0.25f, new Vector2(14f, 0f));
     }
+
+    private static bool HasPendingRewardChoice() =>
+        StarterBonusChoice.ShouldShowPendingChoice() || BossRelicChoice.ShouldShowPendingChoice();
 
     // Capture even controls that are still hidden by battle. Their visibility may be restored
     // later in the same frame, before the reveal clock starts.

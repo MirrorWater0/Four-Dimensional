@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Godot;
 
 /// <summary>
-/// Miniature related-card previews anchored to the hovered <see cref="SkillCard"/> (left side).
+/// Miniature related-card previews anchored to the hovered <see cref="SkillCard"/> and laid out together with its keyword panel.
 /// </summary>
 public partial class SkillRelatedCardPreview : Control
 {
@@ -15,6 +15,7 @@ public partial class SkillRelatedCardPreview : Control
 
     private VBoxContainer _cardColumn;
     private SkillCard _hostCard;
+    private Tip _tip;
     private readonly List<SkillCard> _cards = new();
     private readonly Queue<SkillCard> _cardPool = new();
     private string _activePreviewKey = string.Empty;
@@ -35,9 +36,11 @@ public partial class SkillRelatedCardPreview : Control
     public void ShowPreviews(
         IReadOnlyList<SkillID> skillIds,
         Skill sourceSkill,
-        SkillCard hostCard
+        SkillCard hostCard,
+        Tip tip = null
     )
     {
+        _tip = tip;
         string previewKey = BuildPreviewKey(skillIds, sourceSkill, hostCard);
         if (Visible && _hostCard == hostCard && _activePreviewKey == previewKey)
         {
@@ -85,6 +88,7 @@ public partial class SkillRelatedCardPreview : Control
     public void HidePreviews()
     {
         _hostCard = null;
+        _tip = null;
         _activePreviewKey = string.Empty;
         ReleaseActiveCards();
         Visible = false;
@@ -113,22 +117,45 @@ public partial class SkillRelatedCardPreview : Control
 
         Vector2 viewportSize = viewport.GetVisibleRect().Size;
         Rect2 hostRect = GetControlCanvasRect(_hostCard);
-        float previewScale = GetPreviewScaleForHost(_hostCard);
-        ApplyPreviewScale(previewScale);
-        Vector2 previewSize = GetPreviewSize(previewScale);
-        bool previewsOnRight = HasRightSpace(hostRect, previewSize.X, viewportSize.X);
-        if (!previewsOnRight && !HasLeftSpace(hostRect, previewSize.X))
-            previewsOnRight = hostRect.GetCenter().X <= viewportSize.X * 0.5f;
+        Vector2 available = viewportSize - Vector2.One * (2f * ViewportMargin);
+        Vector2 natural = GetNaturalPreviewSize();
+        float scale = Mathf.Min(GetPreviewScaleForHost(_hostCard), available.Y / natural.Y);
+        float left = hostRect.Position.X - HostGap - ViewportMargin;
+        float right = available.X + ViewportMargin - hostRect.End.X - HostGap;
+        bool hasTip = GodotObject.IsInstanceValid(_tip) && _tip.Visible;
+        Vector2 panel = hasTip ? _tip.PanelSize : Vector2.Zero;
+        bool onRight = right >= natural.X * scale;
+        bool split = hasTip && (onRight && left >= panel.X
+            || left >= natural.X * scale && right >= panel.X);
+        if (split)
+            onRight = onRight && left >= panel.X;
+        else if (hasTip || !onRight)
+            onRight = right >= left;
 
-        Vector2 previewPosition = previewsOnRight
-            ? new Vector2(hostRect.End.X + HostGap, hostRect.Position.Y)
-            : new Vector2(hostRect.Position.X - previewSize.X - HostGap, hostRect.Position.Y);
+        float room = onRight ? right : left;
+        bool stack = hasTip && !split && room < natural.X * scale + HostGap + panel.X;
+        if (stack)
+            scale = Mathf.Min(scale, (available.Y - panel.Y - HostGap) / natural.Y);
+        scale = Mathf.Max(0.1f, Mathf.Min(scale, room / natural.X));
+        ApplyPreviewScale(scale);
+        Vector2 cards = natural * scale;
+        Size = cards;
+        float height = stack ? cards.Y + HostGap + panel.Y : Mathf.Max(cards.Y, panel.Y);
+        float top = ClampVertical(hostRect.Position.Y, height, viewportSize.Y);
+        float SideX(bool rightSide, float width) => rightSide
+            ? hostRect.End.X + HostGap : hostRect.Position.X - HostGap - width;
+        float x = SideX(onRight, cards.X);
+        GlobalPosition = new Vector2(ClampHorizontal(x, cards.X, viewportSize.X), top).Round();
+        if (!hasTip)
+            return;
 
-        previewPosition.Y = ClampVertical(previewPosition.Y, previewSize.Y, viewportSize.Y);
-        GlobalPosition = new Vector2(
-            ClampHorizontal(previewPosition.X, previewSize.X, viewportSize.X),
-            previewPosition.Y
-        );
+        float panelX = split ? SideX(!onRight, panel.X)
+            : stack ? SideX(onRight, panel.X)
+            : onRight ? x + cards.X + HostGap : x - HostGap - panel.X;
+        float panelY = stack ? top + cards.Y + HostGap : top;
+        _tip.FollowMouse = false;
+        _tip.Position = new Vector2(ClampHorizontal(panelX, panel.X, viewportSize.X),
+            ClampVertical(panelY, panel.Y, viewportSize.Y)).Round();
     }
 
     private static Rect2 GetControlCanvasRect(Control control)
@@ -171,7 +198,7 @@ public partial class SkillRelatedCardPreview : Control
         _cardColumn.Scale = targetScale;
     }
 
-    private Vector2 GetPreviewSize(float previewScale)
+    private Vector2 GetNaturalPreviewSize()
     {
         float maxWidth = 0f;
         float totalHeight = 0f;
@@ -185,16 +212,9 @@ public partial class SkillRelatedCardPreview : Control
         }
 
         Vector2 unscaledSize = new(maxWidth, totalHeight);
-        Size = unscaledSize * previewScale;
         _cardColumn.Size = unscaledSize;
-        return Size;
+        return unscaledSize;
     }
-
-    private bool HasRightSpace(Rect2 hostRect, float previewWidth, float viewportWidth) =>
-        hostRect.End.X + HostGap + previewWidth <= viewportWidth - ViewportMargin;
-
-    private bool HasLeftSpace(Rect2 hostRect, float previewWidth) =>
-        hostRect.Position.X - HostGap - previewWidth >= ViewportMargin;
 
     private float ClampVertical(float y, float height, float viewportHeight)
     {

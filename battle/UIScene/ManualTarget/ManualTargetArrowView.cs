@@ -1,393 +1,118 @@
 using Godot;
 
-public partial class ManualTargetArrowView : Control
-{
-    private static readonly Shader TipShader = GD.Load<Shader>(
-        "res://shader/UI/ManualTargetArrowTip.gdshader"
-    );
+public partial class ManualTargetArrowView : Control {
+    [Export] public Color ArrowColor { get; set; } = new(0.64f, 0.89f, 1f);
+    [Export] public Color FriendlyColor { get; set; } = new(0.49f, 0.96f, 0.79f);
+    [Export] public float CurveLift { get; set; } = 115f;
+    [Export] public Vector2 HeadSize { get; set; } = new(39f, 29f);
+    [Export] public float HeadDefaultScale { get; set; } = 1f;
+    [Export] public float HeadHoverScale { get; set; } = 1.13f;
 
-    [Export]
-    public Color ArrowColor { get; set; } = new(0.76f, 0.95f, 1f, 0.96f);
-
-    [Export]
-    public Color ShadowColor { get; set; } = new(0.01f, 0.04f, 0.06f, 0.78f);
-
-    [Export]
-    public float ArrowWidth { get; set; } = 6f;
-
-    [Export]
-    public float ArrowEndWidthScale { get; set; } = 1.8f;
-
-    [Export]
-    public float ShadowWidth { get; set; } = 11f;
-
-    [Export]
-    public float CurveLift { get; set; } = 96f;
-
-    [Export]
-    public int PointCount { get; set; } = 24;
-
-    [Export]
-    public Vector2 HeadSize { get; set; } = new(34f, 28f);
-
-    [Export]
-    public Vector2 TailSize { get; set; } = new(24f, 16f);
-
-    [Export]
-    public float HeadDistanceScaleStart { get; set; } = 0.85f;
-
-    [Export]
-    public float HeadDistanceScaleEnd { get; set; } = 1.35f;
-
-    [Export]
-    public float HeadDistanceScaleRange { get; set; } = 520f;
-
-    [Export]
-    public float HeadShaftInset { get; set; } = 8f;
-
-    [Export]
-    public float TailShaftInset { get; set; } = 14f;
-
-    [Export(PropertyHint.Range, "0,0.35,0.005")]
-    public float TipOutlineWidth { get; set; } = 0.11f;
-
-    [Export(PropertyHint.Range, "0,0.08,0.001")]
-    public float TipEdgeSoftness { get; set; } = 0.01f;
-
-    public float HeadDefaultScale { get; set; } = 1f;
-    public float HeadHoverScale { get; set; } = 1.12f;
-
-    private ColorRect HeadTip => field ??= GetNodeOrNull<ColorRect>("HeadTip");
-    private ColorRect TailTip => field ??= GetNodeOrNull<ColorRect>("TailTip");
-    private ShaderMaterial _headTipMaterial;
-    private ShaderMaterial _tailTipMaterial;
+    private Line2D ThreadLine => field ??= GetNode<Line2D>("Thread");
+    private ColorRect HeadTip => field ??= GetNode<ColorRect>("HeadTip");
+    private ColorRect TailTip => field ??= GetNode<ColorRect>("TailTip");
+    private ShaderMaterial ThreadMaterial => field ??= (ShaderMaterial)ThreadLine.Material;
+    private readonly Vector2[] _points = new Vector2[49];
     private Tween _headTipScaleTween;
     private float _headTipScale = 1f;
-    private Vector2[] _lastPoints = System.Array.Empty<Vector2>();
-    private Vector2[] _shaftPoints = System.Array.Empty<Vector2>();
-    private int _shaftPointCount;
-    private bool _curveDirty = true;
-    private bool _hasEndpointGeometry;
+    private float _length;
+    private Vector2 _headDirection = Vector2.Up;
 
     public Vector2 StartPosition { get; private set; }
     public Vector2 EndPosition { get; private set; }
     public Vector2 StartTangent { get; private set; } = Vector2.Right;
     public Vector2 EndTangent { get; private set; } = Vector2.Right;
 
-    public override void _Ready()
-    {
+    public override void _Ready() {
         MouseFilter = MouseFilterEnum.Ignore;
-        ConfigureTipNode(HeadTip, ref _headTipMaterial);
-        ConfigureTipNode(TailTip, ref _tailTipMaterial);
-        SetTipsVisible(false);
+        ThreadLine.Hide();
+        HeadTip.Hide();
+        TailTip.Hide();
+        SetHeadHighlighted(false);
     }
 
-    public void SetHeadHighlighted(bool highlighted)
-    {
-        float targetScale = highlighted ? HeadHoverScale : HeadDefaultScale;
+    public void SetHeadHighlighted(bool highlighted, bool friendly = false) {
+        Color tint = highlighted && friendly ? FriendlyColor : ArrowColor;
+        ThreadMaterial.SetShaderParameter("fill_color", tint);
+        ThreadMaterial.SetShaderParameter("locked", highlighted);
+        ((ShaderMaterial)HeadTip.Material).SetShaderParameter("fill_color", tint);
+        ((ShaderMaterial)TailTip.Material).SetShaderParameter("fill_color", tint);
+
         _headTipScaleTween?.Kill();
         _headTipScaleTween = null;
-
-        if (!highlighted || !IsInsideTree())
-        {
-            SetHeadTipScale(targetScale);
+        if (!highlighted || !IsInsideTree()) {
+            SetHeadTipScale(highlighted ? HeadHoverScale : HeadDefaultScale);
             return;
         }
-
         _headTipScaleTween = CreateTween();
-        _headTipScaleTween
-            .TweenMethod(Callable.From<float>(SetHeadTipScale), _headTipScale, targetScale, 0.16f)
-            .SetEase(Tween.EaseType.Out)
-            .SetTrans(Tween.TransitionType.Cubic);
+        _headTipScaleTween.TweenMethod(Callable.From<float>(SetHeadTipScale), _headTipScale, HeadHoverScale, 0.16f)
+            .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
     }
 
-    public void SetEndpoints(
-        Vector2 startPosition,
-        Vector2 endPosition,
-        Vector2? startTangent = null,
-        Vector2? endTangent = null
-    )
-    {
-        Vector2 resolvedStartTangent = GetSafeDirection(
-            startTangent ?? endPosition - startPosition,
-            Vector2.Right
-        );
-        Vector2 resolvedEndTangent = GetSafeDirection(
-            endTangent ?? endPosition - startPosition,
-            resolvedStartTangent
-        );
-        if (
-            _hasEndpointGeometry
-            && StartPosition.DistanceSquaredTo(startPosition) < 0.01f
-            && EndPosition.DistanceSquaredTo(endPosition) < 0.01f
-            && StartTangent.DistanceSquaredTo(resolvedStartTangent) < 0.0001f
-            && EndTangent.DistanceSquaredTo(resolvedEndTangent) < 0.0001f
-        )
-        {
+    public void SetEndpoints(Vector2 startPosition, Vector2 endPosition,
+        Vector2 startTangent = default, Vector2 endTangent = default) {
+        Vector2 chord = endPosition - startPosition;
+        Vector2 direction = chord.Normalized();
+        Vector2 start = startTangent.IsZeroApprox() ? direction : startTangent.Normalized();
+        Vector2 end = endTangent.IsZeroApprox() ? direction : endTangent.Normalized();
+        if (StartPosition.IsEqualApprox(startPosition) && EndPosition.IsEqualApprox(endPosition)
+            && StartTangent.IsEqualApprox(start) && EndTangent.IsEqualApprox(end))
             return;
-        }
 
         StartPosition = startPosition;
         EndPosition = endPosition;
-        StartTangent = resolvedStartTangent;
-        EndTangent = resolvedEndTangent;
-        _hasEndpointGeometry = true;
-        _curveDirty = true;
-        if (EndPosition.DistanceSquaredTo(StartPosition) < 9f)
-        {
-            ClearPointBuffers();
-            SetTipsVisible(false);
-            QueueRedraw();
+        StartTangent = start;
+        EndTangent = end;
+        float distance = chord.Length();
+        if (distance < 3f) {
+            // A zero pair clears the picker. At a card's socket keep the cursor visible.
+            _length = startPosition == Vector2.Zero && endPosition == Vector2.Zero ? 0f : 1f;
+            ThreadLine.Hide();
+            TailTip.Hide();
+            HeadTip.Visible = _length > 0f;
+            SetHeadTipScale(_headTipScale);
             return;
         }
 
-        EnsureCurveGeometry();
-        UpdateTipNodes();
-        QueueRedraw();
-    }
-
-    public override void _Draw()
-    {
-        if (!Visible)
-            return;
-
-        Vector2 delta = EndPosition - StartPosition;
-        if (delta.LengthSquared() < 9f)
-        {
-            SetTipsVisible(false);
-            return;
+        // Blend back toward the chord when aiming behind the source to avoid a loop.
+        float handle = Mathf.Min(distance * 0.37f, 280f);
+        Vector2 lift = Vector2.Up * Mathf.Min(CurveLift, distance * 0.21f) * Mathf.Abs(direction.X);
+        float departure = Mathf.SmoothStep(-0.55f, 0.55f, start.Dot(direction));
+        Vector2 a = startPosition + direction.Lerp(start, departure) * handle + lift * 0.55f;
+        Vector2 b = endPosition - direction.Lerp(end, Mathf.Max(0f, end.Dot(direction))) * handle + lift;
+        _length = 0f;
+        _points[0] = startPosition;
+        for (int i = 1; i < _points.Length; i++) {
+            float t = (float)i / (_points.Length - 1);
+            _points[i] = startPosition.BezierInterpolate(a, b, endPosition, t);
+            _length += _points[i - 1].DistanceTo(_points[i]);
         }
 
-        EnsureCurveGeometry();
-        if (_shaftPointCount < 2)
-        {
-            SetTipsVisible(false);
-            return;
-        }
-
-        DrawTaperedShaft(ShadowColor, ShadowWidth);
-        DrawTaperedShaft(ArrowColor, ArrowWidth);
-        UpdateTipNodes();
+        // Stretch UVs follow arc length. The shader moves the crystals even with a stationary pointer.
+        ThreadLine.Points = _points;
+        ThreadMaterial.SetShaderParameter("path_length", _length);
+        TailTip.Position = startPosition - TailTip.Size * 0.5f;
+        _headDirection = (_points[^1] - _points[^2]).Normalized();
+        SetHeadTipScale(_headTipScale);
     }
 
-    private void DrawTaperedShaft(Color color, float baseWidth)
-    {
-        for (int i = 1; i < _shaftPointCount; i++)
-        {
-            float progress = i / (float)(_shaftPointCount - 1);
-            float widthScale = Mathf.Lerp(0.55f, ArrowEndWidthScale, progress);
-            DrawLine(_shaftPoints[i - 1], _shaftPoints[i], color, baseWidth * widthScale, true);
-        }
-    }
-
-    private void GetCurveControls(
-        Vector2 start,
-        Vector2 end,
-        out Vector2 controlA,
-        out Vector2 controlB
-    )
-    {
-        float distance = start.DistanceTo(end);
-        float handleLength = Mathf.Clamp(distance * 0.38f, 48f, 260f);
-        Vector2 lift = new(0f, -Mathf.Min(CurveLift, distance * 0.28f));
-        controlA = start + StartTangent * handleLength + lift * 0.35f;
-        controlB = end - EndTangent * handleLength + lift * 0.35f;
-    }
-
-    private void EnsureCurveGeometry()
-    {
-        int expectedPointCount = Mathf.Max(4, PointCount);
-        if (!_curveDirty && _lastPoints.Length == expectedPointCount)
-            return;
-
-        GetCurveControls(StartPosition, EndPosition, out Vector2 controlA, out Vector2 controlB);
-        int pointCount = BuildCurvePoints(StartPosition, controlA, controlB, EndPosition);
-        _shaftPointCount = BuildInsetShaftPoints(pointCount);
-        _curveDirty = false;
-    }
-
-    private int BuildCurvePoints(Vector2 start, Vector2 controlA, Vector2 controlB, Vector2 end)
-    {
-        int count = Mathf.Max(4, PointCount);
-        EnsurePointBuffers(count);
-        for (int i = 0; i < count; i++)
-        {
-            float t = i / (float)(count - 1);
-            _lastPoints[i] = CubicBezier(start, controlA, controlB, end, t);
-        }
-
-        return count;
-    }
-
-    private static Vector2 CubicBezier(
-        Vector2 a,
-        Vector2 b,
-        Vector2 c,
-        Vector2 d,
-        float t
-    )
-    {
-        float inv = 1f - t;
-        return a * (inv * inv * inv)
-            + b * (3f * inv * inv * t)
-            + c * (3f * inv * t * t)
-            + d * (t * t * t);
-    }
-
-    private static Vector2 GetSafeDirection(Vector2 value, Vector2 fallback)
-    {
-        if (value.LengthSquared() >= 0.01f)
-            return value.Normalized();
-
-        if (fallback.LengthSquared() >= 0.01f)
-            return fallback.Normalized();
-
-        return Vector2.Right;
-    }
-
-    private int BuildInsetShaftPoints(int pointCount)
-    {
-        if (pointCount < 2)
-            return 0;
-
-        for (int i = 0; i < pointCount; i++)
-            _shaftPoints[i] = _lastPoints[i];
-
-        _shaftPoints[0] = MovePointAlongSegment(_shaftPoints[0], _shaftPoints[1], TailShaftInset);
-        int last = pointCount - 1;
-        _shaftPoints[last] = MovePointAlongSegment(
-            _shaftPoints[last],
-            _shaftPoints[last - 1],
-            HeadShaftInset
-        );
-        return pointCount;
-    }
-
-    private void EnsurePointBuffers(int count)
-    {
-        if (_lastPoints.Length != count)
-            _lastPoints = new Vector2[count];
-        if (_shaftPoints.Length != count)
-            _shaftPoints = new Vector2[count];
-    }
-
-    private void ClearPointBuffers()
-    {
-        _lastPoints = System.Array.Empty<Vector2>();
-        _shaftPoints = System.Array.Empty<Vector2>();
-        _shaftPointCount = 0;
-        _curveDirty = true;
-    }
-
-    private static Vector2 MovePointAlongSegment(Vector2 point, Vector2 toward, float distance)
-    {
-        Vector2 direction = toward - point;
-        if (direction.LengthSquared() < 0.01f || distance <= 0f)
-            return point;
-
-        return point + direction.Normalized() * distance;
-    }
-
-    private void ConfigureTipNode(ColorRect tip, ref ShaderMaterial material)
-    {
-        if (tip == null)
-            return;
-
-        tip.MouseFilter = MouseFilterEnum.Ignore;
-        if (tip == HeadTip)
-            tip.ZIndex = 1;
-        tip.PivotOffset = tip.Size * 0.5f;
-        material = tip.Material as ShaderMaterial;
-        if (material == null)
-        {
-            material = new ShaderMaterial { Shader = TipShader };
-            tip.Material = material;
-        }
-        else
-        {
-            material = material.Duplicate() as ShaderMaterial;
-            tip.Material = material;
-        }
-
-        ApplyTipShaderParameters(material);
-    }
-
-    private void UpdateTipNodes()
-    {
-        if (_lastPoints.Length < 2)
-        {
-            SetTipsVisible(false);
-            return;
-        }
-
-        ApplyTipShaderParameters(_headTipMaterial);
-        ApplyTipShaderParameters(_tailTipMaterial);
-        float arrowLength = StartPosition.DistanceTo(EndPosition);
-        float distanceScale = Mathf.Lerp(
-            HeadDistanceScaleStart,
-            HeadDistanceScaleEnd,
-            Mathf.Clamp(arrowLength / Mathf.Max(1f, HeadDistanceScaleRange), 0f, 1f)
-        );
-        PositionTip(
-            HeadTip,
-            _lastPoints[^2],
-            _lastPoints[^1],
-            HeadSize,
-            distanceScale * _headTipScale
-        );
-        PositionTip(TailTip, _lastPoints[1], _lastPoints[0], TailSize, 1f);
-    }
-
-    private void PositionTip(
-        ColorRect tip,
-        Vector2 beforeEnd,
-        Vector2 end,
-        Vector2 size,
-        float scaleMultiplier
-    )
-    {
-        if (tip == null)
-            return;
-
-        Vector2 scaledSize = size * Mathf.Max(0.01f, scaleMultiplier);
-        Vector2 direction = end - beforeEnd;
-        if (direction.LengthSquared() < 0.01f || scaledSize.X <= 0f || scaledSize.Y <= 0f)
-        {
-            tip.Visible = false;
-            return;
-        }
-
-        tip.Visible = Visible;
-        tip.Size = scaledSize;
-        tip.PivotOffset = scaledSize * 0.5f;
-        direction = direction.Normalized();
-        tip.Position = end - scaledSize * 0.5f - direction * scaledSize.X * 0.5f;
-        tip.Rotation = direction.Angle();
-    }
-
-    private void SetHeadTipScale(float scale)
-    {
+    private void SetHeadTipScale(float scale) {
         _headTipScale = scale;
-        UpdateTipNodes();
-        QueueRedraw();
-    }
-
-    private void SetTipsVisible(bool visible)
-    {
-        if (HeadTip != null)
-            HeadTip.Visible = visible;
-        if (TailTip != null)
-            TailTip.Visible = visible;
-    }
-
-    private void ApplyTipShaderParameters(ShaderMaterial material)
-    {
-        if (material == null)
+        if (_length <= 0f)
             return;
 
-        material.SetShaderParameter("fill_color", ArrowColor);
-        material.SetShaderParameter("outline_color", ShadowColor);
-        material.SetShaderParameter("outline_width", TipOutlineWidth);
-        material.SetShaderParameter("edge_softness", TipEdgeSoftness);
+        Vector2 size = HeadSize * scale * Mathf.Lerp(0.8f, 1.08f, Mathf.SmoothStep(40f, 560f, _length));
+        // The right edge is the cursor hotspot, including throughout the lock-on tween.
+        HeadTip.Size = size;
+        HeadTip.PivotOffset = new Vector2(size.X, size.Y * 0.5f);
+        HeadTip.Position = EndPosition - HeadTip.PivotOffset;
+        HeadTip.Rotation = _headDirection.Angle();
+        HeadTip.Show();
+
+        float reveal = Mathf.SmoothStep(5f, 38f, _length - size.X);
+        ThreadLine.Visible = TailTip.Visible = reveal > 0f;
+        TailTip.SelfModulate = new Color(Colors.White, reveal);
+        ThreadMaterial.SetShaderParameter("head_length", size.X);
+        ThreadMaterial.SetShaderParameter("reveal", reveal);
     }
 }

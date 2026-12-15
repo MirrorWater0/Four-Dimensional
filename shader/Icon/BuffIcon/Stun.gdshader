@@ -18,6 +18,9 @@ uniform float rotation_offset : hint_range(0.0, 6.283) = 0.0;
 uniform float spin_speed : hint_range(-10.0, 10.0) = 0.0;     
 
 
+uniform float outline_width : hint_range(0.0, 0.2) = 0.0;
+uniform vec4 outline_color : source_color = vec4(0.063, 0.082, 0.122, 1.0);
+
 void fragment() {
     // 1. 坐标系映射与抗锯齿
     vec2 p = (UV - 0.5) * 2.0;
@@ -90,6 +93,8 @@ void fragment() {
     }
 
     // 5. 抗锯齿输出
-    float alpha = smoothstep(aa, -aa, min_d);
-    COLOR *= vec4(color.rgb, color.a * alpha);
+    float ink = 1.0 - smoothstep(-aa, aa, min_d);
+    float outer = 1.0 - smoothstep(-aa, aa, min_d - outline_width);
+    float fill_ratio = ink / max(outer, 0.0001);
+    COLOR *= vec4(mix(outline_color.rgb, color.rgb, fill_ratio), color.a * outer);
 }

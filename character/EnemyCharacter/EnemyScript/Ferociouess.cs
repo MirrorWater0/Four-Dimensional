@@ -42,7 +42,7 @@ public partial class FerociouessRegedit : EnemyRegedit
     {
         CharacterName = "Ferociouess";
         PortaitPath = "res://asset/EnemyCharater/Ferociouess.png";
-        CharacterScene = GD.Load<PackedScene>("res://character/EnemyCharacter/Ferociouess.tscn");
+        CharacterScenePath = "res://character/EnemyCharacter/Ferociouess.tscn";
         SkillIDs = [SkillID.FerociouessAttack, SkillID.FerociouessSurvive];
         // 冲击后免疫并施加易伤，下一步狂暴兑现压力。
         IntentionCycle = [SkillID.FerociouessAttack, SkillID.FerociouessSurvive, SkillID.FerociouessSpecial, random];

@@ -2,10 +2,30 @@ using Godot;
 
 public partial class EchoSpecialSkill : Node { }
 
+public partial class EchoBasicSpecial : Skill
+{
+    public override SkillTypes SkillType => SkillTypes.Special;
+
+    public override string SkillName { get; set; } =
+        I18n.Tr("skill.echo_basic_special.name", "解离");
+
+    protected override SkillPlan BuildPlan()
+    {
+        return new SkillPlan(
+            this,
+            ApplyBuffHostile(
+                Buff.BuffName.Weaken,
+                V("WeakenStacks"),
+                HostileTargetReference.All
+            )
+        );
+    }
+}
+
 public partial class FinalResonance : Skill
 {
     public override SkillRarity Rarity => SkillRarity.Uncommon;
-
+    public override bool RetainsAtTurnEndInHand => true;
     public override SkillTypes SkillType => SkillTypes.Special;
 
     public override string SkillName { get; set; } =
@@ -104,7 +124,7 @@ public partial class HarmonicBarrier : Skill
     private int DamageImmuneStacks => V(nameof(DamageImmuneStacks));
 
     public override SkillTypes SkillType => SkillTypes.Special;
-
+    public override SkillRarity Rarity => SkillRarity.Uncommon;
     public override string SkillName { get; set; } = "和声屏障";
 
     protected override SkillPlan BuildPlan()
@@ -115,6 +135,25 @@ public partial class HarmonicBarrier : Skill
                 buffName: Buff.BuffName.DamageImmune,
                 stacks: DamageImmuneStacks,
                 target: TargetReference.All
+            )
+        );
+    }
+}
+
+public partial class SoundBarrier : Skill
+{
+    public override string SkillName { get; set; } = "音墙";
+
+    public override SkillTypes SkillType => SkillTypes.Special;
+
+    protected override SkillPlan BuildPlan()
+    {
+        return new SkillPlan(
+            this,
+            AddCardsToHandStep(
+                SkillID.DefenceFocus,
+                V("DefenceFocusCount"),
+                TargetReference.ManualFriendly
             )
         );
     }

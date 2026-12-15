@@ -164,7 +164,6 @@ public partial class CharacterControl
 
         if (_discardSelectionSkills.Contains(skill))
         {
-            BattleNode?.RecordDecision("unpick-hand", index, skill);
             _ = MoveDiscardSelectionCardBackAsync(skill, animateBack: true);
             ArrangeDiscardSelectionSelectedCards();
             RequestTurnUiRefresh(refreshHover: true);
@@ -208,7 +207,7 @@ public partial class CharacterControl
         if (!_isDiscardSelectionActive || _isDiscardSelectionCompleting)
             return;
 
-        BattleNode?.RecordDecision("confirm-hand");
+        if (BattleNode?.IsRecordingActions == true) BattleNode.RecordDecision("hand-choice", picks: _discardSelectionSkills.ConvertAll(s => s.BattleCardInstanceId).ToArray());
         _isDiscardSelectionCompleting = true;
         DisableDiscardSelectionCardInputForResolution();
         HideDiscardSelectionScreenMask();
@@ -300,7 +299,6 @@ public partial class CharacterControl
         if (skill == null || !IsCardIndexValid(index))
             return;
 
-        BattleNode?.RecordDecision("pick-hand", index, skill);
         _discardSelectionOriginalHandIndexes[skill] = index;
         if (!_discardSelectionSkills.Contains(skill))
             _discardSelectionSkills.Add(skill);
@@ -1508,7 +1506,7 @@ public partial class CharacterControl
 
                 KillDiscardSelectionArrangeTween(entry.Card);
                 entry.Card.ZIndex = PlayedCardZIndex + order + 1;
-                entry.Card.PlayExhaustEffectAtCurrentVisualTransform(CardPlayVanishDuration);
+                entry.Card.PlayExhaustEffectAtCurrentVisualTransform(CardPlayVanishDuration, playSound: !playedAny);
                 playedAny = true;
                 order++;
             }

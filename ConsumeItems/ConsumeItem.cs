@@ -323,41 +323,26 @@ public partial class ConsumeItem
         };
     }
 
-    public static void ConfigureIcon(ColorRect icon, ItemID itemId)
-    {
-        if (icon == null)
-            return;
+    internal const string ModelName = "ItemModel";
 
-        string shaderPath = GetItemShaderPath(itemId);
-        if (string.IsNullOrWhiteSpace(shaderPath))
-        {
-            icon.Material = null;
-            return;
+    public static void ConfigureIcon(ColorRect icon, ItemID itemId) {
+        if (icon == null) return;
+        // Replay slots can be rebound to a different item without replacing their host.
+        if (icon.GetNodeOrNull<TextureRect>(ModelName) is { } old) {
+            icon.RemoveChild(old);
+            old.QueueFree();
         }
-
-        var shader = GD.Load<Shader>(shaderPath);
-        icon.Material = shader == null ? null : new ShaderMaterial { Shader = shader };
-    }
-
-    private static string GetItemShaderPath(ItemID itemId)
-    {
-        return itemId switch
-        {
-            ItemID.Health => "res://shader/Icon/BuffIcon/Rebirth.gdshader",
-            ItemID.Guard => "res://shader/Icon/ComsumeItems/GuardItem.gdshader",
-            ItemID.Fury => "res://shader/Icon/ComsumeItems/FuryItem.gdshader",
-            ItemID.Haste => "res://shader/Icon/ComsumeItems/HasteItem.gdshader",
-            ItemID.Vitality => "res://shader/Icon/ComsumeItems/VitalityItem.gdshader",
-            ItemID.Explosion => "res://shader/Icon/ComsumeItems/ExplosionItem.gdshader",
-            ItemID.ElectromagneticInterference =>
-                "res://shader/Icon/ComsumeItems/ElectromagneticInterferenceItem.gdshader",
-            ItemID.SpaceOscillation =>
-                "res://shader/Icon/ComsumeItems/SpaceOscillationItem.gdshader",
-            ItemID.StreamingTransmission =>
-                "res://shader/Icon/ComsumeItems/StreamingTransmissionItem.gdshader",
-            ItemID.Battery => "res://shader/Icon/ComsumeItems/BatteryItem.gdshader",
-            _ => null,
+        icon.Material = null;
+        icon.Color = Colors.Transparent;
+        if (!ItemConfigs.ContainsKey(itemId)) return;
+        var art = new TextureRect {
+            Name = ModelName, MouseFilter = Control.MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
         };
+        icon.AddChild(art);
+        art.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        art.Texture = ItemModel.CreateTexture(art, itemId);
     }
 
     public static int GetItemValue(ItemID itemId)
@@ -467,7 +452,7 @@ public partial class ConsumeItem
         }
     }
 
-    private static void PlayExplosionItemVfx(Character target)
+    internal static void PlayExplosionItemVfx(Character target)
     {
         if (
             target == null

@@ -1,0 +1,350 @@
+{
+  "29": {
+    "inputs": {
+      "filename_prefix": "Echo_01_Identity",
+      "images": [
+        "54",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "第一遍 · 保存人物底稿",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "53": {
+    "inputs": {
+      "seed": 1088049369132323,
+      "steps": 8,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": [
+        "79",
+        0
+      ],
+      "positive": [
+        "84",
+        0
+      ],
+      "negative": [
+        "85",
+        0
+      ],
+      "latent_image": [
+        "82",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "第一遍 · 人物一致性采样",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "54": {
+    "inputs": {
+      "samples": [
+        "53",
+        0
+      ],
+      "vae": [
+        "57",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE 解码",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "55": {
+    "inputs": {
+      "unet_name": "krea2_turbo_fp8_scaled.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Krea 2 Turbo 基础权重 / FP8 Scaled",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "56": {
+    "inputs": {
+      "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
+      "type": "krea2",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Krea 2 图文编码器",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "57": {
+    "inputs": {
+      "vae_name": "qwen_image_vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Qwen Image VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "71": {
+    "inputs": {
+      "lora_name": "krea2_identity_edit_v2_r128.safetensors",
+      "strength_model": 0.6000000000000001,
+      "model": [
+        "55",
+        0
+      ]
+    },
+    "class_type": "LoraLoaderModelOnly",
+    "_meta": {
+      "title": "角色保真权重 / Identity Edit V2 r128",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "72": {
+    "inputs": {
+      "image": "8222e33ac5f586692fef886417d2ca053be6b4a3fd695906b75f28ab5564ac63.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "1. 人物原图 / Echo.png",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "73": {
+    "inputs": {
+      "pixels": [
+        "72",
+        0
+      ],
+      "vae": [
+        "57",
+        0
+      ]
+    },
+    "class_type": "VAEEncode",
+    "_meta": {
+      "title": "人物原图 VAE 编码",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "79": {
+    "inputs": {
+      "ref_boost": 1.25,
+      "ref_boost_a": 1,
+      "fit_mode": "fit",
+      "ref_position": "beside (right of target)",
+      "ref_position_a": "aligned (trained)",
+      "model": [
+        "71",
+        0
+      ],
+      "source_latent": [
+        "73",
+        0
+      ],
+      "vae": [
+        "57",
+        0
+      ],
+      "source_image": [
+        "72",
+        0
+      ],
+      "target_latent": [
+        "82",
+        0
+      ]
+    },
+    "class_type": "Krea2EditModelPatch",
+    "_meta": {
+      "title": "3. 人物特征注入 / Identity Edit V2",
+      "cnr_id": "comfyui-krea2edit",
+      "aux_id": "lbouaraba/comfyui-krea2edit",
+      "ver": "2.0.0"
+    }
+  },
+  "82": {
+    "inputs": {
+      "width": 720,
+      "height": 1360,
+      "batch_size": 1
+    },
+    "class_type": "EmptySD3LatentImage",
+    "_meta": {
+      "title": "竖版尺寸 / 720 × 1360",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "84": {
+    "inputs": {
+      "prompt": "A full-body anime illustration of Echo, the same woman in the reference image. Preserve her delicate facial features, pale violet eyes, very long silver-white hair, angular black feathered headpiece, and original black and muted violet gown with detached sleeves, thin red cords, dark stockings, and black heels.\n\nEcho lowers herself into a one-knee crouch in a shallow reflecting pool inside a quiet stone hall. Her left foot is planted flat in front of her, with her left knee raised and her right knee resting just beneath the water. Her left hand gathers the trailing skirt beside her hip while the fingertips of her right hand gently touch the surface. Her torso leans forward over the raised knee. She lifts her eyes toward the camera, her expression calm and focused.\n\nPlace the camera just above the water in a low three-quarter view. The touching hand and its spreading ripples occupy the lower-right foreground, with Echo’s face near the upper center. Her silver hair sweeps back toward the left, and the dark skirt train fans out across the water behind her. Keep the face, headpiece, and touching hand clearly visible against the open space of the pool.",
+      "grounding_px": 768,
+      "system_prompt": "",
+      "clip": [
+        "56",
+        0
+      ],
+      "image": [
+        "72",
+        0
+      ]
+    },
+    "class_type": "Krea2EditGroundedEncode",
+    "_meta": {
+      "title": "第一遍 · 人物、动作和构图",
+      "cnr_id": "comfyui-krea2edit",
+      "aux_id": "lbouaraba/comfyui-krea2edit",
+      "ver": "2.0.0"
+    }
+  },
+  "85": {
+    "inputs": {
+      "prompt": "",
+      "grounding_px": 768,
+      "system_prompt": "",
+      "clip": [
+        "56",
+        0
+      ],
+      "image": [
+        "72",
+        0
+      ]
+    },
+    "class_type": "Krea2EditGroundedEncode",
+    "_meta": {
+      "title": "空负向参考编码",
+      "cnr_id": "comfyui-krea2edit",
+      "aux_id": "lbouaraba/comfyui-krea2edit",
+      "ver": "2.0.0"
+    }
+  },
+  "107": {
+    "inputs": {
+      "lora_name": "kazutake-hazano_k2_v1.safetensors",
+      "strength_model": 0.99,
+      "model": [
+        "55",
+        0
+      ]
+    },
+    "class_type": "LoraLoaderModelOnly",
+    "_meta": {
+      "title": "第二遍 · Kazutake 画风",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "108": {
+    "inputs": {
+      "text": "4x0style. Repaint the existing anime illustration while preserving the character’s facial features, expression, body proportions, pose, hair silhouette, costume design, accessories, and base colors. Keep the camera angle, framing, and placement of the main elements. Follow the existing contours and fabric folds.\n\nRelight the scene with a broad, diffused ivory key light from the upper left and soft cool-gray reflected light on the shadow side. Repaint the highlights and cast shadows to match the new light direction. Use gentle transitions on the skin, fine highlights that follow the hair strands, and deeper contact shadows inside overlapping fabric folds. Give matte cloth broad, soft shading and satin narrow, subdued highlights. Keep the overall palette softly colored and restrained.",
+      "clip": [
+        "56",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "第二遍 · 固定柔光淡彩提示词",
+      "cnr_id": "comfy-core"
+    }
+  },
+  "109": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "56",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "第二遍 · 空负向提示词",
+      "cnr_id": "comfy-core"
+    }
+  },
+  "110": {
+    "inputs": {
+      "seed": 1088049369132323,
+      "steps": 8,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 0.35,
+      "model": [
+        "107",
+        0
+      ],
+      "positive": [
+        "108",
+        0
+      ],
+      "negative": [
+        "109",
+        0
+      ],
+      "latent_image": [
+        "53",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "第二遍 · 低去噪风格化",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "111": {
+    "inputs": {
+      "samples": [
+        "110",
+        0
+      ],
+      "vae": [
+        "57",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "第二遍 · VAE 解码",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  },
+  "112": {
+    "inputs": {
+      "filename_prefix": "Echo_02_Kazutake",
+      "images": [
+        "111",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "第二遍 · 保存风格成图",
+      "cnr_id": "comfy-core",
+      "ver": "0.26.0"
+    }
+  }
+}

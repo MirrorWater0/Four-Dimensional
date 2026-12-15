@@ -1,82 +1,24 @@
-using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 public partial class LevelProgress {
-    private sealed class RoadSegment(int stage, Line2D road, Line2D travelled, float progress) {
-        public readonly int Stage = stage;
-        public readonly Line2D Road = road;
-        public readonly Line2D Travelled = travelled;
-        public float Progress = progress;
-        public Tween TravelTween;
-    }
+    [Export] public Rect2 StarArea { get; set; } = new(512, 120, 926, 780);
+    private int _lastLocated = -1;
 
-    private readonly List<RoadSegment> _roadSegments = new();
-    private Tween _roadMorphTween;
-    private int _roadFromLine;
-    private float _roadMorphProgress = 1f;
-    public bool IsWorldLineTransitioning { get; private set; }
+    internal bool CanLocate(LevelNode.LevelType type) =>
+        _mapNodes.Any(node => node.State == LevelNode.LevelState.Unlocked && node.Type == type);
 
-    private Vector2 GetRoadPosition(float stage) {
-        float progress = stage / (MapLength - 1);
-        Vector2 from = WorldLineVisuals.GetPoint(progress, _roadFromLine);
-        Vector2 to = WorldLineVisuals.GetPoint(progress, GameInfo.CurrentWorldLine);
-        Vector2 point = from.Lerp(to, _roadMorphProgress);
-        return new Vector2(MapLeftMargin + stage * NodeSpacingX, 530f + (point.Y - 0.5f) * 405f);
-    }
+    internal void HighlightType(LevelNode.LevelType? type) => _nodeContainer?.HighlightType(type);
 
-    private void ResetRoadTransition() {
-        _roadMorphTween?.Kill();
-        _roadMorphTween = null;
-        foreach (RoadSegment segment in _roadSegments)
-            segment.TravelTween?.Kill();
-        _roadFromLine = GameInfo.CurrentWorldLine;
-        _roadMorphProgress = 1f;
-        IsWorldLineTransitioning = false;
-    }
-
-    private void BeginRoadTransition(int fromLine) {
-        _roadMorphTween?.Kill();
-        _roadFromLine = fromLine;
-        _roadMorphProgress = 0f;
-        IsWorldLineTransitioning = true;
-        RefreshNodeInteractivity();
-
-        _roadMorphTween = CreateTween();
-        _roadMorphTween.TweenMethod(Callable.From<float>(UpdateRoadMorph), 0f, 1f, 0.85f)
-            .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
-        _roadMorphTween.TweenCallback(Callable.From(() => {
-            IsWorldLineTransitioning = false;
-            _roadMorphTween = null;
-            RefreshNodeInteractivity();
-        }));
-    }
-
-    private void UpdateRoadMorph(float progress) {
-        _roadMorphProgress = progress;
-        foreach (var layer in _mapNodes)
-            foreach (LevelNode node in layer)
-                node.Position = GetRoadPosition(node.SelfCoordinate.X) - node.Size * 0.5f;
-        foreach (RoadSegment segment in _roadSegments) {
-            var points = new Vector2[RoadSamplesPerStage + 1];
-            for (int sample = 0; sample <= RoadSamplesPerStage; sample++)
-                points[sample] = GetRoadPosition(segment.Stage + sample / (float)RoadSamplesPerStage);
-            segment.Road.Points = points;
-            UpdateTravelledSegment(segment);
+    internal void Locate(LevelNode.LevelType type) {
+        if (!_nodeContainer.InputEnabled) return;
+        for (int step = 1; step <= _mapNodes.Count; step++) {
+            int slot = (_lastLocated + step) % _mapNodes.Count;
+            var node = _mapNodes[slot];
+            if (node.State != LevelNode.LevelState.Unlocked || node.Type != type) continue;
+            _lastLocated = slot;
+            _nodeContainer.FocusSlot(slot);
+            break;
         }
-        RefreshRoadColors();
-    }
-
-    private void UpdateTravelledSegment(RoadSegment segment) {
-        if (segment.Progress <= 0f) {
-            segment.Travelled.ClearPoints();
-            return;
-        }
-        int samples = (int)(segment.Progress * RoadSamplesPerStage);
-        var points = new List<Vector2>(samples + 2);
-        for (int sample = 0; sample <= samples; sample++)
-            points.Add(GetRoadPosition(segment.Stage + sample / (float)RoadSamplesPerStage));
-        if (segment.Progress < 1f)
-            points.Add(GetRoadPosition(segment.Stage + segment.Progress));
-        segment.Travelled.Points = points.ToArray();
     }
 }

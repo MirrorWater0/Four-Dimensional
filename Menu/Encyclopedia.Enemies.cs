@@ -193,18 +193,16 @@ public partial class Encyclopedia {
     }
 
     private void RefreshEnemyTuningCatalog() {
-        _entries[EncyclopediaModule.Enemies] = BuildEnemyEntries();
+        _entries.Remove(EncyclopediaModule.Enemies);
         if (_currentModule != EncyclopediaModule.Enemies)
             return;
-        string selectedKey = _enemyKey;
-        string message = _enemyMessage.Text;
         RefreshResults();
+        string message = _enemyMessage.Text;
         if (_enemyKey == null)
             return;
         if (!_enemyDraftDirty) {
             SelectEnemyEditSection(_enemyEditSection);
-            if (_enemyKey == selectedKey)
-                _enemyMessage.Text = message;
+            _enemyMessage.Text = message;
         }
         else
             _enemyMessage.Text = "当前数值已刷新；未应用的输入仍保留。";

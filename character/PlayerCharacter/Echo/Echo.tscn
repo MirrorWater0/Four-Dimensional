@@ -2,7 +2,8 @@
 
 [ext_resource type="PackedScene" uid="uid://dcivwl06q4oiv" path="res://character/CharacterTemplate.tscn" id="1_ivrln"]
 [ext_resource type="Script" uid="uid://c5xtioxeamb0m" path="res://character/PlayerCharacter/Echo/Echo.cs" id="1_p8ruw"]
-[ext_resource type="Texture2D" uid="uid://pk0nmpbo7g1" path="res://asset/PlayerCharater/Kasiya/Echo.png" id="4_1vdpg"]
+[ext_resource type="PackedScene" path="res://battle/Effect/MagicAttackVfx.tscn" id="2_magic"]
+[ext_resource type="Texture2D" uid="uid://hu5nr5grtm12" path="res://asset/PlayerCharater/Echo/EchoPortrait.png" id="4_1vdpg"]
 [ext_resource type="Shader" uid="uid://g6impjte5rnh" path="res://shader/Charater.gdshader" id="4_dsw3a"]
 [ext_resource type="Shader" uid="uid://bmp8mhtmpwx70" path="res://shader/Icon/TerminateSkill.gdshader" id="5_hb044"]
 [ext_resource type="SpineSkeletonDataResource" uid="uid://d3koluvdwkgf6" path="res://asset/PlayerCharater/Echo/Echo_skeleton_data_resource.tres" id="6_hb044"]
@@ -42,9 +43,12 @@ shader_parameter/beam_color = Color(0, 1, 1, 1)
 
 [node name="Echo" unique_id=1250296043 node_paths=PackedStringArray("Sprite") instance=ExtResource("1_ivrln")]
 script = ExtResource("1_p8ruw")
+MagicAttackEffect = ExtResource("2_magic")
 Sprite = NodePath("SpineSprite")
+StageFootOffset = Vector2(0, -66)
 
 [node name="Sprite" parent="." index="6" unique_id=968479023]
+visible = false
 material = SubResource("ShaderMaterial_1vdpg")
 texture = ExtResource("4_1vdpg")
 
@@ -55,9 +59,9 @@ material = SubResource("ShaderMaterial_dx2yc")
 skeleton_data_res = ExtResource("6_hb044")
 normal_material = SubResource("ShaderMaterial_6byvp")
 preview_skin = "default"
-preview_animation = "animation"
+preview_animation = "idle"
 preview_frame = false
 preview_time = 0.0
-visible = false
+position = Vector2(24, 160)
 scale = Vector2(0.16, 0.16)
 script = ExtResource("7_5s0qr")

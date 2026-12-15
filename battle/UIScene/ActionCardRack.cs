@@ -32,13 +32,12 @@ public partial class ActionCardRack : Control {
 
     public int HoveredIndex { get; private set; } = -1;
     public int CardCount { get; private set; }
-    public event Action<int> CardPressed;
 
     private CardEntry[] _entries;
     private readonly Control[] _slots = new Control[5];
     private readonly Tween[] _tweens = new Tween[5];
     private readonly Tween[] _installationTweens = new Tween[5];
-    private int _installingIndex = -1;
+    private readonly System.Collections.Generic.List<CardEntry> _incoming = new();
     private readonly Vector2[] _positions = new Vector2[5];
     private readonly SkillCard[] _cards = new SkillCard[5];
     private readonly Control[] _cardControls = new Control[5];
@@ -48,6 +47,13 @@ public partial class ActionCardRack : Control {
 
     public CharacterControl HandControl { get; set; }
     public bool HideEnergyCost { get; set; }
+    private Control _intentAnchor;
+
+    // Enemy skills keep the shared detail view but have no card hitbox on the floor.
+    public void BindIntention(Control anchor) {
+        _intentAnchor = anchor;
+        GetNode<Control>("Cards").Hide();
+    }
     private Vector2 _pointerPosition = new(-10000, -10000);
     private float CardWidth => 240 * Math.Max(0.1f, CardScale);
     private float CardHeight => 370 * Math.Max(0.1f, CardScale) + (ShowShortNames ? ShortNameGap + ShortNameHeight : 0);
@@ -57,7 +63,8 @@ public partial class ActionCardRack : Control {
     public bool IsChoosingReplacement => false;
 
     public override void _Ready() {
-        GetNode<CanvasLayer>("DetailLayer").Layer = GetCanvasLayerNode()?.Layer ?? 1;
+        // Keep only the enlarged hover preview on the overlay canvas.
+        GetNode<CanvasLayer>("DetailLayer").Layer = (GetCanvasLayerNode()?.Layer ?? 0) + 1;
         _detail = GetNode<Control>("DetailLayer/Detail");
         _detail.Visible = false;
         GetNode<Label>("DetailLayer/Detail/Hint").Visible = false;
@@ -86,9 +93,7 @@ public partial class ActionCardRack : Control {
         if (entries.Length > _slots.Length)
             throw new ArgumentOutOfRangeException(nameof(entries), "This compact rack supports at most five cards.");
         // A flight can overlap effect callbacks that remove or replace its installed card.
-        if (_installingIndex >= 0 && (_entries == null || _installingIndex >= _entries.Length
-            || _installingIndex >= entries.Length || !IsSameCard(entries[_installingIndex], _entries[_installingIndex])))
-            _installingIndex = -1;
+        _incoming.RemoveAll(card => !Array.Exists(entries, entry => IsSameCard(card, entry)));
         // Capture rendered positions by card identity, before indices change after an insertion/removal.
         // An interrupted transition resumes from its current position, never its previous destination.
         var previousPositions = new Vector2?[entries.Length];
@@ -142,7 +147,7 @@ public partial class ActionCardRack : Control {
                 ? i < previousPositions.Length && previousPositions[i].HasValue
                 : _layoutInitialized && wasVisible;
             _tweens[i]?.Kill();
-            _slots[i].Visible = i < CardCount && i != _installingIndex;
+            _slots[i].Visible = i < CardCount && !_incoming.Exists(entry => IsSameCard(entry, _entries[i]));
             _positions[i] = ContentOffset + new Vector2((Size.X - width) / 2 + i * step, 0);
             if (!Engine.IsEditorHint() && existing && i < CardCount && LayoutMoveDuration > 0
                 && start.DistanceSquaredTo(_positions[i]) > 0.01f) {
@@ -202,6 +207,11 @@ public partial class ActionCardRack : Control {
         && HandControl?.ShouldSuppressInstalledCardInteraction(_pointerPosition) == true;
 
     private int ResolveHoveredIndex(Vector2 pointerPosition) {
+        if (_intentAnchor != null) {
+            Control trigger = GetViewport().GuiGetHoveredControl();
+            return CardCount > 0 && GodotObject.IsInstanceValid(_intentAnchor) && trigger != null
+                && _intentAnchor.IsAncestorOf(trigger) ? 0 : -1;
+        }
         Vector2 mouse = GetGlobalTransformWithCanvas().AffineInverse() * pointerPosition;
         // Keep the lifted compact card hovered while moving over its displayed face.
         if (HoveredIndex >= 0 && IsPointerOverCard(HoveredIndex, pointerPosition))
@@ -368,19 +378,28 @@ public partial class ActionCardRack : Control {
         ? GetGlobalTransformWithCanvas() * (_positions[index] + new Vector2(CardWidth / 2, 370 * CardScale / 2))
         : GetGlobalRect().GetCenter();
 
+    internal int FindIncomingSlot(CardEntry card) => card == null || _entries == null ? -1 :
+        Array.FindIndex(_entries, entry => IsSameCard(card, entry));
+
+    internal CardEntry ReserveInstallation(int index) {
+        if (_entries == null || index < 0 || index >= CardCount) return null;
+        BeginInstallation(index);
+        return _entries[index];
+    }
+
     public void BeginInstallation(int index) {
-        if (index < 0 || index >= CardCount)
+        if (_entries == null || index < 0 || index >= CardCount)
             return;
         _installationTweens[index]?.Kill();
-        _installingIndex = index;
+        if (!_incoming.Exists(entry => IsSameCard(entry, _entries[index]))) _incoming.Add(_entries[index]);
         _slots[index].Visible = false;
     }
 
     public void RevealInstallation(int index, float impactScale = 1.35f,
         float arrivalGlobalRotation = 0, float arrivalScale = 0.035f) {
-        if (_installingIndex != index || index < 0 || index >= CardCount || !IsInsideTree())
+        if (index < 0 || index >= CardCount || !IsInsideTree()
+            || _incoming.RemoveAll(entry => IsSameCard(entry, _entries[index])) == 0)
             return;
-        _installingIndex = -1;
         _slots[index].Visible = true;
         var card = _cards[index];
         var baseSize = new Vector2(240, 370);

@@ -15,21 +15,14 @@ seamless = true
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_w4thg"]
 shader = ExtResource("2_pkhks")
-shader_parameter/size = Vector2(3760, 1080)
-shader_parameter/base_color = Color(0.33600003, 0.3488, 0.4, 1)
-shader_parameter/accent_color = Color(0.1936, 0.20284, 0.22, 1)
-shader_parameter/grid_color = Color(0.44099998, 0.6399, 0.9, 0.4627451)
-shader_parameter/grid_spacing = 88.5130037293675
-shader_parameter/line_thickness = 1.57000007131512
-shader_parameter/star_speed = 1.00400004769
-shader_parameter/star_density = 0.9310000442225
-shader_parameter/star_size = 1.42
+shader_parameter/size = Vector2(1920, 1080)
 shader_parameter/noise_tex = SubResource("NoiseTexture2D_level_bg")
 
 [node name="LevelProgress" type="Control" unique_id=102309754]
 layout_mode = 3
 anchors_preset = 0
 script = ExtResource("1_pkhks")
+StarArea = Rect2(512, 120, 926, 780)
 EventNodeColor = Color(0.396, 0.69839996, 0.9, 1)
 ShopNodeColor = Color(1, 0.86200005, 0.31, 1)
 RestNodeColor = Color(0.61437994, 0.78, 0.39779997, 1)
@@ -39,7 +32,7 @@ BossNodeColor = Color(0.666667, 0, 1, 1)
 [node name="Panel" type="ColorRect" parent="." unique_id=1260732866]
 material = SubResource("ShaderMaterial_w4thg")
 layout_mode = 0
-offset_right = 3760.0
-offset_bottom = 1090.0
+offset_right = 1920.0
+offset_bottom = 1080.0
 mouse_filter = 2
 metadata/_edit_lock_ = true

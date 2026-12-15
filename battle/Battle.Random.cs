@@ -8,12 +8,51 @@ public partial class Battle {
         public Random Target { get; }
         public Random Effect { get; }
 
-        public CharacterRandomStreams(int seed) {
+        public CharacterRandomStreams(Battle battle, int seed) {
             Seed = seed;
-            Intention = new Random(HashSeed(seed, unchecked((int)0x13572468)));
-            Target = new Random(HashSeed(seed, unchecked((int)0x3F29A6B1)));
-            Effect = new Random(HashSeed(seed, unchecked((int)0x71C5D903)));
+            Intention = battle.CreateGameplayStream(HashSeed(seed, unchecked((int)0x13572468)));
+            Target = battle.CreateGameplayStream(HashSeed(seed, unchecked((int)0x3F29A6B1)));
+            Effect = battle.CreateGameplayStream(HashSeed(seed, unchecked((int)0x71C5D903)));
         }
+    }
+
+    // Only gameplay RNG is recorded. Visual variation (particles, trails, audio) stays live.
+    private readonly Dictionary<int,int> _rollOffsets = new();
+    internal Random CreateGameplayStream(int seed) => _record == null && _playback == null
+        ? new Random(seed) : new GameplayRandom(this, seed);
+    private bool AllRecordedRollsConsumed() {
+        foreach (var (key, rolls) in _playback.Rolls)
+            if (_rollOffsets.GetValueOrDefault(key) != rolls.Count) return false;
+        return true;
+    }
+    private sealed class GameplayRandom(Battle battle, int seed) : Random {
+        private readonly Random _source = new(seed);
+        private double Roll(char kind, int min = 0, int max = 0) {
+            if (battle._playback != null) {
+                int index = battle._rollOffsets.GetValueOrDefault(seed);
+                if (!battle._playback.Rolls.TryGetValue(seed, out var rolls) || index >= rolls.Count ||
+                    rolls[index] is not {} roll || roll.Kind != kind || roll.Min != min || roll.Max != max) {
+                    battle.StopReplay("回放中止：战斗随机选择与原局不一致");
+                    throw new InvalidOperationException("随机记录不匹配");
+                }
+                battle._rollOffsets[seed] = index + 1;
+                return roll.Value;
+            }
+            double value = kind switch {
+                'n' => _source.Next(), 'm' => _source.Next(max), 'r' => _source.Next(min, max),
+                'f' => _source.NextSingle(), _ => _source.NextDouble()
+            };
+            if (battle._record is {} data) {
+                if (!data.Rolls.TryGetValue(seed, out var rolls)) data.Rolls[seed] = rolls = new();
+                rolls.Add(new(kind, min, max, value));
+            }
+            return value;
+        }
+        public override int Next() => (int)Roll('n');
+        public override int Next(int maxValue) => (int)Roll('m', max: maxValue);
+        public override int Next(int minValue, int maxValue) => (int)Roll('r', minValue, maxValue);
+        public override double NextDouble() => Roll('d');
+        public override float NextSingle() => (float)Roll('f');
     }
 
     private readonly Dictionary<Character, CharacterRandomStreams> _characterRandomStreams = new();
@@ -41,7 +80,7 @@ public partial class Battle {
 
         int spawnIndex = _characterRandomSpawnCounts.GetValueOrDefault(key);
         _characterRandomSpawnCounts[key] = spawnIndex + 1;
-        streams = new CharacterRandomStreams(HashSeed(GetBattleBaseSeed(), StableStringHash(key), spawnIndex));
+        streams = new CharacterRandomStreams(this, HashSeed(GetBattleBaseSeed(), StableStringHash(key), spawnIndex));
         _characterRandomStreams[character] = streams;
         return streams;
     }

@@ -277,7 +277,7 @@ public static partial class GameInfo
         if (records.Length > 1)
         {
             sb.Append("\n\n[b]历史记录[/b]");
-            foreach (var record in records.Reverse().Skip(1).Take(Math.Max(0, recentLimit - 1)))
+            foreach (var record in Enumerable.Reverse(records).Skip(1).Take(Math.Max(0, recentLimit - 1)))
             {
                 sb.Append("\n");
                 sb.Append(BuildRunHistoryRecordBriefText(record));
@@ -347,6 +347,7 @@ public static partial class GameInfo
             activeRecord.Notes ??= new List<string>();
             if (!activeRecord.Notes.Contains("本节点未完成。"))
                 activeRecord.Notes.Add("本节点未完成。");
+            RecordEnemyLifeGrowth(activeRecord, completed: false);
             activeRecord.Summary = BuildLevelNodeSummary(activeRecord);
             result.Add(activeRecord);
         }
@@ -859,16 +860,25 @@ public static partial class GameInfo
             record.Notes.Add("完成时缺少进入节点前快照，本次记录仅保留最终状态可推导出的变化。");
         }
 
-        record.Summary = BuildLevelNodeSummary(record);
-
         CompletedLevelNodeRecords ??= new Dictionary<string, LevelNodeCompletionRecord>();
         CompletedLevelNodeRecords[GetLevelNodeRecordKey(record.MapLevel, node.SelfCoordinate)] = record;
+        RecordEnemyLifeGrowth(record, completed: true);
+        record.Summary = BuildLevelNodeSummary(record);
 
         if (IsBattleNode(node.Type))
             RefreshBattleItemDropChancePreview();
 
         if (_activeLevelNodeSnapshot?.Coordinate == node.SelfCoordinate)
             _activeLevelNodeSnapshot = null;
+    }
+
+    private static void RecordEnemyLifeGrowth(LevelNodeCompletionRecord record, bool completed) {
+        var (total, next) = GetRegionLifeGrowth();
+        // The completed node is already in the route, so next includes its step.
+        double added = completed && record.NodeType != LevelNode.LevelType.Boss
+            ? next - LifeGrowthStep(record.NodeType) : 0;
+        record.Notes ??= new();
+        record.Notes.Insert(0, $"敌人生命上限：本节点 +{added:0.#}% · 本区累计 +{total:0.#}%");
     }
 
     public static bool IsRegionTwoUnlocked()
@@ -910,7 +920,7 @@ public static partial class GameInfo
         return record.Summary;
     }
 
-    private static string GetLevelNodeRecordKey(int mapLevel, Vector2I coordinate) =>
+    internal static string GetLevelNodeRecordKey(int mapLevel, Vector2I coordinate) =>
         $"{mapLevel}:{coordinate.X}:{coordinate.Y}";
 
     private static string BuildLevelNodeSummary(LevelNodeCompletionRecord record)

@@ -2,7 +2,7 @@ param(
     [string]$EnvFile = "C:\tmp\openai.env",
     [string]$KeyFile = "C:\tmp\key.txt",
     [string]$BaseUrl = "https://api.okinto.com/v1",
-    [string]$Model = "gpt-image-2",
+    [string]$Model = "gpt-image-2.5",
 
     [Parameter(Mandatory = $true)]
     [string]$Prompt,
