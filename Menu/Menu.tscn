@@ -594,7 +594,7 @@ mouse_filter = 2
 color = Color(0.72, 0.82, 0.86, 0.44)
 
 [node name="MasterVolumeRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
-custom_minimum_size = Vector2(0, 75)
+custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 theme_override_constants/separation = 14
 
@@ -628,8 +628,43 @@ text = "100%"
 horizontal_alignment = 2
 vertical_alignment = 1
 
+[node name="MusicVolumeRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="MusicVolumeLabel" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/MusicVolumeRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.90, 0.92, 1)
+theme_override_fonts/font = SubResource("Font_interface")
+theme_override_font_sizes/font_size = 19
+text = "背景音乐音量"
+vertical_alignment = 1
+
+[node name="MusicVolumeSlider" type="HSlider" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/MusicVolumeRow"]
+custom_minimum_size = Vector2(0, 48)
+size_flags_vertical = 4
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+step = 1.0
+value = 100.0
+rounded = true
+
+[node name="MusicVolumeValueLabel" type="Label" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn/MusicVolumeRow"]
+custom_minimum_size = Vector2(70, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.90, 0.92, 1)
+theme_override_fonts/font = SubResource("Font_interface")
+theme_override_font_sizes/font_size = 19
+text = "100%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
 [node name="SfxVolumeRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox/Body/Pages/SettingsPanel/SettingsColumns/RightColumn"]
-custom_minimum_size = Vector2(0, 75)
+custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 theme_override_constants/separation = 14
 

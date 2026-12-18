@@ -164,6 +164,7 @@ public partial class HandGroupingDebugRunner
 
             battle.RemovePlayerTeamBattleHandCardAt(5, queueReorderAnimation: false);
             await CheckDiscardDuringShuffleAsync(battle, players[2]);
+            await CheckReplayRetirementAsync(control, players[2]);
             await CheckWoundsAcrossTurnAsync(battle, players, enemy);
         }
         finally
@@ -173,6 +174,36 @@ public partial class HandGroupingDebugRunner
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
+    }
+
+    private async Task CheckReplayRetirementAsync(CharacterControl control, PlayerCharacter player)
+    {
+        // Replay holds the active play until the next recorded input, even after exhaustion.
+        var type = typeof(CharacterControl);
+        var card = (SkillCard)type.GetMethod("TakeBattleCardFromPool", PrivateInstance)
+            .Invoke(control, new object[] { -1 });
+        Skill skill = Skill.GetSkill(SkillID.Blade);
+        skill.OwnerCharater = player;
+        card.SetSkill(skill);
+        card.Visible = true;
+        var playType = type.GetNestedType("QueuedCardPlay", BindingFlags.NonPublic);
+        var play = Activator.CreateInstance(playType, nonPublic: true);
+        playType.GetProperty("Card").SetValue(play, card);
+        playType.GetProperty("Skill").SetValue(play, skill);
+        playType.GetProperty("IsHandCard").SetValue(play, true);
+        playType.GetProperty("PendingBattlePileResolution").SetValue(play, true);
+        SetPrivate(control, "_activeQueuedCardPlay", play);
+        var refresh = type.GetMethod("RefreshQueuedPlayCardLayers", PrivateInstance);
+        var retirement = (Task)type.GetMethod("RetireQueuedPlayCardVisualAsync", PrivateInstance)
+            .Invoke(control, new[] { play });
+        refresh.Invoke(control, null);
+        Check(playType.GetProperty("MoveToCenterTask").GetValue(play) == null, "exiting card not recalled");
+        await retirement;
+        refresh.Invoke(control, null);
+        Check(!card.Visible && card.CurrentSkill == null && playType.GetProperty("Card").GetValue(play) == null,
+            "replay queue cannot show a pooled empty card");
+        SetPrivate(control, "_activeQueuedCardPlay", null);
+        GD.Print("[HandGroupingDebugRunner] PASS replay layer refresh during and after Blade retirement");
     }
 
     private async Task CheckWoundsAcrossTurnAsync(Battle battle, PlayerCharacter[] players, EnemyCharacter enemy)
@@ -206,11 +237,19 @@ public partial class HandGroupingDebugRunner
         control.ShowPlayerTurn(players[2]);
         control.SetPlayerInputsEnabled(players[2], false);
         CheckWounds("survivor takes turn");
+        await WaitForHandEntriesAsync(control);
+        var retainedPositions = visuals.Select(card => card.GlobalPosition).ToArray();
         Skill[] oldHand = battle.GetPlayerTeamBattleHand().ToArray();
         InsertCard(battle, CardFor(players[2]));
         control.QueueBatchDrawMakeRoomAnimation(oldHand, battle.GetPlayerTeamBattleHand());
         control.RefreshCurrentTurnUi();
+        await WaitSecondsAsync(0.08);
         CheckWounds("turn draw pending");
+        for (int i = 0; i < visuals.Length; i++)
+            Check(visuals[i].GlobalPosition.IsEqualApprox(retainedPositions[i]),
+                $"retained card {i} before shuffle: {retainedPositions[i]} -> {visuals[i].GlobalPosition}");
+        control.PlayBattleDeckShuffleAnimation(4);
+        control.RefreshCurrentTurnUi();
         SetPrivate(battle, "_isPreparingPlayerTeamHand", false);
         control.SetPlayerInputsEnabled(players[2], true);
         await WaitForHandEntriesAsync(control);

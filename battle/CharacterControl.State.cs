@@ -328,12 +328,13 @@ public partial class CharacterControl
         public SkillID? SkillId { get; init; }
         public Skill.SkillTypes SkillType { get; init; }
         public bool HadStun { get; init; }
-        public SkillCard Card { get; init; }
+        public SkillCard Card { get; set; }
         public bool IsHandCard { get; init; }
         public bool IsDrawPileCard { get; init; }
         public bool IsTemporaryCard { get; init; }
         public bool FlyToDiscardPileAfterUse { get; init; }
         public bool FreeEnergyCost { get; init; }
+        public int PaidEnergy { get; set; }
         public bool MoveToCenterBeforeEffect { get; init; }
         public bool RemovedFromHand { get; set; }
         public bool PendingBattlePileResolution { get; set; }

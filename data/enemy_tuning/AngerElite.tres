@@ -8,8 +8,8 @@ EnemyKey = "AngerElite"
 Values = Dictionary[String, int]({
 "BasePowerContribution": 0,
 "BaseSurvivabilityContribution": 0,
-"MaxLife": 95,
-"PassivePowerGain": 2,
+"MaxLife": 90,
+"PassivePowerGain": 1,
 "Power": 0,
 "Survivability": 0
 })

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EnemyTuningResource" format=3]
+
+[ext_resource type="Script" path="res://character/EnemyCharacter/EnemyTuningResource.cs" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+EnemyKey = "BellLeviathan"
+Values = Dictionary[String, int]({
+"BasePowerContribution": 0,
+"BaseSurvivabilityContribution": 0,
+"InterruptLifeLoss": 30,
+"InterruptThresholdGain": 10,
+"MaxLife": 170,
+"PassivePowerGain": 6,
+"Power": 0,
+"Survivability": 0
+})

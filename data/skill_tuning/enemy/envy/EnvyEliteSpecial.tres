@@ -7,11 +7,11 @@ script = ExtResource("1_script")
 SkillKey = "EnvyEliteSpecial"
 DisplayName = "夺辉"
 Values = Dictionary[String, int]({
-"BaseDamage": 21,
+"BaseDamage": 12,
 "EnemyEnergyCost": 0,
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 0,
-"HitCount": 1,
+"HitCount": 2,
 "Multiplier": 1,
 "SelfPowerGain": 3,
 "SurvivDown": 2

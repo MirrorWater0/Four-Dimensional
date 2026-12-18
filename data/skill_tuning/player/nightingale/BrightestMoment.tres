@@ -10,5 +10,5 @@ Values = Dictionary[String, int]({
 "EnemyEnergyCost": 1,
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 1,
-"SurvivabilityGainPerInvisible": 2
+"SurvivabilityGainPerInvisible": 1
 })

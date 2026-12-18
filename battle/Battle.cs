@@ -41,6 +41,10 @@ public partial class Battle : Node2D
     [Export]
     public PlayerCharacterKey StandaloneTestPlayer3 { get; set; } = PlayerCharacterKey.Nightingale;
 
+    internal const string RegionThreeEncounters = "双月,寻光,深海钟鸣,重叠回声,时间的食粮,群星坠落,月蚀,最后的航标,精英·贪婪,精英·执念,首领·永劫";
+    [Export(PropertyHint.Enum, "默认," + RegionThreeEncounters)]
+    public int StandaloneRegionThreeFormation { get; set; }
+
     public int? BattleRandomNum;
     private Random _drawPileCardRandom;
     private Random _playerTeamBattleSkillRandom;
@@ -57,6 +61,8 @@ public partial class Battle : Node2D
     private int _dyingResolutionDepth;
     private bool _allowBattleEndRevive;
     private bool _standaloneTestBattleContext;
+    private Action<string> _practiceEnded;
+
     private TaskCompletionSource<bool> _presentationReadyTcs;
     private Tween _screenShakeTween;
     private Vector2 _battleBasePosition;
@@ -121,7 +127,7 @@ public partial class Battle : Node2D
 
     private Random _fallbackRandom;
     private Random GetFallbackBattleRandom() => _fallbackRandom ??= CreateBattleRandom(0x195c5301);
-    public Map MapNode => IsHistoryPlayback ? null : (field ??= GetNodeOrNull<Map>("/root/Map"));
+    public Map MapNode => _replayRun != null ? null : (field ??= GetNodeOrNull<Map>("/root/Map"));
     public List<PlayerCharacter> PlayersList = new();
     public List<EnemyCharacter> EnemiesList = new();
     private readonly Dictionary<int, Vector2> _openingEnemyPositions = new();
@@ -284,6 +290,7 @@ public partial class Battle : Node2D
     private int _playerActionCount = 0;
     private int _enemyActionCount = 0;
     private int _elapsedTurnCount = 0;
+    private readonly HashSet<Skill.SkillTypes> _fieldEquationTypes = new();
     private readonly Dictionary<ulong, int> _characterActionCounts = new();
     public int ElapsedTurnCount => _elapsedTurnCount;
     public int PlayerTotalTurnCount => _elapsedTurnCount;
@@ -543,7 +550,7 @@ public partial class Battle : Node2D
             _mapResourceState.SetBattleActive(false);
         }
         _mapResourceState = null;
-        if (IsHistoryPlayback) CurrentLevelNode?.Free();
+        if (_replayRun != null) CurrentLevelNode?.Free();
         MapNode?.Camera?.MakeCurrent();
     }
 
@@ -572,7 +579,7 @@ public partial class Battle : Node2D
         try
         {
             InitDummy();
-            if (!IsHistoryPlayback) EnsureStandaloneTestBattleContext();
+            if (_replayRun == null) EnsureStandaloneTestBattleContext();
             EnsureStandaloneDebugConsole();
             if (CurrentLevelNode == null)
             {
@@ -607,6 +614,7 @@ public partial class Battle : Node2D
             GD.PushError($"Battle initialization failed: {e.Message}");
             MarkPresentationReady(false);
             if (IsHistoryPlayback) StopReplay("战斗初始化失败：" + e.Message);
+            _practiceEnded?.Invoke("初始化失败：" + e.Message);
         }
     }
 
@@ -634,7 +642,7 @@ public partial class Battle : Node2D
 
     private async Task<bool> ShowFirstBattleTutorialIfNeeded(CancellationToken token)
     {
-        if (IsHistoryPlayback) return true;
+        if (_replayRun != null) return true;
         if (_standaloneTestBattleContext && !TestBattleTutorial)
         {
             GameInfo.HasSeenBattleTutorial = true;
@@ -657,6 +665,21 @@ public partial class Battle : Node2D
         GameInfo.HasSeenBattleTutorial = true;
         BattleTutorialOverlay.MarkTutorialSeen();
         return true;
+    }
+
+    // Use a battle-owned roster and relic counters, as in replays, but accept live player input.
+    internal void ConfigurePractice(ReplayRunState run, LevelNode level, Action<string> onEnded)
+    {
+        _practiceEnded = onEnded ?? throw new ArgumentNullException(nameof(onEnded));
+        _standaloneTestBattleContext = true;
+        _replayRun = run;
+        _replayRelics = run.Relics.Select(stack => {
+            var relic = Relic.Create(stack.ID);
+            relic.Num = stack.Count;
+            return relic;
+        }).ToList();
+        CurrentLevelNode = level;
+        BattleRandomNum = run.Seed;
     }
 
     private void EnsureStandaloneTestBattleContext()
@@ -742,7 +765,7 @@ public partial class Battle : Node2D
             .ToArray();
     }
 
-    private static PlayerInfoStructure GetStandaloneTestPlayerInfo(
+    internal static PlayerInfoStructure GetStandaloneTestPlayerInfo(
         PlayerCharacterRegistry registry,
         PlayerCharacterKey characterKey
     )
@@ -789,18 +812,32 @@ public partial class Battle : Node2D
         };
     }
 
-    private static LevelNode BuildStandaloneTestLevelNode()
+    internal static LevelNode BuildRegionThreePracticeLevel(int index) {
+        var level = new LevelNode { State = LevelNode.LevelState.Unlocked };
+        if (index < NormalBattleEncounter.PoolSize) {
+            level.Type = LevelNode.LevelType.Normal;
+            level.EnemiesRegeditList = NormalBattleEncounter.BuildFormation(2, index);
+        } else if (index >= NormalBattleEncounter.PoolSize + EliteBattleEncounter.PoolSize) {
+            level.Type = LevelNode.LevelType.Boss;
+            level.EnemiesRegeditList = [new EternityRegedit { PositionIndex = EnemyCenterFormationSlot }];
+        } else {
+            var elite = EliteBattleEncounter.BuildElite(2, index - NormalBattleEncounter.PoolSize);
+            elite.PositionIndex = EnemyCenterFormationSlot;
+            level.Type = LevelNode.LevelType.Elite;
+            level.EnemiesRegeditList = [elite];
+        }
+        return level;
+    }
+
+    private LevelNode BuildStandaloneTestLevelNode()
     {
+        if (StandaloneRegionThreeFormation > 0)
+            return BuildRegionThreePracticeLevel(StandaloneRegionThreeFormation - 1);
         return new LevelNode
         {
             Type = LevelNode.LevelType.Normal,
             State = LevelNode.LevelState.Unlocked,
-            EnemiesRegeditList =
-            [
-                CreateStandaloneTestEnemy(1),
-                CreateStandaloneTestEnemy(2),
-                CreateStandaloneTestEnemy(3),
-            ],
+            EnemiesRegeditList = [CreateStandaloneTestEnemy(1), CreateStandaloneTestEnemy(2), CreateStandaloneTestEnemy(3)],
         };
     }
 
@@ -1002,6 +1039,10 @@ public partial class Battle : Node2D
             );
             CharacterControl?.RefreshCurrentTurnUi();
             await ResolvePendingBattleEffectsAsync();
+            foreach (var enemy in EnemiesList) {
+                if (enemy is GreedElite greed) greed.BeginPlayerTurn();
+                if (enemy is ObsessionElite hunter) hunter.BeginPlayerTurn();
+            }
             RecordAutomationSnapshot("player_turn_ready");
         }
         finally
@@ -1985,6 +2026,12 @@ public partial class Battle : Node2D
         return added;
     }
 
+    private void MoveToExhausted(List<BattleCardPileEntry> exhausted, BattleCardPileEntry entry) {
+        exhausted.Add(entry);
+        if (entry.SkillId == SkillID.GreedAdvance)
+            GreedAdvance.OnExhausted(this);
+    }
+
     public void DiscardBattleSkill(
         Character actor,
         Skill skill,
@@ -2024,7 +2071,7 @@ public partial class Battle : Node2D
             );
         if (exhausted)
         {
-            piles.Exhausted.Add(entry);
+            MoveToExhausted(piles.Exhausted, entry);
             if (triggerExhaustEffects)
                 RecordPlayerBattleCardsExhausted(new[] { entry.Owner });
         }
@@ -2475,7 +2522,7 @@ public partial class Battle : Node2D
                 continue;
 
             PlayerCharacter owner = skill.OwnerCharater as PlayerCharacter;
-            piles.Exhausted.Add(
+            MoveToExhausted(piles.Exhausted,
                 new BattleCardPileEntry(
                     owner,
                     skill.SkillId.Value,
@@ -2517,7 +2564,7 @@ public partial class Battle : Node2D
 
         BattleCardPileEntry entry = sourcePile[pileIndex];
         sourcePile.RemoveAt(pileIndex);
-        piles.Exhausted.Add(entry);
+        MoveToExhausted(piles.Exhausted, entry);
         entry.Owner?.InvalidateSkillTooltipCache();
         InvalidatePlayerTeamSkillTooltips();
         if (refreshUi)
@@ -2564,7 +2611,7 @@ public partial class Battle : Node2D
 
             PlayerCharacter owner = skill.OwnerCharater as PlayerCharacter;
             SkillID skillId = skill.SkillId.Value;
-            piles.Exhausted.Add(
+            MoveToExhausted(piles.Exhausted,
                 new BattleCardPileEntry(owner, skillId, GetOrCreateBattleCardInstanceId(skill))
             );
             exhaustedCardOwners.Add(owner);
@@ -2600,7 +2647,7 @@ public partial class Battle : Node2D
             int index = random ? (rng ?? GetFallbackBattleRandom()).Next(source.Count) : 0;
             BattleCardPileEntry entry = source[index];
             source.RemoveAt(index);
-            exhausted.Add(entry);
+            MoveToExhausted(exhausted, entry);
             exhaustedCardOwners.Add(entry.Owner);
             if (entry.Owner != null)
             {
@@ -3522,6 +3569,7 @@ public partial class Battle : Node2D
         var candidates = piles.DrawPile.Select((entry, index) =>
             (Entry: entry, Index: index, Skill: Skill.GetSkill(entry.SkillId)))
             .Where(item => IsCharacterAlive(item.Entry.Owner)
+                && !_battleCardKeywords.Contains((item.Entry.InstanceId, BattleCardKeyword.Lockdown))
                 && item.Skill != null
                 && item.Skill.SkillType != Skill.SkillTypes.none
                 && !item.Skill.IsStatusCard
@@ -3545,6 +3593,7 @@ public partial class Battle : Node2D
 
     internal static bool IsPlayableNonAbilityDrawPileCard(BattleCardPileEntry entry) =>
         IsCharacterAlive(entry.Owner)
+        && entry.Owner.BattleNode?._battleCardKeywords.Contains((entry.InstanceId, BattleCardKeyword.Lockdown)) != true
         && Skill.GetSkill(entry.SkillId) is Skill card
         && card.SkillType != Skill.SkillTypes.none
         && card.SkillType != Skill.SkillTypes.Ability
@@ -4079,10 +4128,16 @@ public partial class Battle : Node2D
     private void RegisterPlayerTurnStart()
     {
         _elapsedTurnCount++;
+        _fieldEquationTypes.Clear();
         RefreshRoundLabel();
         PrepareActionCardPreviewTargets(refreshRandomTargets: true);
         NotifyHandPreviewContextChanged();
     }
+
+    internal bool TryCompleteFieldEquation(Skill.SkillTypes type) =>
+        type is Skill.SkillTypes.Attack or Skill.SkillTypes.Special or Skill.SkillTypes.Permanent
+        && HasRunRelic(RelicID.FieldEquation)
+        && _fieldEquationTypes.Add(type) && _fieldEquationTypes.Count == 3;
 
     public void RequestExtraAction(Character character, int count = 1)
     {
@@ -4999,6 +5054,8 @@ public partial class Battle : Node2D
 
     private void ConsumeTeamTurnEndDebuffStacks(bool isPlayer)
     {
+        if (isPlayer)
+            ExpireCardLockdowns();
         foreach (Character character in GetTeamCharacters(isPlayer, includeSummons: true))
         {
             if (
@@ -5370,13 +5427,19 @@ public partial class Battle : Node2D
             return;
         }
 
+        bool isWin = IsTeamDefeated(EnemiesList) && HasLivingMember(PlayersList);
+        if (_practiceEnded != null)
+        {
+            _practiceEnded(isWin ? "胜利" : "撤退");
+            return;
+        }
+
         if (preserveEnemyState)
         {
             SyncCurrentLevelNodeBattleStatistics();
             SaveEnemyBattleStateToCurrentNode();
         }
 
-        bool isWin = IsTeamDefeated(EnemiesList) && HasLivingMember(PlayersList);
         if (isWin)
         {
             _allowBattleEndRevive = true;
@@ -5497,6 +5560,11 @@ public partial class Battle : Node2D
         TryCancelLifetime();
         TryEmitNextToUnblock();
 
+        if (_practiceEnded != null)
+        {
+            _practiceEnded("战败");
+            return;
+        }
         await ShowGameOverAsync();
     }
 
@@ -5818,6 +5886,16 @@ public partial class Battle : Node2D
 
     public void HandleCharacterEnteredDying(Character target)
     {
+        // This callback runs once per confirmed death, after rebirth and deferred area damage.
+        if (target is PhaseRay)
+        {
+            foreach (var enemy in EnemiesList)
+                if (enemy is PhaseRay ray && ray != target && IsCharacterAlive(ray) && ray.Life > 0)
+                    ray.OnOtherRayDefeated();
+            RefreshEnemyIntentionPreviews();
+            return;
+        }
+
         if (target is not PlayerCharacter player || target.IsSummon)
             return;
 

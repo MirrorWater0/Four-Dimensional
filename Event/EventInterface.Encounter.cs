@@ -10,10 +10,13 @@ public partial class EventInterface {
         && !GetRolledRelicReward(chest).HasValue;
 
     private void ConfigureEncounter() {
-        GetNode<Control>("Paper").Visible = Horizon.Visible = !IsChoiceShowcaseEvent;
+        var paper = GetNode<Control>("Paper");
+        paper.Visible = Horizon.Visible = !IsChoiceShowcaseEvent;
         Background.Visible = IsChoiceShowcaseEvent;
         if (IsChoiceShowcaseEvent) return;
 
+        // Restore the instanced backdrop anchors after release scene conversion.
+        paper.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         FitEventFrame();
         ((Label)OptionsTitle).Text = I18n.Tr("ui.event.choices", "抉择");
         GetNode<Label>("Frame/OutcomeOverlay/Banner/ResultTitle").Text = I18n.Tr("ui.event.result", "结果");
@@ -62,6 +65,14 @@ public partial class EventInterface {
             if (disabled) price += "  " + I18n.Tr("ui.event.short", "余额不足");
             return $"{target}   [color=#a0e3d1]{stats}[/color]     [color=#f0ba94]{price}[/color]";
         }
+        if (option.CoinRule == EventCoinRule.BlackBox) return EventOption.BlackBoxOdds;
+        if (option.ActionType is EventOptionActionType.PartyPower or EventOptionActionType.PartyVitality) {
+            string effect = DescribePartyTraining(option);
+            int price = -GetRolledElectricityChange(option);
+            if (price <= 0) return effect;
+            string shortfall = disabled ? "  " + I18n.Tr("ui.event.short", "余额不足") : "";
+            return $"{effect}    [color=#f0ba94]电力币 −{price}{shortfall}[/color]";
+        }
         if (disabled) {
             return option.ActionType switch {
                 EventOptionActionType.GainRelic => I18n.Tr("ui.event.no_relic", "暂无可获得的遗物"),
@@ -71,21 +82,24 @@ public partial class EventInterface {
         }
         if (option.ActionType == EventOptionActionType.GainRelic && GetRolledRelicReward(option) is RelicID id) {
             string name = $"[color=#f2d197]{Relic.Create(id).RelicName}[/color]";
-            if (ThisEvent.IsTreasureChest) return name;
-            string cost = I18n.Format("ui.event.relic_cost", "全队失去 {n}% 最大生命值", ("n", MathF.Round(RelicGainPartyLifeCostPercent * 100f)));
+            if (_relicLifeCostPercent == 0) return name;
+            string cost = I18n.Format("ui.event.relic_cost", "全队失去 {n}% 最大生命值", ("n", _relicLifeCostPercent));
             return $"{name}    [color=#ffa397]{cost}[/color]";
         }
         if (option.ActionType == EventOptionActionType.GainTalentPoint)
             return I18n.Format("ui.event.talent_gain", "随机一人获得 [color=#f2d197]{n}[/color] 个天赋点", ("n", Math.Max(1, option.TalentPointAmount)));
-        if (option.ActionType is EventOptionActionType.RestHeal or EventOptionActionType.RestSingleHeal) {
+        if (option.ActionType is EventOptionActionType.RestHeal or EventOptionActionType.RestSingleHeal or EventOptionActionType.RestMaxLife) {
             var text = new StringBuilder();
             AppendActionTipText(text, option, null, WhichNode);
             return text.ToString().TrimEnd();
         }
-        if (option.HasElectricityChange)
-            return I18n.Format("ui.event.coins", "电力币 [color=#f2d197]{n}[/color]", ("n", FormatSigned(GetRolledElectricityChange(option))));
-        if (GetRolledPartyHealPercent(option) > 0)
-            return I18n.Format("ui.rest.heal_description", "恢复全队 {percent}% 最大生命。", ("percent", GetRolledPartyHealPercent(option)));
+        if (option.HasElectricityChange || option.HasPartyHealPercent) {
+            string coins = option.HasElectricityChange
+                ? I18n.Format("ui.event.coins", "电力币 [color=#f2d197]{n}[/color]", ("n", FormatSigned(GetRolledElectricityChange(option)))) : "";
+            string heal = option.HasPartyHealPercent
+                ? I18n.Format("ui.rest.heal_description", "恢复全队 {percent}% 最大生命。", ("percent", GetRolledPartyHealPercent(option))) : "";
+            return $"{heal}  {coins}".Trim();
+        }
         return option.ActionType switch {
             EventOptionActionType.CopyCard => I18n.Tr("ui.event.copy", "选择一张已有卡牌，获得其副本"),
             EventOptionActionType.TransformCard => I18n.Tr("ui.event.transform", "将一张卡牌替换为同角色的随机卡牌"),

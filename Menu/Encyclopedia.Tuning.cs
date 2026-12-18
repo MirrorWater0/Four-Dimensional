@@ -39,7 +39,7 @@ public partial class Encyclopedia {
         _tuningSave.Pressed += () => CommitTuningDraft(save: true);
         _tuningRestore.Pressed += RestoreTuningDefault;
         if (_tuningCardKeys.Count > 0)
-            SelectTuningCard(SkillTuning.ResolveKey(Skill.GetPlayerSkillPool(_selectedSkillCharacter).First()));
+            SelectTuningCard(SkillTuning.ResolveKey(SkillIdsByCharacter.Value[_selectedSkillCharacter].First()));
     }
 
     private void SelectTuningCard(string key, bool force = false) {
@@ -137,7 +137,7 @@ public partial class Encyclopedia {
 
     private static bool IsPlayerTuningCard(Skill skill) {
         return Skill.TryGetPlayerCharacterKey(skill.SkillId.Value, out _)
-            || skill.IsColorless || skill.SkillId.Value.ToString().StartsWith("Basic") || skill.IsStatusCard;
+            || skill.IsColorless || skill.SkillId.Value.ToString().StartsWith("Basic") || SkillIdsByCharacter.Value[CardGroup.Other].Contains(skill.SkillId.Value);
     }
 
     private void RefreshTuningEditorRevision() {

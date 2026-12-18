@@ -1,0 +1,16 @@
+[remap]
+
+importer="spine.atlas"
+type="SpineAtlasResource"
+uid="uid://dwo0fngklc82m"
+path="res://.godot/imported/KasiyaIdle.atlas-fb8042025c7d38d1787d6389ab3ff4da.spatlas"
+
+[deps]
+
+source_file="res://asset/PlayerCharater/Kasiya/Idle/KasiyaIdle.atlas"
+dest_files=["res://.godot/imported/KasiyaIdle.atlas-fb8042025c7d38d1787d6389ab3ff4da.spatlas"]
+
+[params]
+
+normal_map_prefix="n"
+specular_map_prefix="s"

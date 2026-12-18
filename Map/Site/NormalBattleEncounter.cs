@@ -10,6 +10,7 @@ public static class NormalBattleEncounter
     public const int PoolSize = 8;
     private const int RegionOneOpeningWeakBattleCount = 3;
     private const int RegionTwoOpeningWeakBattleCount = 2;
+    private const int RegionThreeOpeningWeakBattleCount = 2;
     private const int NormalEncounterOrderSalt = unchecked((int)0x31C41A7B);
 
     private enum EncounterTier
@@ -69,11 +70,17 @@ public static class NormalBattleEncounter
         return pool[index].Build?.Invoke() ?? new List<EnemyRegedit>();
     }
 
-    private static EncounterDefinition[] GetRegionPool(int regionIndex) =>
-        regionIndex > 0 ? RegionTwoEncounters : RegionOneEncounters;
+    private static EncounterDefinition[] GetRegionPool(int regionIndex) => regionIndex switch {
+        >= 2 => RegionThreeEncounters,
+        1 => RegionTwoEncounters,
+        _ => RegionOneEncounters,
+    };
 
-    private static int GetOpeningWeakBattleCount(int regionIndex) =>
-        regionIndex > 0 ? RegionTwoOpeningWeakBattleCount : RegionOneOpeningWeakBattleCount;
+    private static int GetOpeningWeakBattleCount(int regionIndex) => regionIndex switch {
+        >= 2 => RegionThreeOpeningWeakBattleCount,
+        1 => RegionTwoOpeningWeakBattleCount,
+        _ => RegionOneOpeningWeakBattleCount,
+    };
 
     private static void ShuffleInPlace<T>(IList<T> values, Random rng)
     {
@@ -129,6 +136,22 @@ public static class NormalBattleEncounter
         Strong(() =>
             Formation([Slot<VoidAcolyteRegedit>(1), Slot<VoidRotorRegedit>(2),Slot<AlienBodyRegedit>(3)])
         ),
+    ];
+
+    private static readonly EncounterDefinition[] RegionThreeEncounters =
+    [
+        Weak(() => Formation([Slot<PhaseRayRegedit>(FrontLeft), Slot<PhaseRayRegedit>(FrontRight),Slot<PhaseRayRegedit>(3)])),
+        Weak(() => Formation([Slot<LightseekerRegedit>(FrontRight), Slot<LanternMedusaRegedit>(BackLeft)])),
+        Strong(() => Formation([Slot<BellLeviathanRegedit>(FrontRight)])),
+        Strong(() => Formation([Slot<ChronomothRegedit>(1),Slot<ChronomothRegedit>(2),Slot<ChronomothRegedit>(3), Slot<ChronomothRegedit>(4)])),
+        Strong(() => Formation([Slot<StarEaterRegedit>(FrontRight)])),
+        Strong(() => Formation([
+            Slot<PhaseRayRegedit>(FrontLeft), Slot<PhaseRayRegedit>(FrontRight), Slot<LanternMedusaRegedit>(4),Slot<EvilRegedit>(3)
+        ])),
+        Strong(() => Formation([
+            Slot<BellLeviathanRegedit>(FrontRight),
+            Slot<LanternMedusaRegedit>(BackLeft), Slot<LanternMedusaRegedit>(BackRight),
+        ])),
     ];
 
     private readonly record struct EncounterSlot(Func<EnemyRegedit> CreateEnemy, int PositionIndex);

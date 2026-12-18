@@ -49,6 +49,12 @@ void animate_cell(inout vec3 p, inout vec3 edge, float tag, float t) {
         edge.xz = orbit*edge.xz;
         p.xy = plane(t+arg)*p.xy;
         edge.xy = plane(t+arg)*edge.xy;
+    } else if (mode == 11) {
+        // Infinite Engine's two pinions turn in opposite directions on offset axles.
+        vec2 axle = vec2(arg, 0.0);
+        mat2 spin = plane(t*sign(arg));
+        p.xy = axle + spin*(p.xy-axle);
+        edge.xy = spin*edge.xy;
     }
     p.xz = plane(-0.37)*p.xz;
     edge.xz = plane(-0.37)*edge.xz;
@@ -134,7 +140,15 @@ void fragment() {
         front = smoothstep(-0.65,1.42,projected.z);
     }
     vec3 n = normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
-    if (kind < 3) {
+    if (kind == 6) {
+        // Sparse crystal inlays. Keep the empty space visible between the luminous contours.
+        float sweep = projected.x - 0.47*projected.y + 1.95*sin(clock_angle);
+        float broad = 1.0-smoothstep(0.02,0.31,abs(sweep));
+        float glint = 1.0-smoothstep(0.0,0.046,abs(sweep-0.27));
+        float sheen = 0.68*broad + 0.46*glint;
+        ALBEDO = mix(tint,pearl,0.17+sheen);
+        ALPHA = 0.092 + 0.085*front + 0.42*sheen;
+    } else if (kind < 3) {
         float grazing = pow(1.0-abs(dot(n,VIEW)),2.0);
         vec3 ref = reflect(-VIEW,n);
         float u = dot(ref,vec3(-0.42,0.8,-0.40))*0.45 + dot(projected,vec3(0.22,0.19,-0.08));

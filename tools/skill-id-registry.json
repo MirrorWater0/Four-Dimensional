@@ -1486,6 +1486,237 @@
       "Colorless": false,
       "Managed": "generated",
       "ImplementationClass": "NightwovenBarrier"
+    },
+    {
+      "EnumName": "BellLeviathanDive",
+      "Id": 196,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "BellLeviathanDive"
+    },
+    {
+      "EnumName": "BellLeviathanSilence",
+      "Id": 197,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "BellLeviathanSilence"
+    },
+    {
+      "EnumName": "BellLeviathanTide",
+      "Id": 198,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "BellLeviathanTide"
+    },
+    {
+      "EnumName": "BellLeviathanToll",
+      "Id": 199,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "BellLeviathanToll"
+    },
+    {
+      "EnumName": "ChronomothFeed",
+      "Id": 200,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "ChronomothFeed"
+    },
+    {
+      "EnumName": "ChronomothFlutter",
+      "Id": 201,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "ChronomothFlutter"
+    },
+    {
+      "EnumName": "ChronomothRewind",
+      "Id": 202,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "ChronomothRewind"
+    },
+    {
+      "EnumName": "EchoNautilusChorus",
+      "Id": 203,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "EchoNautilusChorus"
+    },
+    {
+      "EnumName": "EchoNautilusRepeat",
+      "Id": 204,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "EchoNautilusRepeat"
+    },
+    {
+      "EnumName": "EchoNautilusWhisper",
+      "Id": 205,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "EchoNautilusWhisper"
+    },
+    {
+      "EnumName": "LanternMedusaGlow",
+      "Id": 206,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "LanternMedusaGlow"
+    },
+    {
+      "EnumName": "LanternMedusaGuide",
+      "Id": 207,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "LanternMedusaGuide"
+    },
+    {
+      "EnumName": "LanternMedusaScorch",
+      "Id": 208,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "LanternMedusaScorch"
+    },
+    {
+      "EnumName": "LightseekerBite",
+      "Id": 209,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "LightseekerBite"
+    },
+    {
+      "EnumName": "LightseekerHunt",
+      "Id": 210,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "LightseekerHunt"
+    },
+    {
+      "EnumName": "LightseekerPounce",
+      "Id": 211,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "LightseekerPounce"
+    },
+    {
+      "EnumName": "PhaseRayEclipse",
+      "Id": 213,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "PhaseRayEclipse"
+    },
+    {
+      "EnumName": "PhaseRayVeil",
+      "Id": 214,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "PhaseRayVeil"
+    },
+    {
+      "EnumName": "StarEaterCollapse",
+      "Id": 215,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "StarEaterCollapse"
+    },
+    {
+      "EnumName": "StarEaterDevour",
+      "Id": 216,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "StarEaterDevour"
+    },
+    {
+      "EnumName": "StarEaterFall",
+      "Id": 217,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "StarEaterFall"
+    },
+    {
+      "EnumName": "StarEaterGravity",
+      "Id": 218,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "StarEaterGravity"
+    },
+    {
+      "EnumName": "GreedCollect",
+      "Id": 220,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "GreedCollect"
+    },
+    {
+      "EnumName": "GreedSeize",
+      "Id": 221,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "GreedSeize"
+    },
+    {
+      "EnumName": "GreedSettle",
+      "Id": 222,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "GreedSettle"
+    },
+    {
+      "EnumName": "ObsessionHook",
+      "Id": 223,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "ObsessionHook"
+    },
+    {
+      "EnumName": "ObsessionSever",
+      "Id": 224,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "ObsessionSever"
+    },
+    {
+      "EnumName": "ObsessionSnare",
+      "Id": 225,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "ObsessionSnare"
+    },
+    {
+      "EnumName": "EternityAnchor",
+      "Id": 226,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "EternityAnchor"
+    },
+    {
+      "EnumName": "EternityCalm",
+      "Id": 227,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "EternityCalm"
+    },
+    {
+      "EnumName": "EternitySink",
+      "Id": 228,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "EternitySink"
+    },
+    {
+      "EnumName": "EternityUndertow",
+      "Id": 229,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "EternityUndertow"
+    },
+    {
+      "EnumName": "GreedAdvance",
+      "Id": 230,
+      "Colorless": false,
+      "Managed": "generated",
+      "ImplementationClass": "GreedAdvance"
     }
   ]
 }

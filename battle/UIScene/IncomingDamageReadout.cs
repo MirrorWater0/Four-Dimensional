@@ -53,7 +53,7 @@ public partial class IncomingDamageReadout : Control {
         QueueRedraw();
     }
 
-    internal void SetDamageTooltip(Battle.TurnEndAttackPreview outcome) {
+    internal void SetDamageTooltip(Battle.TurnEndAttackPreview outcome, int reflected, int blocked) {
         if (_tooltipArea == null) {
             _tooltipArea = new Control { MouseFilter = MouseFilterEnum.Pass };
             AddChild(_tooltipArea);
@@ -62,8 +62,10 @@ public partial class IncomingDamageReadout : Control {
         if (_secondLine != null) left = Mathf.Min(left, _secondBaseline.X);
         _tooltipArea.Position = new Vector2(left, _leaderY - 14);
         _tooltipArea.Size = new Vector2(Size.X - 28 - left, 28 + (_secondLine == null ? 0 : RowSpacing));
-        _tooltipArea.TooltipText = $"本轮结束前预计造成 {_incoming} 点伤害，失去 {_loss} 点生命{outcome.Qualifier}"
-            + (outcome.Blocked > 0 ? $"\n格挡吸收 {outcome.Blocked} 点伤害" : "");
+        _tooltipArea.TooltipText = $"本轮结束前预计造成 {_incoming} 点伤害，失去 {_loss} 点生命{outcome?.Qualifier}"
+            + (reflected > 0 ? $"\n其中镜面反射约造成 {reflected} 点伤害" : "")
+            + (blocked > 0 ? $"\n格挡吸收 {blocked} 点伤害" : "")
+            + (outcome?.CancelsIntention == true ? "\n预计本次意图不会执行" : "");
     }
 
     private void LayoutForecast(float blockRight) {

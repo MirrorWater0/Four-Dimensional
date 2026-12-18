@@ -107,8 +107,7 @@ public partial class Map : Control
         field ??= GetNode<PlayerResourceState>("PlayerResourceState");
     public bool IsMapPeekModeActive => _mapPeekModeActive;
     public bool IsBattleWorldSuspended => _battleWorldSuspended;
-    private bool _regionLabelInitialized;
-    private bool _lastRegionTwoUnlocked;
+    private int _lastRegionLevel = -1;
     private ulong _blockingOverlayFrame = ulong.MaxValue;
     private bool _blockingOverlayResult;
     private bool _mapPeekModeActive;
@@ -793,7 +792,7 @@ public partial class Map : Control
 
     public void ForceUpdateRegionLabel()
     {
-        _regionLabelInitialized = false;
+        _lastRegionLevel = -1;
         UpdateRegionLabel();
     }
 
@@ -1032,19 +1031,18 @@ public partial class Map : Control
         if (RegionLabel == null)
             return;
 
-        bool regionTwoUnlocked = GameInfo.IsRegionTwoUnlocked();
-        if (_regionLabelInitialized && _lastRegionTwoUnlocked == regionTwoUnlocked)
+        int level = GameInfo.CurrentLevel;
+        if (_lastRegionLevel == level)
             return;
 
-        _regionLabelInitialized = true;
-        _lastRegionTwoUnlocked = regionTwoUnlocked;
-        RegionLabel.Text = I18n.Tr(
-            regionTwoUnlocked ? "ui.map.region_2" : "ui.map.region_1",
-            regionTwoUnlocked ? "区域 2" : "区域 1"
-        );
-        RegionLabel.Modulate = regionTwoUnlocked
-            ? new Color(1f, 0.88f, 0.38f, 0.96f)
-            : new Color(0.7f, 0.92f, 1f, 0.92f);
+        _lastRegionLevel = level;
+        RegionLabel.Text = I18n.Tr($"ui.map.region_{level + 1}", $"区域 {level + 1}");
+        RegionLabel.Modulate = level switch
+        {
+            2 => new Color(0.83f, 0.74f, 1f, 0.96f),
+            1 => new Color(1f, 0.88f, 0.38f, 0.96f),
+            _ => new Color(0.7f, 0.92f, 1f, 0.92f),
+        };
     }
 
     private void LocalizeStaticTexts()

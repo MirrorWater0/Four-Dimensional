@@ -10,7 +10,7 @@ import struct
 import numpy as np
 
 OUTPUT = Path(__file__).resolve().parents[3] / 'asset/UI/RelicModels'
-GLASS, PARTITION, LUMEN, EDGE, LINK, FILAMENT = range(6)
+GLASS, PARTITION, LUMEN, EDGE, LINK, FILAMENT, CRYSTAL = range(7)
 X, Y, Z = np.eye(3)
 
 
@@ -177,7 +177,7 @@ def voice():
 
 # For the new collection UV.x holds (motion * 16 + parameter) instead of W.
 # Each solid can move independently without an extra node or draw call.
-FIXED, Y_SPIN, Z_SPIN, RISE, SPREAD, PULSE, TWIST, FAN, SHIFT, BEND, ORBIT = range(11)
+FIXED, Y_SPIN, Z_SPIN, RISE, SPREAD, PULSE, TWIST, FAN, SHIFT, BEND, ORBIT, GEAR = range(12)
 
 
 def radial(a):
@@ -488,6 +488,112 @@ def array_expander():
     m.save('ArrayExpander')
 
 
+class Contour(Lattice):
+    """Sweep a thin continuous wire along each authored silhouette. No internal struts."""
+    def trace(self, curve, motion=FIXED, radius=.021, steps=128, closed=True):
+        start = len(self.vertices)
+        sides = 8
+        for i in range(steps if closed else steps+1):
+            t = i/steps
+            p = self.point(curve(t),motion)
+            tangent = unit(curve(t+.0001)-curve(t-.0001))
+            side = unit(np.cross(tangent,Z))
+            up = np.cross(tangent,side)
+            for j in range(sides):
+                a = tau*j/sides
+                self.vertex(p,side*cos(a)+up*sin(a),EDGE,t,radius)
+                if i or closed:
+                    k = i*sides+j
+                    l = i*sides+(j+1)%sides
+                    b,c = (k-sides)%(steps*sides),(l-sides)%(steps*sides)
+                    self.triangles.extend(start+v for v in (k,b,c,k,c,l))
+
+    def crystal(self, curve, motion=FIXED, center=None, inner=None, steps=96):
+        # A single membrane spanning the wire, with no visible triangulation.
+        start = len(self.vertices)
+        if inner is None:
+            self.vertex(self.point(center,motion), Z, CRYSTAL)
+        for i in range(steps):
+            t = i/steps
+            self.vertex(self.point(curve(t),motion), Z, CRYSTAL)
+            if inner is None:
+                self.triangles.extend((start,start+1+i,start+1+(i+1)%steps))
+            else:
+                self.vertex(self.point(inner(t),motion), Z, CRYSTAL)
+                j,k = start+2*i,start+2*((i+1)%steps)
+                self.triangles.extend((j,k,j+1,k,k+1,j+1))
+
+    def circle(self, center, size, motion=FIXED, radius=.021, glass=False):
+        def point(t):
+            return center+size*(cos(tau*t)*X+sin(tau*t)*Y)
+        steps = 128 if glass else 48
+        self.trace(point,motion,radius,steps)
+        if glass:
+            self.crystal(point,motion,center,steps=steps)
+
+    def star(self, center, size, motion=FIXED):
+        def point(t):
+            a = tau*t
+            # Round off the four tips to keep the swept normal continuous.
+            return center + size*(.76*(cos(a)**3+.06*cos(a))*X+(sin(a)**3+.06*sin(a))*Y)
+        self.trace(point,motion,.019,96)
+        self.crystal(point,motion,center+.16*size*Z)
+
+
+def field_equation():
+    m = Contour('55ffcf')
+    # Three inclined orbital planes, each carrying one charge around the shared core.
+    turn = move(Z_SPIN, 1)
+    for i in range(3):
+        a = pi/2 + i*tau/3
+        u = X*cos(a)+Y*sin(a)
+        v = .57*(Y*cos(a)-X*sin(a))+.63*Z
+        m.trace(lambda t: 1.91*(cos(tau*t)*u+sin(tau*t)*v),turn)
+        m.circle(1.91*u, .16, turn)
+    m.star(0*X, .59, move(PULSE))
+    m.save('FieldEquation')
+
+
+def infinite_engine():
+    m = Contour('ffb967')
+    # Two edges of a single ribbon. Opposite depths keep the crossing open.
+    def belt(s):
+        def point(t):
+            a = tau*t
+            p = 1.94*sin(a)*X+1.03*sin(2*a)*Y+.48*cos(a)*Z
+            normal = unit(1.94*cos(a)*Y-2.06*cos(2*a)*X)
+            return p + s*((.16+.04*cos(4*a))*normal+.04*Z)
+        return point
+    m.crystal(belt(1),inner=belt(-1),steps=192)
+    for s in (-1,1):
+        m.trace(belt(s),steps=192)
+        axle = 1.17*s
+        center = axle*X+.17*Z
+        def pinion(t):
+            a = tau*t
+            r = .317+.061*np.tanh(2.0*cos(6*a))
+            return center+r*(X*cos(a)+Y*sin(a))
+        m.trace(pinion,move(GEAR,axle),steps=144)
+        m.circle(center,.106,radius=.018)
+    m.save('InfiniteEngine')
+
+
+def mirror_reflection():
+    m = Contour('95ceff')
+    c = .54*Y
+    m.circle(c,1.37,radius=.024,glass=True)
+    # A partial rear arc at a different depth, leaving the face entirely open.
+    def crescent(t):
+        a = pi*(.10+1.8*t)
+        return c + (1.37+.19*sin(pi*t))*(cos(a)*X+sin(a)*Y) - .28*sin(pi*t)*Z
+    m.trace(crescent,radius=.015,closed=False)
+    m.trace(lambda t: (.19-.09*cos(tau*t)+.05*cos(2*tau*t))*sin(tau*t)*X
+            +(-1.47+.65*cos(tau*t))*Y+.22*(1-cos(tau*t))*Z)
+    m.star(-.19*X+.53*Y+.09*Z,.64,move(RISE,1))
+    m.star(.57*X+1.00*Y+.16*Z,.24,move(RISE,1))
+    m.save('MirrorReflection')
+
+
 def curse():
     m = Lattice('db589a')
     for i in range(5):
@@ -499,10 +605,27 @@ def curse():
     m.save('curse')
 
 
+def phantom_aegis():
+    """A faceted shield prism surrounded by two afterimage arcs."""
+    m = Contour('75d9ff')
+    m.circle(0 * Y, 1.38, radius=.026, glass=True)
+    # Four-point shield silhouette, with a luminous inner diamond.
+    outline = [(-.92 * X + .38 * Y), (.92 * X + .38 * Y),
+               (.66 * X - .82 * Y), (0 * X - 1.28 * Y),
+               (-.66 * X - .82 * Y)]
+    m.prism(outline, .16 * Z, move(PULSE), LUMEN)
+    m.star(0 * X + .05 * Y, .46, move(PULSE))
+    # Two offset arcs imply the relic's paired afterimages.
+    m.circle(-.42 * X, .34, move(Y_SPIN, 1), radius=.018)
+    m.circle(.42 * X, .34, move(Y_SPIN, -1), radius=.018)
+    m.save('PhantomAegis')
+
+
 def collection():
     for make in (blessing,banner,badge,beacon,cleft,compression,membership,toolbox,
                  backpack,battery,reservoir,spiral,converter,refraction,purifier,helmet,
-                 stone,hourglass,regalia,pulse,array_expander,curse):
+                 stone,hourglass,regalia,pulse,array_expander,field_equation,infinite_engine,
+                 mirror_reflection,phantom_aegis,curse):
         make()
 
 

@@ -14,5 +14,5 @@ Values = Dictionary[String, int]({
 "FrailStacks": 3,
 "HitCount": 1,
 "Multiplier": 1,
-"PowerGain": 3
+"PowerGain": 2
 })

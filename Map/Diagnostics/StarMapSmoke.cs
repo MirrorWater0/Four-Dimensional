@@ -122,7 +122,7 @@ public partial class StarMapSmoke : Node {
                 Check(links.All(StarMapGeometry.IsPlayable) && blanks.Count(j => StarMapGeometry.Direction(j).IsEqualApprox(-pole)) == 1 &&
                     blanks.Count(j => Mathf.IsZeroApprox(pole.Dot(StarMapGeometry.Direction(j)))) == 4, "Blanks must form a regular octahedron");
             }
-            var reachable = new System.Collections.Generic.HashSet<int> { StarMapGeometry.OpeningSlot };
+            var reachable = new System.Collections.Generic.HashSet<int> { 0 };
             for (int i = 0; i < GameInfo.RegionNodeCount; i++)
                 foreach (int slot in reachable.ToArray()) reachable.UnionWith(StarMapGeometry.PlayableNeighbors(slot));
             Check(reachable.Count == GameInfo.RegionNodeCount && reachable.All(StarMapGeometry.IsPlayable), "Disconnected encounter graph");
@@ -164,6 +164,10 @@ public partial class StarMapSmoke : Node {
                 oldStates.All(p => GameInfo.FirstLevelState[p.Key] == p.Value) && oldTypes.All(p => GameInfo.WorldLineNodeTypes[p.Key] == p.Value) &&
                 GameInfo.RegionVisitsUsed == 2 && GameInfo.PendingVisitSlot == 1 &&
                 Enumerable.Range(20, 4).All(i => GameInfo.FirstLevelState[new Vector2I(i, 0)] == LevelNode.LevelState.Locked), "Region expansion lost progress");
+            // The orbit and pointer checks below need a front-facing battle at this camera pose.
+            const int frontSlot = 9;
+            int frontSeed = -1;
+            var layouts = new System.Collections.Generic.HashSet<string>();
             for (int seed = 0; seed < 128; seed++) {
                 GameInfo.Seed = seed;
                 GameInfo.ResetWorldLineState();
@@ -174,10 +178,20 @@ public partial class StarMapSmoke : Node {
                 Check(types.Count(t => t == LevelNode.LevelType.Event) <= types.Count(t => t == LevelNode.LevelType.Normal),
                     $"More events than normal battles: seed {seed}");
                 var open = GameInfo.FirstLevelState.Where(x => x.Value == LevelNode.LevelState.Unlocked).Select(x => x.Key).ToList();
-                Check(open.Count == 5 && open.Any(k => k.X == StarMapGeometry.OpeningSlot && GameInfo.WorldLineNodeTypes[k] == LevelNode.LevelType.Normal
-                    && GameInfo.PreviewAdjacentReveals(k.X).Length == 3), "Invalid opening");
+                var battles = open.Where(k => GameInfo.WorldLineNodeTypes[k] == LevelNode.LevelType.Normal
+                    && GameInfo.PreviewAdjacentReveals(k.X).Length == 3).ToArray();
+                Check(open.Count == 5 && open.Count(k => GameInfo.IsFixedRegionSlot(k.X)) == 2 && battles.Length > 0,
+                    $"Invalid opening: seed {seed}");
+                layouts.Add(string.Join(",", open.Select(k => k.X).Order()));
+                if (battles.Any(k => k.X == frontSlot) && GameInfo.PreviewAdjacentReveals(GameInfo.FixedRestSlot).Length == 1)
+                    frontSeed = seed;
                 Check(GameInfo.ScanStrandedFrontier() == null, "Unexpected scan");
             }
+            Check(layouts.Count > 1 && frontSeed >= 0, "Missing varied opening layouts or front-facing test battle");
+            GameInfo.Seed = frontSeed;
+            GameInfo.ResetWorldLineState();
+            GameInfo.FirstLevelState.Clear();
+            GameInfo.PrepareRegionNodes();
             var map = GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<Map>();
             GetTree().Root.CallDeferred(Node.MethodName.AddChild, map);
             await Frames(35);
@@ -185,7 +199,7 @@ public partial class StarMapSmoke : Node {
             var chart = progress.GetNode<StarMapController>("RoadNodes");
             var nodes = chart.GetChildren().OfType<LevelNode>().OrderBy(n => n.SelfCoordinate.X).ToArray();
             Check(nodes.Length == GameInfo.RegionNodeCount && chart.GetChildCount() == nodes.Length && chart.InputEnabled, "Unexpected empty-slot controls");
-            var battle = nodes[StarMapGeometry.OpeningSlot];
+            var battle = nodes[frontSlot];
             int source = battle.SelfCoordinate.X;
             int[] preview = GameInfo.PreviewAdjacentReveals(source);
             Move(new Vector2(1400, 810));

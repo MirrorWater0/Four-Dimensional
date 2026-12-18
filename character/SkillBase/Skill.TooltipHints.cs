@@ -8,6 +8,7 @@ public partial class Skill
     {
         Voidness,
         Rebirth,
+        Lockdown,
     }
 
     public sealed class SkillTooltipHints
@@ -48,6 +49,8 @@ public partial class Skill
         var hints = new SkillTooltipHints();
         if (ResolvesExhaustsAtTurnEndInHand)
             hints.AddKeyword(SkillTooltipKeyword.Voidness);
+        if (IsLockedDown)
+            hints.AddKeyword(SkillTooltipKeyword.Lockdown);
 
         GetPlan()?.CollectTooltipHints(this, hints);
 
@@ -84,6 +87,9 @@ public partial class Skill
 
         switch (step)
         {
+            case LockHighestBlockSkillStep:
+                hints.AddKeyword(SkillTooltipKeyword.Lockdown);
+                break;
             case AddCardsSkillStep addCardsStep:
                 CollectAddCardsHints(addCardsStep, hints);
                 break;

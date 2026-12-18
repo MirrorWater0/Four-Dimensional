@@ -188,14 +188,18 @@ public static partial class GameInfo
         var hidden = HiddenRegionNodes();
         if (hidden.Count == RegionNodeCount - 2) {
             // Keep all three neighbors of the opening battle concealed.
-            var opening = new Vector2I(StarMapGeometry.OpeningSlot, 0);
+            var candidates = hidden.Where(key => !StarMapGeometry.PlayableNeighbors(key.X).Any(IsFixedRegionSlot)).ToArray();
+            var opening = candidates[rng.Next(candidates.Length)];
             var normals = hidden.Where(key => WorldLineNodeTypes[key] == LevelNode.LevelType.Normal).ToList();
             if (normals.Count > 0) WorldLineNodeTypes[normals[rng.Next(normals.Count)]] = WorldLineNodeTypes[opening];
             WorldLineNodeTypes[opening] = LevelNode.LevelType.Normal;
             FirstLevelState[opening] = LevelNode.LevelState.Unlocked;
             EnforceRegionNodeCounts(rng);
-            FirstLevelState[new Vector2I(1, 0)] = LevelNode.LevelState.Unlocked;
-            FirstLevelState[new Vector2I(5, 0)] = LevelNode.LevelState.Unlocked;
+            var neighbors = StarMapGeometry.PlayableNeighbors(opening.X);
+            var extras = hidden.Where(key => key != opening && !neighbors.Contains(key.X)).ToArray();
+            rng.Shuffle(extras);
+            FirstLevelState[extras[0]] = LevelNode.LevelState.Unlocked;
+            FirstLevelState[extras[1]] = LevelNode.LevelState.Unlocked;
         } else if (hidden.Count > 0) {
             var normals = hidden.Where(key => WorldLineNodeTypes[key] == LevelNode.LevelType.Normal).ToList();
             var normal = normals.Count > 0 ? normals[rng.Next(normals.Count)] : hidden[rng.Next(hidden.Count)];

@@ -8,7 +8,9 @@ using Godot;
 public partial class EventInterface : Control
 {
     private const int EventResourceRandomSalt = unchecked((int)0x75a0f19b);
-    private const float RelicGainPartyLifeCostPercent = 0.25f;
+    private const int MinRelicLifeCostPercent = 8;
+    private const int MaxRelicLifeCostPercent = 20;
+    private int _relicLifeCostPercent;
     private const float OptionPressPulseDuration = 0.11f;
     private const float OutcomeOverlayFadeDuration = 0.16f;
     private const float OutcomeBannerEnterDuration = 0.22f;
@@ -41,6 +43,7 @@ public partial class EventInterface : Control
 
     public GameEvent ThisEvent;
     public LevelNode WhichNode;
+    internal Action<RelicID> PracticeRelicSelected { get; set; }
 
     private bool _isTransitioning;
     private bool _assembled;
@@ -74,7 +77,8 @@ public partial class EventInterface : Control
 
     public override void _Ready()
     {
-        EnsureTipLayer();
+        if (PracticeRelicSelected == null)
+            EnsureTipLayer();
         Resized += FitEventFrame;
         TargetSelectOverlay.Visible = false;
         if (OutcomeOverlay != null)
@@ -156,7 +160,7 @@ public partial class EventInterface : Control
                     GetRolledPropertyChangeCost(options[i]),
                     GetRolledRelicReward(options[i]),
                     WhichNode,
-                    ThisEvent?.IsBossRelicChoice != true && ThisEvent?.IsTreasureChest != true
+                    _relicLifeCostPercent
                 );
             }
         }
@@ -241,6 +245,14 @@ public partial class EventInterface : Control
             await PlayShowcaseCardPressFeedbackAsync(optionIndex);
         else if (optionButton != null)
             await PlayOptionPressFeedbackAsync(optionButton);
+
+        // Practice only returns a selection. Never run the campaign grant or checkpoint path.
+        if (ThisEvent.IsBossRelicChoice && PracticeRelicSelected != null) {
+            if (GetRolledRelicReward(option) is RelicID selected)
+                PracticeRelicSelected(selected);
+            QueueFree();
+            return;
+        }
 
         if (option.PropertyChange != null && option.PropertyChange.Count > 0)
         {
@@ -528,6 +540,7 @@ public partial class EventInterface : Control
         _partyHealPercentRolls.Clear();
         _propertyChangeCostRolls.Clear();
         _relicRewardRolls.Clear();
+        _relicLifeCostPercent = 0;
         if (options == null)
             return;
 
@@ -539,8 +552,11 @@ public partial class EventInterface : Control
                 _partyHealPercentRolls[option] = option.RollPartyHealPercent(_resourceRandom);
             if (option?.HasPropertyChangeElectricityCost == true)
                 _propertyChangeCostRolls[option] = option.RollPropertyChangeElectricityCost(_resourceRandom);
-            if (option?.ActionType == EventOptionActionType.GainRelic)
+            if (option?.ActionType == EventOptionActionType.GainRelic) {
                 _relicRewardRolls[option] = RollRelicReward(option);
+                if (!ThisEvent.IsTreasureChest && !ThisEvent.IsBossRelicChoice && _relicLifeCostPercent == 0)
+                    _relicLifeCostPercent = _resourceRandom.Next(MinRelicLifeCostPercent, MaxRelicLifeCostPercent + 1);
+            }
         }
     }
 
@@ -598,6 +614,9 @@ public partial class EventInterface : Control
     private bool CanUseOption(EventOption option)
     {
         if (option == null)
+            return false;
+
+        if (option.ElectricityChange < 0 && GameInfo.ElectricityCoin < -option.ElectricityChange)
             return false;
 
         if (option.PropertyChange != null && option.PropertyChange.Count > 0)
@@ -688,13 +707,34 @@ public partial class EventInterface : Control
         };
     }
 
+    private static string DescribePartyTraining(EventOption option) =>
+        option.ActionType == EventOptionActionType.PartyPower
+            ? $"全队{Skill.GetPropertyLabel(PropertyType.Power)} +1"
+            : $"全队生命上限 +{EventOption.PartyVitalityGain}，并恢复等量生命";
+
     private string ApplyImmediateOptionAction(EventOption option)
     {
+        if (option?.ActionType == EventOptionActionType.PartyVitality) {
+            GameInfo.AdjustPartyMaxLife(EventOption.PartyVitalityGain, recoverByAppliedIncrease: true);
+            RefreshPartyLifeResource();
+            return DescribePartyTraining(option);
+        }
+        if (option?.ActionType == EventOptionActionType.PartyPower) {
+            var players = GameInfo.PlayerCharacters;
+            for (int i = 0; i < players.Length; i++) players[i].Power++;
+            return DescribePartyTraining(option);
+        }
+        if (option?.CoinRule == EventCoinRule.BlackBox)
+            return GetRolledElectricityChange(option) == EventOption.BeaconReward
+                ? "坐标尽头只有一枚信标。救援站付了回收费。"
+                : "信标亮起，失踪船队的呼号一个接一个地传了回来。";
+
         return option?.ActionType switch
         {
             EventOptionActionType.GainRelic => GrantRelicReward(option),
             EventOptionActionType.GainTalentPoint => GrantTalentPointReward(option),
             EventOptionActionType.RestHeal => ApplyRestHeal(),
+            EventOptionActionType.RestMaxLife => ApplyRestMaxLife(),
             EventOptionActionType.StarterBonus => ApplyStarterBonusOption(option),
             _ => string.Empty,
         };
@@ -746,6 +786,20 @@ public partial class EventInterface : Control
             ("percent", percent),
             ("healed", healed)
         );
+    }
+
+    private static string DescribeRestMaxLife() => I18n.Format(
+        "ui.rest.max_life_description",
+        "全队每人生命上限 +{amount}，不恢复生命。",
+        ("amount", LevelProgress.RestMaxLifeGain)
+    );
+
+    private string ApplyRestMaxLife() {
+        GameInfo.AdjustPartyMaxLife(LevelProgress.RestMaxLifeGain, recoverByAppliedIncrease: false);
+        RefreshPartyLifeResource();
+        string result = DescribeRestMaxLife();
+        GameInfo.AppendActiveLevelNodeNote(result);
+        return result;
     }
 
     private string ApplyRestHeal()
@@ -855,32 +909,23 @@ public partial class EventInterface : Control
         if (!relicId.HasValue)
             return "没有可获得的遗物";
 
-        var resourceState = GetResourceState();
-        if (resourceState != null)
-        {
-            Relic.RelicAdd(resourceState, relicId.Value);
-        }
-        else
-        {
-            GameInfo.SetRelicCount(relicId.Value, Relic.GetAcquireAmount(relicId.Value));
-        }
+        Relic.RelicAdd(GetResourceState(), relicId.Value);
 
         if (ThisEvent?.IsBossRelicChoice == true)
         {
             GameInfo.PendingBossRelicChoice = false;
             SaveSystem.SaveRunCheckpoint(background: false);
         }
-        else if (ThisEvent?.IsTreasureChest != true)
+        else if (_relicLifeCostPercent > 0)
         {
-            GameInfo.DamagePartyByMaxLifePercent(RelicGainPartyLifeCostPercent);
+            GameInfo.DamagePartyByMaxLifePercent(_relicLifeCostPercent / 100f);
             RefreshPartyLifeResource();
         }
 
         string outcome = $"获得遗物：[b]{Relic.Create(relicId.Value).RelicName}[/b]";
-        if (ThisEvent?.IsBossRelicChoice != true && ThisEvent?.IsTreasureChest != true)
+        if (_relicLifeCostPercent > 0)
         {
-            int costPercent = (int)MathF.Round(RelicGainPartyLifeCostPercent * 100f);
-            outcome += $"\n[color=#ff6b6b]全队扣除{costPercent}%最大生命[/color]";
+            outcome += $"\n[color=#ff6b6b]全队扣除{_relicLifeCostPercent}%最大生命[/color]";
         }
 
         return outcome;
@@ -1285,7 +1330,7 @@ public partial class EventInterface : Control
         int propertyChangeCost,
         RelicID? relicReward,
         LevelNode whichNode = null,
-        bool applyRelicLifeCost = false
+        int costPercent = 0
     )
     {
         if (option == null)
@@ -1311,7 +1356,7 @@ public partial class EventInterface : Control
 
         if (option.ActionType != EventOptionActionType.None)
         {
-            AppendActionTipText(sb, option, relicReward, whichNode, applyRelicLifeCost);
+            AppendActionTipText(sb, option, relicReward, whichNode, costPercent);
             hasAny = true;
         }
 
@@ -1321,7 +1366,12 @@ public partial class EventInterface : Control
             hasAny = true;
         }
 
-        if (option.HasElectricityChange)
+        if (option.CoinRule == EventCoinRule.BlackBox)
+        {
+            sb.AppendLine(EventOption.BlackBoxOdds);
+            hasAny = true;
+        }
+        else if (option.HasElectricityChange)
         {
             sb.Append($"电力币 {FormatSigned(electricityChange)}\n");
             hasAny = true;
@@ -1346,11 +1396,15 @@ public partial class EventInterface : Control
         EventOption option,
         RelicID? relicReward,
         LevelNode whichNode = null,
-        bool applyRelicLifeCost = false
+        int costPercent = 0
     )
     {
         switch (option.ActionType)
         {
+            case EventOptionActionType.PartyPower:
+            case EventOptionActionType.PartyVitality:
+                sb.AppendLine(DescribePartyTraining(option));
+                break;
             case EventOptionActionType.CopyCard:
                 sb.Append("复制：选择一张已拥有卡牌，获得其副本\n");
                 break;
@@ -1370,15 +1424,17 @@ public partial class EventInterface : Control
                 }
                 else
                     sb.Append("获得遗物：无可获得遗物\n");
-                if (applyRelicLifeCost)
+                if (costPercent > 0 && relicReward.HasValue)
                 {
-                    int costPercent = (int)MathF.Round(RelicGainPartyLifeCostPercent * 100f);
                     sb.Append($"[color=#ff6b6b]代价：全队扣除{costPercent}%最大生命[/color]\n");
                 }
                 break;
             case EventOptionActionType.GainTalentPoint:
                 int amount = Math.Max(1, option.TalentPointAmount);
                 sb.Append($"随机角色 天赋点 +{amount}\n");
+                break;
+            case EventOptionActionType.RestMaxLife:
+                sb.AppendLine(DescribeRestMaxLife());
                 break;
             case EventOptionActionType.RestHeal:
                 int healPercent = (int)MathF.Round(LevelProgress.RestHealPercent * 100f);

@@ -209,6 +209,7 @@ public partial class Skill
     protected sealed class PreviewDamageContext
     {
         public bool ForIntention { get; init; }
+        public int AdditionalPower { get; init; }
         private readonly Character _attacker;
         private readonly bool _includeTargetVulnerable;
         private readonly AttackBuff.PreviewState _attackBuffState = new();
@@ -221,6 +222,8 @@ public partial class Skill
             _includeTargetVulnerable = includeTargetVulnerable;
             _simulation = simulation;
         }
+
+        public int TakeVigor() => AttackBuff.TakeVigor(_attacker, _attackBuffState);
 
         public int PredictDamage(Character target, int baseDamage, bool applyAttackBuff = true)
         {
@@ -557,11 +560,16 @@ public partial class Skill
     }
 
     // Unlike the per-target hover summary, the overhead queue must keep execution order.
-    private PreviewEffectEntry[] ReadIntentionEffects(PreviewDamageContext context) =>
-        ReadPreview(() => GetPlan()?.GetPreviewEffectEntries(intentionContext: context) ?? []);
+    protected PreviewEffectEntry[] ReadIntentionEffects(PreviewDamageContext context, SkillPlan plan = null) =>
+        ReadPreview(() => (plan ?? GetPlan())?.GetPreviewEffectEntries(intentionContext: context) ?? []);
 
     public PreviewEffectEntry[] GetOrderedIntentionEffects() =>
         ReadIntentionEffects(new PreviewDamageContext(OwnerCharater) { ForIntention = true });
+
+    internal PreviewEffectEntry[] PreviewIntentionWithPowerGain(int gain) =>
+        ReadIntentionEffects(new PreviewDamageContext(OwnerCharater, includeTargetVulnerable: false) {
+            ForIntention = true, AdditionalPower = gain,
+        });
 
     private T ReadPreview<T>(Func<T> query)
     {
@@ -945,6 +953,8 @@ public partial class Skill
         if (!_capturingLockedHostileTargets || string.IsNullOrWhiteSpace(key))
             return;
 
+        // Pursuits and unrestricted attacks re-evaluate the current formation at execution.
+        if (OwnerCharater?.IgnoresTargetRestrictions == true || OwnerCharater is ObsessionElite || this is GreedCollect) return;
         if (OwnerCharater != null && !OwnerCharater.IsPlayer)
         {
             Character dummy = OwnerCharater.BattleNode?.dummy;
@@ -1218,6 +1228,9 @@ public partial class Skill
         if (candidates.Length == 0)
             return Array.Empty<Character>();
 
+        if (OwnerCharater is ObsessionElite hunter)
+            return [hunter.SelectVictim(candidates)];
+
         string key = string.IsNullOrWhiteSpace(target.RandomKey)
             ? $"{target.Kind}:{target.MaxTargets}:{target.ByBehindRow}"
             : target.RandomKey;
@@ -1241,6 +1254,9 @@ public partial class Skill
         if (IsReadingUncommittedPreview)
             return candidates;
 
+        // Rank legal candidates only when committing a new target, never on hover.
+        if (target.MaxTargets == 1 && OwnerCharater is EnemyCharacter enemy)
+            candidates = enemy.PreferredIntentionTargets(candidates);
         Character[] picked = SelectRandomHostileTargets(
             candidates,
             target.MaxTargets,
@@ -3136,12 +3152,15 @@ public partial class Skill
             int baseDamage = ResolveStepBaseValue(skill, _baseDamage, _baseDamageFunc);
             int damage = skill.DamageFromPower(baseDamage, _powerMultiplier, _clampMax);
             if (targets.Length == 1)
-            {
                 await AttackTargetTimes(skill, targets[0], damage, _times);
-                return;
-            }
+            else
+                await skill.AttackAreaAsync(targets, damage, _times);
 
-            await skill.AttackAreaAsync(targets, damage, _times);
+            // Notify once per executed attack step, not once per hit, target or preview.
+            if (skill.OwnerCharater is EnemyCharacter { IsPlayer: false, BattleNode: Battle battle } attacker)
+                foreach (var ally in battle.EnemiesList)
+                    if (ally != attacker && ally.State == Character.CharacterState.Normal)
+                        ally.OnAllyAttack(targets[0], _target.Kind == HostileTargetSelection._Kind.All);
         }
 
         public override IEnumerable<string> Describe(Skill skill)
@@ -3204,48 +3223,17 @@ public partial class Skill
         )
         {
             int baseDamage = ResolveStepBaseValue(skill, _baseDamage, _baseDamageFunc);
-            int damage = skill.DamageFromPower(baseDamage, _powerMultiplier, _clampMax);
+            int damage = skill.DamageFromPower(baseDamage + context.AdditionalPower * _powerMultiplier,
+                _powerMultiplier, _clampMax);
             Character[] targets = PreviewTargets(skill).Where(x => x != null).ToArray();
             if (targets.Length == 0)
                 yield break;
 
-            if (targets.Length == 1)
+            int adjustedDamage = context.PredictDamage(null, damage + context.TakeVigor());
+            foreach (var target in targets)
             {
-                int singleTargetAdjustedDamage = context.PredictDamage(null, damage);
-                int totalDamage = 0;
-                for (int hit = 0; hit < _times; hit++)
-                    totalDamage += context.PredictDamage(
-                        targets[0],
-                        singleTargetAdjustedDamage,
-                        applyAttackBuff: false
-                    );
-
-                yield return new PreviewDamageEntry(
-                    targets[0],
-                    totalDamage,
-                    _times,
-                    _powerMultiplier
-                );
-                yield break;
-            }
-
-            int adjustedDamage = context.PredictDamage(null, damage);
-            for (int i = 0; i < targets.Length; i++)
-            {
-                int totalDamage = 0;
-                for (int hit = 0; hit < _times; hit++)
-                    totalDamage += context.PredictDamage(
-                        targets[i],
-                        adjustedDamage,
-                        applyAttackBuff: false
-                    );
-
-                yield return new PreviewDamageEntry(
-                    targets[i],
-                    totalDamage,
-                    _times,
-                    _powerMultiplier
-                );
+                int perHit = context.PredictDamage(target, adjustedDamage, applyAttackBuff: false);
+                yield return new PreviewDamageEntry(target, perHit * _times, _times, _powerMultiplier);
             }
         }
 
@@ -3413,12 +3401,13 @@ public partial class Skill
         )
         {
             int baseDamage = ResolveStepBaseValue(skill, _baseDamage, _baseDamageFunc);
-            int damage = skill.DamageFromPower(baseDamage, _powerMultiplier, _clampMax);
+            int damage = skill.DamageFromPower(baseDamage + context.AdditionalPower * _powerMultiplier,
+                _powerMultiplier, _clampMax);
             Character[] targets = PreviewTargets(skill).Where(x => x != null).ToArray();
             if (targets.Length == 0)
                 yield break;
 
-            int adjustedDamage = context.PredictDamage(null, damage);
+            int adjustedDamage = context.PredictDamage(null, damage + context.TakeVigor());
             int totalDamage = 0;
             for (int hit = 0; hit < 2; hit++)
                 totalDamage += context.PredictDamage(
@@ -3655,6 +3644,7 @@ public partial class Skill
 
         switch (buffName)
         {
+            case Buff.BuffName.Explosion:
             case Buff.BuffName.RebirthI:
                 DyingBuff.BuffAdd(buffName, target, stacks, source);
                 return true;
@@ -3667,6 +3657,7 @@ public partial class Skill
                 return true;
             case Buff.BuffName.Weaken:
             case Buff.BuffName.Shadow:
+            case Buff.BuffName.Vigor:
             case Buff.BuffName.CursePower:
                 AttackBuff.BuffAdd(buffName, target, stacks, source);
                 return true;
@@ -7283,7 +7274,7 @@ public partial class Skill
             ? Math.Clamp(
                 AttackBuff.ApplyOutgoingDamageModifiers(
                     skill.OwnerCharater,
-                    damage,
+                    damage + AttackBuff.TakeVigor(skill.OwnerCharater),
                     target,
                     consumeStacks: true
                 ),
@@ -7315,6 +7306,8 @@ public partial class Skill
                 skill?.OwnerCharater,
                 damageKind: Character.DamageKind.Attack
             );
+            if (skill.OwnerCharater is ObsessionElite hunter)
+                hunter.FinishAttackHit(target);
 
             if (ShouldAbortStepExecution(skill))
                 return;

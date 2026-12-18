@@ -17,16 +17,20 @@ public partial class Relic
     private const int SpiralAcceleratorDrawCount = 1;
     private const int MechanicalEnergyConverterEnergy = 1;
     private const int PhilosophersStoneEnergyBonus = 1;
-    private const int PhilosophersStoneEnemyPower = 1;
+    private const int PhilosophersStoneEnemyPower = 2;
     private const int EternalGlassDrawBonus = 1;
     private const int BattleBannerPartyPower = 1;
     private const int GuardBadgePartySurvivability = 1;
     private const int VitalityCapsulePartyMaxLife = 5;
     private const int KingsSwordPartyPower = 3;
     private const int ArrayExpanderSlotBonus = 1;
+    private const int ArrayExpanderSurvivabilityLoss = 1;
+    private const int FieldEquationEnergy = 1;
     private const int RefractometerDamageImmuneStacks = 1;
     private const int PurifierDebuffImmunityStacks = 1;
     private const int PulseControllerStunStacks = 1;
+    private const int PhantomAegisBlock = 20;
+    private const int PhantomAegisAfterimageStacks = 2;
     private const int KnightHelmetMinimumCost = 2;
     private const int KnightHelmetBlock = 5;
     private const int IonizedVoiceSpecialSkillInterval = 3;
@@ -127,20 +131,24 @@ public partial class Relic
             RelicID.KingsSword => new Relic(RelicID.KingsSword),
             RelicID.PulseController => new Relic(RelicID.PulseController),
             RelicID.ArrayExpander => new Relic(RelicID.ArrayExpander),
+            RelicID.FieldEquation or RelicID.InfiniteEngine or RelicID.MirrorReflection => new Relic(relicID),
+            RelicID.PhantomAegis => new Relic(RelicID.PhantomAegis),
             _ => new Relic(RelicID.curse),
         };
     }
 
-    public static RelicID[] GetBossRelicOfferPool()
-    {
-        return [
+    // Target level is zero-based, as in GameInfo.CurrentLevel.
+    public static RelicID[] GetBossRelicOfferPool(int targetLevel = 1) => targetLevel switch {
+        1 => [
             RelicID.PhilosophersStone,
             RelicID.EternalGlass,
             RelicID.KingsSword,
             RelicID.PulseController,
             RelicID.ArrayExpander,
-        ];
-    }
+        ],
+        2 => [RelicID.FieldEquation, RelicID.InfiniteEngine, RelicID.MirrorReflection, RelicID.PhantomAegis],
+        _ => [],
+    };
 
     public static int GetAcquireAmount(RelicID relicID)
     {
@@ -197,6 +205,7 @@ public partial class Relic
             RelicID.KingsSword => "res://asset/svg/RelicIcon/KingsSword.svg",
             RelicID.PulseController => "res://asset/svg/RelicIcon/PulseController.svg",
             RelicID.ArrayExpander => "res://asset/svg/RelicIcon/ArrayExpander.svg",
+            RelicID.PhantomAegis => "res://asset/svg/RelicIcon/PhantomAegis.svg",
             RelicID.curse => "res://asset/svg/RelicIcon/Curse.svg",
             _ => null,
         };
@@ -252,15 +261,17 @@ public partial class Relic
 
     public static void RelicAdd(PlayerResourceState playerResourceState, RelicID relicID)
     {
-        Relic relic = Create(relicID);
         int num = GetAcquireAmount(relicID);
-        relic.Num = num;
-        relic.IconAdd(playerResourceState);
-        playerResourceState.RelicList ??= new List<Relic>();
-        playerResourceState.RelicList.Add(relic);
+        if (playerResourceState != null) {
+            Relic relic = Create(relicID);
+            relic.Num = num;
+            relic.IconAdd(playerResourceState);
+            playerResourceState.RelicList ??= new List<Relic>();
+            playerResourceState.RelicList.Add(relic);
+        }
         GameInfo.SetRelicCount(relicID, num);
         ApplyAcquireEffect(relicID);
-        playerResourceState.RefreshPartyLifeResource();
+        playerResourceState?.RefreshPartyLifeResource();
         if (relicID == RelicID.Toolbox)
             _ = RunToolboxSelectionAsync(playerResourceState);
     }
@@ -422,6 +433,24 @@ public partial class Relic
 
         ApplyKnightHelmetSkillUsed(skill);
         ApplyIonizedVoiceSkillUsed(skill);
+        if (skill.OwnerCharater.BattleNode is Battle battle && battle.TryCompleteFieldEquation(skill.SkillType)) {
+            var owner = skill.OwnerCharater;
+            using var _ = owner.BeginEffectSource(GetRelicName(RelicID.FieldEquation));
+            ShowRelicTriggerPopup(owner, RelicID.FieldEquation);
+            battle.UpdataEnergy(owner, FieldEquationEnergy, owner);
+        }
+    }
+
+    internal static async Task ApplyMirrorReflectionAsync(Character defender, Character attacker, int blockedDamage) {
+        if (attacker == null || !GodotObject.IsInstanceValid(attacker) || attacker.IsPlayer
+            || attacker.Life <= 0 || attacker.State == Character.CharacterState.Dying
+            || defender.BattleNode?.HasRunRelic(RelicID.MirrorReflection) != true)
+            return;
+
+        using var _ = defender.BeginEffectSource(GetRelicName(RelicID.MirrorReflection));
+        ShowRelicTriggerPopup(defender, RelicID.MirrorReflection);
+        // A reflection is direct damage. It can be blocked, but cannot trigger another attack reaction.
+        await attacker.GetHurt(blockedDamage, defender, Character.DamageKind.Other);
     }
 
     public static void ApplyBattleEndRelicEffects(Battle battle)
@@ -549,6 +578,9 @@ public partial class Relic
             case RelicID.PulseController:
                 ApplyPulseControllerEffect(battle);
                 break;
+            case RelicID.PhantomAegis:
+                ApplyPhantomAegisEffect(battle);
+                break;
             case RelicID.curse:
                 break;
         }
@@ -603,6 +635,10 @@ public partial class Relic
             RelicID.KingsSword => "王者之剑",
             RelicID.PulseController => "脉冲控制仪",
             RelicID.ArrayExpander => I18n.Tr("relic.array_expander.name", "阵列扩展器"),
+            RelicID.FieldEquation => I18n.Tr("relic.field_equation.name", "场方程"),
+            RelicID.InfiniteEngine => I18n.Tr("relic.infinite_engine.name", "无限神机"),
+            RelicID.MirrorReflection => I18n.Tr("relic.mirror_reflection.name", "镜面反射"),
+            RelicID.PhantomAegis => "幻影棱镜",
             _ => "诅咒",
         };
     }
@@ -636,14 +672,42 @@ public partial class Relic
             RelicID.PhilosophersStone => $"回合开始时获得的能量+{PhilosophersStoneEnergyBonus}。战斗开始时所有敌人获得{PhilosophersStoneEnemyPower}点力量。",
             RelicID.EternalGlass => $"回合开始时抽牌数+{EternalGlassDrawBonus}。",
             RelicID.KingsSword => $"拾起时全体角色增加{KingsSwordPartyPower}点力量。",
+            RelicID.FieldEquation => I18n.Format("relic.field_equation.effect",
+                "全队在同一回合内打出攻击、特殊和常驻卡后，获得{energy}点能量。每回合限1次。",
+                ("energy", FieldEquationEnergy)),
+            RelicID.InfiniteEngine => I18n.Tr("relic.infinite_engine.effect",
+                "奇数回合结束时，己方每名角色最左端的常驻卡槽额外触发1次。"),
+            RelicID.MirrorReflection => I18n.Tr("relic.mirror_reflection.effect",
+                "己方受到攻击时，将格挡吸收的伤害等量反弹给攻击者。"),
             RelicID.ArrayExpander => I18n.Format(
                 "relic.array_expander.effect",
-                "己方每名角色额外获得{count}个常驻卡槽。",
-                ("count", ArrayExpanderSlotBonus)
+                "己方每名角色额外获得{count}个常驻卡槽。拾起时全队失去{loss}点生存。",
+                ("count", ArrayExpanderSlotBonus),
+                ("loss", ArrayExpanderSurvivabilityLoss)
             ),
+            RelicID.PhantomAegis => $"战斗开始时全阵获得{PhantomAegisBlock}点格挡和{PhantomAegisAfterimageStacks}层残影。",
             RelicID.PulseController => $"战斗开始时随机一名敌人获得{PulseControllerStunStacks}层{Buff.BuffName.Stun.GetDescription()}。",
             _ => "暂无效果。",
         };
+    }
+
+    private static void ApplyPhantomAegisEffect(Battle battle)
+    {
+        if (battle?.PlayersList == null)
+            return;
+
+        foreach (var player in battle.PlayersList.ToArray())
+        {
+            if (player == null || !GodotObject.IsInstanceValid(player)
+                || player.State == Character.CharacterState.Dying)
+                continue;
+
+            using var _ = player.BeginEffectSource(GetRelicName(RelicID.PhantomAegis));
+            ShowRelicTriggerPopup(player, RelicID.PhantomAegis);
+            player.UpdataBlock(PhantomAegisBlock, source: player);
+            StartActionBuff.BuffAdd(Buff.BuffName.Afterimage, player,
+                PhantomAegisAfterimageStacks, player);
+        }
     }
 
     private static async Task RunToolboxSelectionAsync(PlayerResourceState playerResourceState)
@@ -955,6 +1019,9 @@ public partial class Relic
             case RelicID.KingsSword:
                 ApplyPartyAcquireStat(power: KingsSwordPartyPower);
                 break;
+            case RelicID.ArrayExpander:
+                ApplyPartyAcquireStat(survivability: -ArrayExpanderSurvivabilityLoss);
+                break;
         }
     }
 
@@ -1246,4 +1313,8 @@ public enum RelicID
     SpiralAccelerator,
     IonizedVoice,
     ArrayExpander,
+    FieldEquation,
+    InfiniteEngine,
+    MirrorReflection,
+    PhantomAegis,
 }

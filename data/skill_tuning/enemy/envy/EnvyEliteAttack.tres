@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardTuningResource" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="CardTuningResource" format=3]
 
 [ext_resource type="Script" path="res://character/SkillBase/CardTuningResource.cs" id="1_script"]
 
@@ -7,12 +7,12 @@ script = ExtResource("1_script")
 SkillKey = "EnvyEliteAttack"
 DisplayName = "觊觎刺击"
 Values = Dictionary[String, int]({
-"BaseDamage": 16,
+"BaseDamage": 27,
 "DazeCount": 1,
 "EnemyEnergyCost": 0,
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 0,
-"HitCount": 2,
+"HitCount": 1,
 "Multiplier": 1,
 "SurvivabilityDown": 2
 })

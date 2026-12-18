@@ -1,0 +1,14 @@
+[remap]
+
+importer="spine.json"
+type="SpineSkeletonFileResource"
+uid="uid://bvt36ckwjx5cf"
+path="res://.godot/imported/EchoIdle.spine-json-2f145962be8b1a7c690724d70fe25f84.spjson"
+
+[deps]
+
+source_file="res://asset/PlayerCharater/Echo/Idle/EchoIdle.spine-json"
+dest_files=["res://.godot/imported/EchoIdle.spine-json-2f145962be8b1a7c690724d70fe25f84.spjson"]
+
+[params]
+

@@ -350,7 +350,7 @@ public partial class CharacterControl
                     !_isDiscardSelectionActive
                     && canShowHandPlayableHighlights
                     && !IsCardDrawEntryInputBlocked(i)
-                    && skill.CanBePlayed
+                    && skill.CanBePlayed && !skill.IsLockedDown
                     && canUseCurrentEnergy
                 );
             SetCardButtonInputEnabled(card, canInteract && !isArrowSelectedCard);

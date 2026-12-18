@@ -188,6 +188,8 @@ public partial class Skill
             lines = new[] { $"{GetExhaustKeyword()}{ExhaustExecutionLimit}（剩余{RemainingExecutions}次）。" }.Concat(lines);
         if (ShowsVoidnessKeyword)
             lines = new[] { GetVoidnessKeywordLine() }.Concat(lines);
+        if (IsLockedDown)
+            lines = new[] { $"{BattleCardKeyword.Lockdown.GetDisplayName()}。" }.Concat(lines);
 
         SetDescriptionLines(lines.ToArray());
     }
@@ -247,7 +249,7 @@ public partial class Skill
         int modifiedDamage = Math.Clamp(
             AttackBuff.ApplyOutgoingDamageModifiers(
                 OwnerCharater,
-                scaledDamage,
+                scaledDamage + AttackBuff.TakeVigor(OwnerCharater, previewState),
                 previewState: previewState
             ),
             0,
@@ -399,6 +401,9 @@ public partial class Skill
             );
         }
 
+        if (hints.Keywords.Contains(SkillTooltipKeyword.Lockdown))
+            entries.Add(BuildKeywordTooltipEntry(BattleCardKeyword.Lockdown.GetDisplayName(),
+                BattleCardKeyword.Lockdown.GetEffectText()));
         if (hints.Keywords.Contains(SkillTooltipKeyword.Voidness))
         {
             entries.Add(

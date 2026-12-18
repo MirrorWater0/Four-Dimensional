@@ -248,7 +248,9 @@ public partial class EventInterface
         };
         bool boss = ThisEvent.IsBossRelicChoice;
         if (boss)
-            ShowcaseLabel(header, I18n.Tr("ui.boss_relic.chapter", "区域一  /  首领战利品"), 17,
+            ShowcaseLabel(header, ThisEvent.BossRewardRegion == 2
+                ? I18n.Tr("ui.boss_relic.chapter_2", "区域二  /  首领战利品")
+                : I18n.Tr("ui.boss_relic.chapter", "区域一  /  首领战利品"), 17,
                 ShowcaseAccent, new Rect2(0, 0, width, 24));
         ShowcaseLabel(header, ThisEvent.EventName, boss ? 39 : 42,
             boss ? new Color("d7dbe0") : new Color("e8f0f6"), new Rect2(0, 23, width, 56));
@@ -410,6 +412,9 @@ public partial class EventInterface
                 RelicID.KingsSword => new Color("ded1ae"),
                 RelicID.PulseController => new Color("8bc8e4"),
                 RelicID.ArrayExpander => new Color("bba4d9"),
+                RelicID.FieldEquation => new Color("81ebd1"),
+                RelicID.InfiniteEngine => new Color("ffbf7a"),
+                RelicID.MirrorReflection => new Color("a6caff"),
                 _ => ShowcaseAccent,
             };
         return option.StarterBonusOption switch

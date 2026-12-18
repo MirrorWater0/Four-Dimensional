@@ -63,5 +63,5 @@ preview_animation = "idle"
 preview_frame = false
 preview_time = 0.0
 position = Vector2(24, 160)
-scale = Vector2(0.16, 0.16)
+scale = Vector2(0.153, 0.153)
 script = ExtResource("7_5s0qr")

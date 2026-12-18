@@ -87,6 +87,8 @@ public partial class Tip : Control
     private float _overflow, _scrollTime;
     private int _sceneHeadingSize;
     private const float Margin = 12f;
+    private const float PairGap = 12f;
+    private Tip _pairedTip;
     private const float HeadingInset = 22f;
 
     public override void _Ready() {
@@ -171,6 +173,10 @@ public partial class Tip : Control
     }
 
     public void HideTooltip() {
+        if (_pairedTip != null) {
+            if (IsInstanceValid(_pairedTip)) _pairedTip.SetPartner(null);
+            SetPartner(null);
+        }
         if (!Visible || _hiding) return;
         _fadeTween?.Kill();
         _hiding = true;
@@ -186,6 +192,24 @@ public partial class Tip : Control
 
     public void ShowAtPosition(string text, Vector2 position) {
         ShowTooltip(text, false, position);
+    }
+
+    internal void PairWith(Tip other) {
+        if (!IsInstanceValid(other) || !other.Visible || !Visible) return;
+        other.SetPartner(this);
+        SetPartner(other);
+        other.UpdateTooltipPosition();
+        UpdateTooltipPosition();
+    }
+
+    private void SetPartner(Tip partner) {
+        if (_pairedTip == partner) return;
+        _pairedTip = partner;
+        // Only rewrap when the viewport cannot accommodate two full-width panels.
+        if (GetViewport().GetVisibleRect().Size.X < 2f * (MaxAutoContentWidth + ContentPadding.X + Margin) + PairGap) {
+            MarkLayoutDirty();
+            if (partner != null) UpdateTooltipLayout();
+        }
     }
 
     private void ShowTooltip(string text, bool followMouse, Vector2 anchor) {
@@ -248,7 +272,9 @@ public partial class Tip : Control
             float autoWidth = Mathf.Clamp(natural, MinAutoContentWidth, Math.Max(MinAutoContentWidth, MaxAutoContentWidth));
             width = Math.Max(width, autoWidth);
         }
-        width = Math.Max(1f, Math.Min(Mathf.Ceil(width), viewport.X - 2f * Margin - ContentPadding.X));
+        float panelLimit = viewport.X - 2f * Margin;
+        if (IsInstanceValid(_pairedTip)) panelLimit = Mathf.Floor((panelLimit - PairGap) * .5f);
+        width = Math.Max(1f, Math.Min(Mathf.Ceil(width), panelLimit - ContentPadding.X));
         float top = inset.Y;
         Heading.Visible = Rule.Visible = headed;
         if (headed) {
@@ -288,7 +314,9 @@ public partial class Tip : Control
         pos.Y -= size.Y * AnchorHeightRatio;
         // Preserve explicit anchors. A pointer-following tip can flip to avoid covering its source.
         if (FollowMouse) {
-            if (pos.X + size.X > bounds.X - Margin && anchor.X > bounds.X * .5f)
+            if (IsInstanceValid(_pairedTip) && _pairedTip.Visible && _pairedTip.FollowMouse)
+                pos.X = PairedPositionX(anchor.X, bounds.X);
+            else if (pos.X + size.X > bounds.X - Margin && anchor.X > bounds.X * .5f)
                 pos.X = anchor.X - Math.Abs(AnchorOffset.X) - size.X;
             else if (pos.X < Margin && anchor.X < bounds.X * .5f)
                 pos.X = anchor.X + Math.Abs(AnchorOffset.X);
@@ -301,6 +329,21 @@ public partial class Tip : Control
         pos.Y = Mathf.Clamp(pos.Y, Margin, Math.Max(Margin, bounds.Y - size.Y - Margin));
         Position = pos.Round();
         _positionDirty = false;
+    }
+
+    private float PairedPositionX(float pointer, float width) {
+        // Keep the buff on the left and the character on the right, even when both flip.
+        Tip left = AnchorOffset.X < 0 ? this : _pairedTip;
+        Tip right = left == this ? _pairedTip : this;
+        float leftX = pointer - Math.Abs(left.AnchorOffset.X) - left.PanelSize.X;
+        float rightX = pointer + Math.Abs(right.AnchorOffset.X);
+        if (leftX >= Margin && rightX + right.PanelSize.X <= width - Margin)
+            return this == left ? leftX : rightX;
+
+        float total = left.PanelSize.X + PairGap + right.PanelSize.X;
+        float start = pointer < width * .5f ? rightX : leftX + left.PanelSize.X - total;
+        start = Mathf.Clamp(start, Margin, Math.Max(Margin, width - Margin - total));
+        return this == left ? start : start + left.PanelSize.X + PairGap;
     }
 
     private string ExtractBuffIconTags(string text)

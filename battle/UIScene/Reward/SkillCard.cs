@@ -532,6 +532,7 @@ public partial class SkillCard : Control
         if (!IsInsideTree() || CurrentSkill == null)
             return;
 
+        RefreshLockdownChains();
         CurrentSkill.UpdateDescription();
         string displayName = DisplayNameOverride ?? CurrentSkill.SkillName ?? string.Empty;
         string descriptionText = CardDescriptionText(CurrentSkill);
@@ -559,6 +560,7 @@ public partial class SkillCard : Control
         if (!IsInsideTree())
             return;
         UpdateHandHeader(CurrentSkill);
+        RefreshLockdownChains();
 
         if (CurrentSkill == null)
         {
@@ -786,6 +788,10 @@ public partial class SkillCard : Control
 
     public void ShowSkillPreview()
     {
+        if (CurrentSkill?.IsLockedDown == true) {
+            HideSkillPreview();
+            return;
+        }
         _debugSkillPreviewShowCalls++;
         int revision = GetCurrentPreviewCacheRevision();
         if (

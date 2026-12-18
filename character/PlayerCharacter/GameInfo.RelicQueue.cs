@@ -18,7 +18,6 @@ public static partial class GameInfo
     private const int MaxEliteNodesPerRegion = 6;
     public const int MaxEventNodesPerRegion = 8;
     private const int MaxRegionalBonusRelicSlotsPerRegion = 1;
-    private const int RunRegionCount = 2;
     private const int StarterRelicHeadroom = 4;
 
     public static int GetRelicQueueTargetLength()
@@ -42,35 +41,30 @@ public static partial class GameInfo
 
     public static void InitializeRelicQueue()
     {
-        RelicID[] pool = Relic.GetStandardOfferPool();
         RelicQueue = new List<RelicID>();
-        if (pool.Length == 0)
-            return;
-
-        int targetLength = GetRelicQueueTargetLength();
-        int passIndex = 0;
-        while (RelicQueue.Count < targetLength)
-        {
-            var rng = new Random(
-                CreateRunRngSeed(RunRngStream.BattleReward, passIndex, RelicQueueShuffleSalt)
-            );
-            foreach (RelicID relic in pool.OrderBy(_ => rng.Next()))
-            {
-                RelicQueue.Add(relic);
-                if (RelicQueue.Count >= targetLength)
-                    break;
-            }
-
-            passIndex++;
-        }
+        EnsureRelicQueueCapacity();
     }
 
     public static void EnsureRelicQueueCapacity()
     {
-        if (RelicQueue != null && RelicQueue.Count >= GetRelicQueueTargetLength())
+        RelicQueue ??= new List<RelicID>();
+        int targetLength = GetRelicQueueTargetLength();
+        if (RelicQueue.Count >= targetLength)
             return;
 
-        InitializeRelicQueue();
+        RelicID[] pool = Relic.GetStandardOfferPool();
+        if (pool.Length == 0)
+            return;
+
+        // Resume the run-start shuffle, preserving all saved offers and their indices.
+        while (RelicQueue.Count < targetLength)
+        {
+            int passIndex = Math.DivRem(RelicQueue.Count, pool.Length, out int offset);
+            var rng = new Random(
+                CreateRunRngSeed(RunRngStream.BattleReward, passIndex, RelicQueueShuffleSalt, Seed, level: 0)
+            );
+            RelicQueue.AddRange(pool.OrderBy(_ => rng.Next()).Skip(offset).Take(targetLength - RelicQueue.Count));
+        }
     }
 
     public static RelicID[] GetShopRelicOffers(LevelNode shopNode)

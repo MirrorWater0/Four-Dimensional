@@ -210,7 +210,7 @@ public partial class Battle
                 _incomingDamageReadouts[id] = readout;
             }
             readout.UpdateForecast(target, entry.Value, Math.Min(entry.Loss, target.Life), entry.BlockGained);
-            if (!target.IsPlayer) readout.SetDamageTooltip(entry.Outcome);
+            if (!target.IsPlayer) readout.SetDamageTooltip(entry.Outcome, entry.Reflected, entry.Blocked);
         }
 
         foreach (var (id, readout) in _incomingDamageReadouts.ToArray())
@@ -225,37 +225,62 @@ public partial class Battle
     private bool CanShowActionDamagePreview() => IsBattleAlive() && !HasBattleEnded()
         && IsResolvingPlayerTeamActionPhase && CharacterControl?.CanShowTurnEndAttackPreview == true;
 
-    private sealed class IncomingDamageForecast(Character target, TurnEndAttackPreview outcome = null)
+    internal sealed class IncomingDamageForecast(Character target, TurnEndAttackPreview outcome = null)
     {
         public Character Target { get; } = target;
         public TurnEndAttackPreview Outcome { get; } = outcome;
         public int Value { get; private set; } = outcome?.IncomingDamage ?? 0;
         public int Loss { get; private set; } = outcome?.Damage ?? 0;
+        public int Blocked { get; private set; } = outcome?.Blocked ?? 0;
+        public int Reflected { get; private set; }
         public int BlockGained { get; } = outcome?.BlockGained ?? 0;
         private int _block = outcome?.RemainingBlock ?? target.Block;
         private int _immunity = outcome?.RemainingImmunity ?? 0;
 
-        public void AddAttack(Skill.PreviewEffectEntry entry)
-        {
-            Value += entry.Value;
+        public void BeginEnemyTurn() {
+            if (Target.ClearsBlockOnActionStart)
+                _block -= StartActionBuff.TurnStartBlockLoss(Target, _block);
+        }
+
+        public void AddAttack(Skill.PreviewEffectEntry entry, int additionalHits, IncomingDamageForecast attacker) {
+            int hits = entry.HitCount + additionalHits;
+            int perHit = entry.Value / entry.HitCount;
+            if (attacker == null || entry.IsDirectDamage) {
+                Receive(entry.Value + perHit * additionalHits, hits);
+                return;
+            }
+
+            // Reflect each blocked hit independently. An early kill stops the remaining hits.
+            for (int i = 0; i < hits && Loss < Target.Life && attacker.Loss < attacker.Target.Life; i++) {
+                int blocked = Receive(perHit + (i < entry.Value % entry.HitCount ? 1 : 0), 1);
+                if (blocked <= 0) continue;
+                attacker.Reflected += blocked;
+                attacker.Receive(blocked, 1);
+            }
+        }
+
+        private int Receive(int total, int hits) {
+            Value += total;
             // A stack cancels one hit before block, not the whole skill. As in the action
             // simulation, any division remainder belongs to the first hits of this step.
-            int hits = entry.HitCount;
             int immuneHits = Math.Min(_immunity, hits);
             _immunity -= immuneHits;
-            int prevented = (entry.Value / hits) * immuneHits + Math.Min(entry.Value % hits, immuneHits);
-            int damage = entry.Value - prevented;
+            int prevented = (total / hits) * immuneHits + Math.Min(total % hits, immuneHits);
+            int damage = total - prevented;
             int blocked = Math.Min(_block, damage);
             _block -= blocked;
+            Blocked += blocked;
             Loss += damage - blocked;
+            return blocked;
         }
     }
 
-    private IncomingDamageForecast[] BuildIncomingDamagePreviewEntries(
+    internal IncomingDamageForecast[] BuildIncomingDamagePreviewEntries(
         TurnEndAttackPreview[] outcomes = null, HashSet<Character> enemyTargets = null)
     {
         var totals = new Dictionary<Character, IncomingDamageForecast>();
-        bool preserveHitOrder = false;
+        bool mirror = HasRunRelic(RelicID.MirrorReflection);
+        bool preserveHitOrder = mirror;
         if (outcomes != null)
             foreach (var outcome in outcomes)
             {
@@ -268,10 +293,17 @@ public partial class Battle
             Character sourceCharacter = source?.SourceCharacter;
             if (source == null || sourceCharacter == null || source.HasActiveStun())
                 continue;
+            if (totals.TryGetValue(sourceCharacter, out var projected) && projected.Outcome?.CancelsIntention == true)
+                continue;
 
             Skill skill = source.CurrentIntentionSkill;
             if (skill == null)
                 continue;
+
+            if (mirror && !sourceCharacter.IsPlayer) {
+                projected ??= totals[sourceCharacter] = new IncomingDamageForecast(sourceCharacter);
+                projected.BeginEnemyTurn();
+            }
 
             skill.OwnerCharater = sourceCharacter;
             // The hover summary combines unequal damage steps and loses their order.
@@ -298,7 +330,8 @@ public partial class Battle
 
                 if (!totals.TryGetValue(entry.Target, out var forecast))
                     totals[entry.Target] = forecast = new IncomingDamageForecast(entry.Target);
-                forecast.AddAttack(entry);
+                forecast.AddAttack(entry, projected?.Outcome?.AdditionalAttackHits ?? 0,
+                    mirror && !sourceCharacter.IsPlayer ? projected : null);
             }
         }
 
@@ -395,6 +428,10 @@ public partial class Battle
     public override void _Process(double delta)
     {
         PollSkillTuningAutoReload(delta);
+        if (!WarmupMode && EnemiesList is [ObsessionElite hunter])
+            CharacterControl?.UpdateEliteDisplay(hunter);
+        if (!WarmupMode && EnemiesList is [Eternity boss] && IsInstanceValid(boss))
+            CharacterControl?.UpdateEternityClock(boss);
         if (IsHistoryPlayback) { DriveReplay(delta); return; }
         PollTurnEndAttackPreview(delta);
 
@@ -736,6 +773,25 @@ public partial class Battle
         }
 
         return lines;
+    }
+
+    internal int GetSkillLifeLoss(Skill skill, Character target, bool countHits = false)
+    {
+        EffectSourceContext context = GetCurrentEffectSourceContext();
+        if (context == null || context.Card != skill || target == null)
+            return 0;
+
+        int total = 0;
+        for (int i = _damageRecords.Count - 1; i >= 0; i--)
+        {
+            var entry = _damageRecords[i];
+            if (entry.EffectSourceContextId < context.ContextId)
+                break;
+            if (entry.EffectSourceContextId == context.ContextId && entry.SourceCharacter == skill.OwnerCharater
+                && entry.TargetCharacter == target && entry.ActualDamage > 0)
+                total += countHits ? 1 : entry.ActualDamage;
+        }
+        return total;
     }
 
     public int GetLastRecordedDamageFromCurrentEffectSource(

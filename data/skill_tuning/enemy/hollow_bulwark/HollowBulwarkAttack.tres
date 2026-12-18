@@ -7,8 +7,8 @@ script = ExtResource("1_script")
 SkillKey = "HollowBulwarkAttack"
 DisplayName = "壁刃冲击"
 Values = Dictionary[String, int]({
-"BaseDamage": 24,
-"BlockPerPower": 5,
+"BaseDamage": 21,
+"BlockPerPower": 4,
 "EnemyEnergyCost": 0,
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 0,

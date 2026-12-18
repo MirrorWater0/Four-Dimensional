@@ -1,0 +1,588 @@
+[gd_scene format=3 uid="uid://bw6s18v4wlsh0"]
+
+[ext_resource type="Script" uid="uid://tsrmmg41edp" path="res://battle/Diagnostics/RegionThreeDeckTest.cs" id="1_test"]
+
+[sub_resource type="StyleBoxFlat" id="Hover"]
+bg_color = Color(0.149, 0.2706, 0.3608, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.4706, 0.7569, 0.8353, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="Choice"]
+bg_color = Color(0.1098, 0.3216, 0.3843, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5137, 0.8627, 0.8, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="Field"]
+bg_color = Color(0.1098, 0.1961, 0.2863, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.1882, 0.3137, 0.4118, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="Theme" id="PracticeTheme"]
+default_font_size = 22
+Button/colors/font_color = Color(0.8745, 0.9216, 0.9647, 1)
+Button/colors/font_hover_color = Color(1, 1, 1, 1)
+Button/colors/font_pressed_color = Color(0.6275, 0.9373, 0.8549, 1)
+Button/styles/hover = SubResource("Hover")
+Button/styles/hover_pressed = SubResource("Choice")
+Button/styles/normal = SubResource("Field")
+Button/styles/pressed = SubResource("Choice")
+OptionButton/colors/font_color = Color(0.8745, 0.9216, 0.9647, 1)
+OptionButton/colors/font_hover_color = Color(1, 1, 1, 1)
+OptionButton/colors/font_pressed_color = Color(0.6275, 0.9373, 0.8549, 1)
+OptionButton/styles/hover = SubResource("Hover")
+OptionButton/styles/hover_pressed = SubResource("Choice")
+OptionButton/styles/normal = SubResource("Field")
+OptionButton/styles/pressed = SubResource("Choice")
+
+[sub_resource type="StyleBoxFlat" id="Panel"]
+bg_color = Color(0.0784, 0.1373, 0.2118, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.1373, 0.2275, 0.3176, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="Primary"]
+bg_color = Color(0.6078, 0.8902, 0.8353, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="PrimaryHover"]
+bg_color = Color(0.7569, 0.9569, 0.9059, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="Hud"]
+bg_color = Color(0.0627, 0.1255, 0.2078, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.1843, 0.2667, 0.349, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="RegionThreeDeckTest" type="Node" unique_id=1604400106]
+script = ExtResource("1_test")
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=335255695]
+layer = 95
+
+[node name="Selection" type="ColorRect" parent="UI" unique_id=391190206]
+unique_name_in_owner = true
+offset_right = 1920.0
+offset_bottom = 1080.0
+theme = SubResource("PracticeTheme")
+color = Color(0.0392, 0.0784, 0.1373, 1)
+
+[node name="Tag" type="Label" parent="UI/Selection" unique_id=1700315781]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 78.0
+offset_top = 31.0
+offset_right = 978.0
+offset_bottom = 65.0
+theme_override_colors/font_color = Color(0.5882, 0.8941, 0.8314, 1)
+theme_override_font_sizes/font_size = 20
+text = "区域 03     /     遭遇测试"
+vertical_alignment = 1
+
+[node name="Title" type="Label" parent="UI/Selection" unique_id=1975093242]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 76.0
+offset_top = 66.0
+offset_right = 1066.0
+offset_bottom = 132.0
+theme_override_colors/font_color = Color(0.9412, 0.9569, 0.9765, 1)
+theme_override_font_sizes/font_size = 46
+text = "失时星海"
+vertical_alignment = 1
+
+[node name="Status" type="Label" parent="UI/Selection" unique_id=1453644920]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 615.0
+offset_top = 62.0
+offset_right = 1842.0
+offset_bottom = 127.0
+theme_override_colors/font_color = Color(0.9333, 0.8157, 0.6118, 1)
+theme_override_font_sizes/font_size = 23
+text = "独立测试    ·    不消耗存档资源，不记录胜负"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Deck" type="Panel" parent="UI/Selection" unique_id=214404899]
+layout_mode = 0
+offset_left = 76.0
+offset_top = 155.0
+offset_right = 1022.0
+offset_bottom = 942.0
+theme_override_styles/panel = SubResource("Panel")
+
+[node name="DeckInfo" type="Label" parent="UI/Selection/Deck" unique_id=233012824]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 32.0
+offset_top = 21.0
+offset_right = 912.0
+offset_bottom = 63.0
+theme_override_colors/font_color = Color(0.5882, 0.8941, 0.8314, 1)
+theme_override_font_sizes/font_size = 23
+vertical_alignment = 1
+
+[node name="Previous" type="Button" parent="UI/Selection/Deck" unique_id=1887124340]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 30.0
+offset_top = 80.0
+offset_right = 98.0
+offset_bottom = 140.0
+text = "‹"
+
+[node name="Next" type="Button" parent="UI/Selection/Deck" unique_id=520122486]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 848.0
+offset_top = 80.0
+offset_right = 916.0
+offset_bottom = 140.0
+text = "›"
+
+[node name="History" type="OptionButton" parent="UI/Selection/Deck" unique_id=285468568]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 110.0
+offset_top = 80.0
+offset_right = 836.0
+offset_bottom = 140.0
+theme_override_font_sizes/font_size = 23
+alignment = 1
+
+[node name="Art0" type="TextureRect" parent="UI/Selection/Deck" unique_id=1390725417]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 23.0
+offset_top = 162.0
+offset_right = 166.0
+offset_bottom = 309.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name0" type="Label" parent="UI/Selection/Deck" unique_id=82908882]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 184.0
+offset_top = 164.0
+offset_right = 439.0
+offset_bottom = 202.0
+theme_override_colors/font_color = Color(0.9412, 0.9569, 0.9765, 1)
+theme_override_font_sizes/font_size = 25
+vertical_alignment = 1
+
+[node name="Stats0" type="Label" parent="UI/Selection/Deck" unique_id=1846008913]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 406.0
+offset_top = 166.0
+offset_right = 915.0
+offset_bottom = 202.0
+theme_override_colors/font_color = Color(0.6431, 0.7294, 0.8196, 1)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Cards0" type="Label" parent="UI/Selection/Deck" unique_id=1169042259]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 184.0
+offset_top = 210.0
+offset_right = 908.0
+offset_bottom = 290.0
+theme_override_colors/font_color = Color(0.8431, 0.8902, 0.9412, 1)
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="Talent0" type="Label" parent="UI/Selection/Deck" unique_id=888262712]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 184.0
+offset_top = 272.0
+offset_right = 918.0
+offset_bottom = 301.0
+theme_override_colors/font_color = Color(0.9333, 0.8157, 0.6118, 1)
+theme_override_font_sizes/font_size = 18
+vertical_alignment = 1
+
+[node name="Line0" type="ColorRect" parent="UI/Selection/Deck" unique_id=1466564527]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 314.0
+offset_right = 912.0
+offset_bottom = 315.0
+color = Color(0.1725, 0.2549, 0.3333, 1)
+
+[node name="Art1" type="TextureRect" parent="UI/Selection/Deck" unique_id=1284903850]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 23.0
+offset_top = 327.0
+offset_right = 166.0
+offset_bottom = 474.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name1" type="Label" parent="UI/Selection/Deck" unique_id=2067335783]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 184.0
+offset_top = 329.0
+offset_right = 439.0
+offset_bottom = 367.0
+theme_override_colors/font_color = Color(0.9412, 0.9569, 0.9765, 1)
+theme_override_font_sizes/font_size = 25
+vertical_alignment = 1
+
+[node name="Stats1" type="Label" parent="UI/Selection/Deck" unique_id=71886194]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 406.0
+offset_top = 331.0
+offset_right = 915.0
+offset_bottom = 367.0
+theme_override_colors/font_color = Color(0.6431, 0.7294, 0.8196, 1)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Cards1" type="Label" parent="UI/Selection/Deck" unique_id=276602892]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 184.0
+offset_top = 375.0
+offset_right = 908.0
+offset_bottom = 455.0
+theme_override_colors/font_color = Color(0.8431, 0.8902, 0.9412, 1)
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="Talent1" type="Label" parent="UI/Selection/Deck" unique_id=681136353]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 184.0
+offset_top = 437.0
+offset_right = 918.0
+offset_bottom = 466.0
+theme_override_colors/font_color = Color(0.9333, 0.8157, 0.6118, 1)
+theme_override_font_sizes/font_size = 18
+vertical_alignment = 1
+
+[node name="Line1" type="ColorRect" parent="UI/Selection/Deck" unique_id=896795718]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 479.0
+offset_right = 912.0
+offset_bottom = 480.0
+color = Color(0.1725, 0.2549, 0.3333, 1)
+
+[node name="Art2" type="TextureRect" parent="UI/Selection/Deck" unique_id=1032533145]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 23.0
+offset_top = 492.0
+offset_right = 166.0
+offset_bottom = 639.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name2" type="Label" parent="UI/Selection/Deck" unique_id=1469858538]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 184.0
+offset_top = 494.0
+offset_right = 439.0
+offset_bottom = 532.0
+theme_override_colors/font_color = Color(0.9412, 0.9569, 0.9765, 1)
+theme_override_font_sizes/font_size = 25
+vertical_alignment = 1
+
+[node name="Stats2" type="Label" parent="UI/Selection/Deck" unique_id=1608678105]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 406.0
+offset_top = 496.0
+offset_right = 915.0
+offset_bottom = 532.0
+theme_override_colors/font_color = Color(0.6431, 0.7294, 0.8196, 1)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Cards2" type="Label" parent="UI/Selection/Deck" unique_id=1047922385]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 184.0
+offset_top = 540.0
+offset_right = 908.0
+offset_bottom = 620.0
+theme_override_colors/font_color = Color(0.8431, 0.8902, 0.9412, 1)
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="Talent2" type="Label" parent="UI/Selection/Deck" unique_id=1974054137]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 184.0
+offset_top = 602.0
+offset_right = 918.0
+offset_bottom = 631.0
+theme_override_colors/font_color = Color(0.9333, 0.8157, 0.6118, 1)
+theme_override_font_sizes/font_size = 18
+vertical_alignment = 1
+
+[node name="Line2" type="ColorRect" parent="UI/Selection/Deck" unique_id=1031915549]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 644.0
+offset_right = 912.0
+offset_bottom = 645.0
+color = Color(0.1725, 0.2549, 0.3333, 1)
+
+[node name="Inventory" type="Label" parent="UI/Selection/Deck" unique_id=896417248]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 32.0
+offset_top = 671.0
+offset_right = 145.0
+offset_bottom = 707.0
+theme_override_colors/font_color = Color(0.5882, 0.8941, 0.8314, 1)
+theme_override_font_sizes/font_size = 23
+text = "遗物"
+vertical_alignment = 1
+
+[node name="Relics" type="Label" parent="UI/Selection/Deck" unique_id=1246577806]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 126.0
+offset_top = 675.0
+offset_right = 911.0
+offset_bottom = 772.0
+theme_override_colors/font_color = Color(0.8431, 0.8902, 0.9412, 1)
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="Rivals" type="Panel" parent="UI/Selection" unique_id=1494033804]
+layout_mode = 0
+offset_left = 1046.0
+offset_top = 155.0
+offset_right = 1844.0
+offset_bottom = 942.0
+theme_override_styles/panel = SubResource("Panel")
+
+[node name="Choose" type="Label" parent="UI/Selection/Rivals" unique_id=1176706826]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 32.0
+offset_top = 20.0
+offset_right = 632.0
+offset_bottom = 64.0
+theme_override_colors/font_color = Color(0.5882, 0.8941, 0.8314, 1)
+theme_override_font_sizes/font_size = 24
+text = "选择敌方编队"
+vertical_alignment = 1
+
+[node name="Slots" type="Label" parent="UI/Selection/Rivals" unique_id=708410531]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 422.0
+offset_top = 22.0
+offset_right = 766.0
+offset_bottom = 62.0
+theme_override_colors/font_color = Color(0.6431, 0.7294, 0.8196, 1)
+theme_override_font_sizes/font_size = 19
+text = "普通 8   /   精英 2   /   首领 1"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Encounters" type="GridContainer" parent="UI/Selection/Rivals" unique_id=1042994645]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 32.0
+offset_top = 80.0
+offset_right = 766.0
+offset_bottom = 332.0
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="BossSlot" type="MarginContainer" parent="UI/Selection/Rivals" unique_id=1561788652]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 32.0
+offset_top = 340.0
+offset_right = 766.0
+offset_bottom = 384.0
+
+[node name="Preview" type="HBoxContainer" parent="UI/Selection/Rivals" unique_id=1599839740]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 42.0
+offset_top = 396.0
+offset_right = 756.0
+offset_bottom = 587.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="EnemyTitle" type="Label" parent="UI/Selection/Rivals" unique_id=1501563268]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 32.0
+offset_top = 601.0
+offset_right = 767.0
+offset_bottom = 641.0
+theme_override_colors/font_color = Color(0.9333, 0.8157, 0.6118, 1)
+theme_override_font_sizes/font_size = 22
+vertical_alignment = 1
+
+[node name="Passives" type="Label" parent="UI/Selection/Rivals" unique_id=1267321440]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 32.0
+offset_top = 653.0
+offset_right = 761.0
+offset_bottom = 780.0
+theme_override_colors/font_color = Color(0.8157, 0.8784, 0.9294, 1)
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="FullLife" type="CheckButton" parent="UI/Selection" unique_id=701192574]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 76.0
+offset_top = 977.0
+offset_right = 276.0
+offset_bottom = 1040.0
+text = "   满血测试"
+
+[node name="BossRelic" type="Button" parent="UI/Selection" unique_id=376352855]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 309.0
+offset_top = 975.0
+offset_right = 635.0
+offset_bottom = 1041.0
+text = "选择区域二首领遗物"
+
+[node name="ClearRelic" type="Button" parent="UI/Selection" unique_id=662554777]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 649.0
+offset_top = 975.0
+offset_right = 737.0
+offset_bottom = 1041.0
+tooltip_text = "仅移除本次选择的首领遗物"
+disabled = true
+text = "清空"
+
+[node name="Note" type="Label" parent="UI/Selection" unique_id=320405583]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 769.0
+offset_top = 981.0
+offset_right = 1276.0
+offset_bottom = 1037.0
+theme_override_colors/font_color = Color(0.6431, 0.7294, 0.8196, 1)
+theme_override_font_sizes/font_size = 20
+text = "默认按跨区规则回血。可不选遗物直接开战。"
+vertical_alignment = 1
+
+[node name="Start" type="Button" parent="UI/Selection" unique_id=139882520]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 1296.0
+offset_top = 969.0
+offset_right = 1844.0
+offset_bottom = 1047.0
+theme_override_colors/font_color = Color(0.0471, 0.1569, 0.2, 1)
+theme_override_colors/font_focus_color = Color(0.0471, 0.1569, 0.2, 1)
+theme_override_colors/font_pressed_color = Color(0.0471, 0.1569, 0.2, 1)
+theme_override_colors/font_hover_color = Color(0.0471, 0.1569, 0.2, 1)
+theme_override_font_sizes/font_size = 25
+theme_override_styles/normal = SubResource("Primary")
+theme_override_styles/pressed = SubResource("Primary")
+theme_override_styles/hover = SubResource("PrimaryHover")
+text = "开始战斗"
+
+[node name="Toolbar" type="Panel" parent="UI" unique_id=1080126079]
+unique_name_in_owner = true
+visible = false
+offset_left = 677.0
+offset_top = 14.0
+offset_right = 1243.0
+offset_bottom = 68.0
+theme = SubResource("PracticeTheme")
+theme_override_styles/panel = SubResource("Hud")
+
+[node name="Match" type="Label" parent="UI/Toolbar" unique_id=711034425]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 13.0
+offset_top = 4.0
+offset_right = 302.0
+offset_bottom = 50.0
+theme_override_colors/font_color = Color(0.5882, 0.8941, 0.8314, 1)
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Restart" type="Button" parent="UI/Toolbar" unique_id=1891761350]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 305.0
+offset_top = 5.0
+offset_right = 420.0
+offset_bottom = 49.0
+text = "重开"
+
+[node name="Return" type="Button" parent="UI/Toolbar" unique_id=623269345]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 428.0
+offset_top = 5.0
+offset_right = 557.0
+offset_bottom = 49.0
+text = "返回选组"

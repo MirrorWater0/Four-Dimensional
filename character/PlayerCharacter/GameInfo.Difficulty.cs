@@ -66,13 +66,18 @@ public static partial class GameInfo
 
     public static int ApplyDifficultyRegionEntryLife(int targetLevel)
     {
-        if (!IsDifficultyPenaltyActive(GameDifficultyPenalty.ReducedRegionLifeRecovery))
+        float fraction = RegionRecoveryFraction(Difficulty);
+        if (fraction >= 1f)
             return RefillPartyLife();
 
         return targetLevel <= 0
-            ? SetPartyLifeToMaxLifePercent(ReducedRegionLifeRecoveryPercent)
-            : HealPartyByMissingLifePercent(ReducedRegionLifeRecoveryPercent);
+            ? SetPartyLifeToMaxLifePercent(fraction)
+            : HealPartyByMissingLifePercent(fraction);
     }
+
+    internal static float RegionRecoveryFraction(int difficulty) =>
+        GetActiveDifficultyPenalties(difficulty).Contains(GameDifficultyPenalty.ReducedRegionLifeRecovery)
+            ? ReducedRegionLifeRecoveryPercent : 1f;
 
     public static void ApplyDifficultyBattleStartPenalty(Battle battle)
     {

@@ -152,7 +152,7 @@ public partial class CharacterControl
     {
         if (
             skill == null
-            || !skill.CanBePlayed
+            || !skill.CanBePlayed || skill.IsLockedDown
             || _endTurnQueued
             || _handLayoutSyncPending
             || _activePlayer == null
@@ -623,6 +623,13 @@ public partial class CharacterControl
             else
             {
                 await play.Skill.Effect();
+                // Wait for the whole paid play, including echoes and the installation mutation.
+                if (play.PaidEnergy > 0 && IsInstanceValid(installationBattle)
+                    && !installationBattle.ShouldAbortSkillResolution()
+                    && installationBattle.EnemiesList is [Eternity boss] && IsInstanceValid(boss)) {
+                    await installationBattle.ExecuteBattleEffectAsync(
+                        () => boss.AdvanceClockAsync(play.PaidEnergy), "子夜");
+                }
             }
         }
         finally {
@@ -1738,6 +1745,8 @@ public partial class CharacterControl
                 play == null
                 || play.Card == null
                 || !GodotObject.IsInstanceValid(play.Card)
+                // Replay may wait for another input while the previous visual is exiting.
+                || play.PendingBattlePileResolution
                 || play.ResolvedToBattlePile
                 || play.AbilityActivationVisualInProgress
                 || play.AbilityVisualConsumed
@@ -2047,11 +2056,17 @@ public partial class CharacterControl
 
     private void QueueFreeQueuedPlayCard(QueuedCardPlay play)
     {
+        if (play?.Card == null)
+            return;
+
+        // The queue can still hold the play for pile resolution after the visual retires.
+        SkillCard card = play.Card;
+        play.Card = null;
         CancelQueuedPlayMoveTween(play);
-        if (play?.IsHandCard == true)
-            ReturnBattleCardToPool(play.Card);
-        else if (play?.IsTemporaryCard == true)
-            QueueFreeTemporaryCard(play.Card);
+        if (play.IsHandCard)
+            ReturnBattleCardToPool(card);
+        else if (play.IsTemporaryCard)
+            QueueFreeTemporaryCard(card);
     }
 
 

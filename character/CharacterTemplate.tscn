@@ -736,7 +736,7 @@ theme_override_constants/separation = 4
 alignment = 1
 script = ExtResource("IntentQueueScript")
 
-[node name="TargetSummary" type="Label" parent="Intention/Float" unique_id=1797937844]
+[node name="TargetSummary" type="RichTextLabel" parent="Intention/Float" unique_id=1797937844]
 visible = false
 mouse_filter = 1
 texture_filter = 2
@@ -745,11 +745,15 @@ offset_left = -120.0
 offset_top = 32.0
 offset_right = 120.0
 offset_bottom = 66.0
-theme_override_colors/font_color = Color(0.87, 0.89, 0.91, 1)
+theme_override_colors/default_color = Color(0.87, 0.89, 0.91, 1)
 theme_override_colors/font_outline_color = Color(0.04, 0.06, 0.09, 1)
 theme_override_constants/outline_size = 5
-theme_override_fonts/font = ExtResource("BattleNameFont")
-theme_override_font_sizes/font_size = 24
+theme_override_fonts/normal_font = ExtResource("BattleNameFont")
+theme_override_font_sizes/normal_font_size = 24
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+autowrap_mode = 0
 horizontal_alignment = 1
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=605015123]

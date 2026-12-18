@@ -195,6 +195,8 @@ public partial class Character : Node2D
 
     //buff
 
+    public virtual bool IgnoresTargetRestrictions => false;
+
     public List<DyingBuff> DyingBuffs = new List<DyingBuff>();
     public List<HurtBuff> HurtBuffs = new List<HurtBuff>();
     public List<AttackBuff> AttackBuffs = new List<AttackBuff>();
@@ -585,6 +587,7 @@ public partial class Character : Node2D
             ulong stepStartUsec = Time.GetTicksUsec();
             BuffTooltip.FollowMouse = true;
             BuffTooltip.SetText(GetOrBuildBuffTooltipText());
+            BuffTooltip.PairWith(_localSkillTooltip ?? SkillTooltip);
             BattleNode?.LogHoverPerfWork(this, "character-hover-bufftip", stepStartUsec);
         }
     }
@@ -983,7 +986,7 @@ public partial class Character : Node2D
 
         if (SpecialBuffs != null)
         {
-            foreach (var buff in SpecialBuffs.Where(x => x != null && x.Stack > 0))
+            foreach (var buff in SpecialBuffs.Where(x => x != null && (x.Stack > 0 || x.ThisBuffName == Buff.BuffName.Midnight)))
             {
                 AppendBuffTooltipEntry(sb, buff, colord);
                 any = true;
@@ -1293,7 +1296,7 @@ public partial class Character : Node2D
         ResolveTurnStartPhase();
     }
 
-    public void ResolveBlockExpirationAtTeamTurnStart()
+    public virtual void ResolveBlockExpirationAtTeamTurnStart()
     {
         if (!ClearsBlockOnActionStart)
             return;
@@ -1427,6 +1430,11 @@ public partial class Character : Node2D
         BattleNode?.RecordDamage(this, actualDamage, blockedDamage, source);
         if (actualDamage > 0)
             source?.OnDealUnblockedDamage(this, actualDamage, damageKind);
+        if (actualDamage > 0 && Life > 0)
+            await OnLifeLostAsync(actualDamage);
+
+        if (IsPlayer && damageKind == DamageKind.Attack && blockedDamage > 0)
+            await Relic.ApplyMirrorReflectionAsync(this, source, blockedDamage);
 
         if (Life == 0)
         {
@@ -1685,7 +1693,7 @@ public partial class Character : Node2D
         if (DyingBuffs != null)
             // Dying buffs can remove themselves from the list when triggered (Stack reaches 0).
             // Iterate over a snapshot to avoid skipping subsequent buffs.
-            foreach (var buff in DyingBuffs.Where(x => x != null && x.Stack > 0).ToArray())
+            foreach (var buff in DyingBuffs.Where(x => x != null && x.Stack > 0 && x.ThisBuffName != Buff.BuffName.Explosion).ToArray())
             {
                 if (BattleNode is Battle battle)
                     await battle.ExecuteBattleEffectAsync(buff.Trigger, buff.ThisBuffName.ToString());
@@ -1697,6 +1705,10 @@ public partial class Character : Node2D
         {
             if (enteredDying || wasDeferred)
             {
+                // A lethal last-enemy explosion must finish before the battle can award victory.
+                var explosion = DyingBuffs?.FirstOrDefault(b => b?.ThisBuffName == Buff.BuffName.Explosion && b.Stack > 0);
+                if (explosion != null)
+                    await explosion.ExplodeOnDeathAsync();
                 BattleNode?.HandleCharacterEnteredDying(this);
                 BattleNode?.NotifyHandPreviewContextChanged();
             }
@@ -1736,6 +1748,8 @@ public partial class Character : Node2D
     }
 
     public virtual void DisableSkill() { }
+
+    protected virtual Task OnLifeLostAsync(int amount) => Task.CompletedTask;
 
     public virtual void OnDealUnblockedDamage(
         Character target,

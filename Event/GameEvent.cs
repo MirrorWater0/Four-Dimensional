@@ -10,7 +10,8 @@ public partial class GameEvent
     public bool IsRestSite { get; private set; }
     public bool IsTreasureChest { get; private set; }
     public bool IsStarterBonus { get; private set; }
-    public bool IsBossRelicChoice { get; private set; }
+    public int BossRewardRegion { get; private set; }
+    public bool IsBossRelicChoice => BossRewardRegion > 0;
 
     private const int BossRelicOfferCount = 3;
     private const int BossRelicOfferSeedSalt = unchecked((int)0xB05571C);
@@ -19,102 +20,90 @@ public partial class GameEvent
     [
         Event(
             "能量场",
-            "你踏入一片不断脉动的蓝白能量场。\n"
-                + "终端警告显示：该区域会在短时间内重写体征参数。\n"
-                + "你可以让系统随机校准一名队员，也可以手动指定目标。",
-            Option(
-                "启动随机校准",
-                propertyChange: Stats((PropertyType.Power, 3)),
-                randomChange: true
-            ),
-            Option("手动指定校准对象", propertyChange: Stats((PropertyType.Survivability, 2))),
-            Option("稳定场核并回充", partyHealPercentMin: 15, partyHealPercentMax: 25)
+            "蓝白色的电弧在队员之间跳跃。每次脉冲都比上一次更强。\n"
+                + "终端能把下一道脉冲引向指定的人，但稳压器会分走一部分能量。",
+            Calibration("让电弧自行落下", Stats((PropertyType.Power, 3)), random: true),
+            Calibration("锁定脉冲落点", Stats((PropertyType.Power, 2)), cost: 25)
         ),
         Event(
             "镜像编译器",
-            "一台半埋在断层里的编译器仍在执行旧时代的战术模拟。\n"
-                + "它可以复制一次既有战术，也可以把一段战术指令重写成同源的新形态。\n"
-                + "如果你愿意，还能让它彻底擦除一张不再需要的卡牌。",
-            Option("复制一张卡牌", actionType: EventOptionActionType.CopyCard),
-            Option("变化一张卡牌", actionType: EventOptionActionType.TransformCard),
-            Option("删除一张卡牌", actionType: EventOptionActionType.RemoveCard)
+            "镜面里，另一个你正演示一套熟悉的战术。\n"
+                + "你可以把它带回来。也可以让镜中的人观摩整支队伍，每名队员每种可选卡牌付 6 电力币，保底 30，最多 120。",
+            Option("带走镜中的招式", actionType: EventOptionActionType.CopyCard),
+            Option("授权全队演示", coinRule: EventCoinRule.DistinctCards)
         ),
         Event(
             "遗失补给舱",
-            "补给舱卡在一截弯折的外骨架之间，内部的自动分拣臂仍在低速摆动。\n"
-                + "一个封存匣保存着未登记遗物，另一侧则是可注入神经接口的训练芯片。\n"
-                + "也可以放弃检索，直接抽走剩余维生电池。",
-            Option("取得封存遗物", actionType: EventOptionActionType.GainRelic),
-            Option(
-                "接入训练芯片",
-                actionType: EventOptionActionType.GainTalentPoint,
-                talentPointAmount: 1
-            ),
-            Option("抽走维生电池", partyHealPercentMin: 15, partyHealPercentMax: 25)
+            "舱门的裂缝里透出金光。破门会让整条走廊瞬间失压。\n"
+                + "外壁还挂着一只完好的救生包。取走它，舱门就会永久封死。",
+            Option("破门取出遗物", actionType: EventOptionActionType.GainRelic),
+            Option("解下舱外救生包", partyHealPercent: 12, electricityChange: 40)
         ),
         Event(
             "轨道黑匣",
-            "一具漂浮在舱壁缺口旁的黑匣仍在循环广播事故录音。\n"
-                + "加密芯片尚未烧毁，只是供能极不稳定。\n"
-                + "你可以出售残存记录、复制一段战术日志，或把余电导回队伍系统。",
-            Option("出售事故航迹", electricityChangeMin: 90, electricityChangeMax: 120),
-            Option("复制战术日志", actionType: EventOptionActionType.CopyCard),
-            Option("接入残余电容", partyHealPercentMin: 15, partyHealPercentMax: 25)
+            "救援站肯为最后一段航迹付一笔定金。录音里却有人在反复念一串坐标。\n"
+                + "只剩一次读取机会。若坐标确实指向失踪船队，悬赏远高于定金。",
+            Option("交付已核实的航迹", electricityChange: 85),
+            Option("追查录音里的坐标", coinRule: EventCoinRule.BlackBox)
         ),
         Event(
             "记忆铸炉",
-            "铸炉深处漂浮着无数未完成的战术切片，像冷却前的金属片一样轻轻颤动。\n"
-                + "系统提示：投入一张卡牌即可重新锻造成新指令，也可以拓印一段完整模型。\n"
-                + "若不信任这台设备，炉芯本身也能拆出一笔电力币。",
-            Option("重铸一张卡牌", actionType: EventOptionActionType.TransformCard),
-            Option("拓印一张卡牌", actionType: EventOptionActionType.CopyCard),
-            Option("拆出售电模块", electricityChangeMin: 70, electricityChangeMax: 100)
+            "熔池里漂着半枚战术印章。炉工伸出两根手指。\n"
+                + "“拿旧招式来换新招式。或者，付钱让我把这枚双印直接刻在你身上。”",
+            Option("投下一枚旧印", actionType: EventOptionActionType.TransformCard),
+            Calibration("刻下双印", Stats((PropertyType.Power, 2), (PropertyType.Survivability, 2)), cost: 65),
+            Calibration("拾起冷却的护甲片", Stats((PropertyType.Survivability, 1)))
         ),
         Event(
             "清除协议站",
-            "一座维护站仍保持着低频广播，屏幕上只有一句话：冗余会拖慢生还概率。\n"
-                + "它可以安全移除一段战术指令，也可以把废料压缩成可交易数据。\n"
-                + "旁路电池还残留着一点可以直接导入队伍的能量。",
-            Option("执行卡牌清除", actionType: EventOptionActionType.RemoveCard),
-            Option("压缩废料数据", electricityChangeMin: 65, electricityChangeMax: 95),
-            Option("导入旁路电池", partyHealPercentMin: 12, partyHealPercentMax: 22)
+            "“冗余会拖慢生还速度。”维护站已经替你圈出了重复指令。\n"
+                + "回收商却愿意买下这份报告：同一队员每多一张同名可选牌，底价 30 再加 10 电力币，最多 130。",
+            Option("永久清除一条指令", actionType: EventOptionActionType.RemoveCard),
+            Option("只出售报告，保留卡牌", coinRule: EventCoinRule.DuplicateCards)
         ),
         Event(
             "静默圣所",
-            "一间被切断外部通信的独立舱室安静得异常，中央只留下简易祭台和存放柜。\n"
-                + "墙面反复滚动着一段静默训练守则，柜体深处则锁着一枚旧式护符。\n"
-                + "这里不适合久留，但短暂停驻也能让队伍恢复航程节奏。",
-            Option(
-                "研读静默守则",
-                actionType: EventOptionActionType.GainTalentPoint,
-                talentPointAmount: 1
-            ),
-            Option("开启祭台存放柜", actionType: EventOptionActionType.GainRelic),
-            Option("静坐片刻", partyHealPercentMin: 15, partyHealPercentMax: 25)
+            "舱内没有声音。坐上祭台的人能听见自己的心跳，接着是同伴的。\n"
+                + "顺着其中一道节拍走下去，或让所有人的心跳慢慢合拍。",
+            Option("倾听独奏", actionType: EventOptionActionType.GainTalentPoint, talentPointAmount: 1),
+            Option("同步全队心跳", actionType: EventOptionActionType.PartyVitality)
         ),
         Event(
             "废弃军械舱",
-            "密封门后是一间被炸开的军械舱，备用挂架上只剩一些还能识别用途的残件。\n"
-                + "有些残件可以拼成遗物，有些日志记录了未完成的训练程序。\n"
-                + "如果你只想快速离开，也能把挂架电芯拆走。",
-            Option("拼合残件遗物", actionType: EventOptionActionType.GainRelic),
-            Option(
-                "读取训练日志",
-                actionType: EventOptionActionType.GainTalentPoint,
-                talentPointAmount: 1
-            ),
-            Option("拆走挂架电芯", electricityChangeMin: 80, electricityChangeMax: 110)
+            "整排训练舱只剩一台还亮着。屏幕上定格着一支小队最后的合练记录。\n"
+                + "单人课程还能直接播放。想让全队一起上场，就得买回断供的电力。",
+            Calibration("独自复盘防守动作", Stats((PropertyType.Survivability, 2))),
+            Option("重启全队协同训练", actionType: EventOptionActionType.PartyPower, electricityChange: -55)
         ),
         Event(
             "低温休眠仓",
-            "一排休眠仓仍维持着最低功耗，雾气在玻璃内壁来回聚散。\n"
-                + "医疗日志已经损毁，但仓体系统还保存着可复制的应急流程。\n"
-                + "你也可以把备用电池抽走，留作航程中的过渡能量。",
-            Option("复制应急流程", actionType: EventOptionActionType.CopyCard),
-            Option("导出医疗账本", electricityChangeMin: 60, electricityChangeMax: 90),
-            Option("抽走备用电池", partyHealPercentMin: 18, partyHealPercentMax: 28)
+            "玻璃上的霜正在融化。最后一罐冷媒足够让一个人好好睡一觉。\n"
+                + "你也可以让全队小憩片刻，或趁冷媒还没挥发，用它改造一件维生服。",
+            Option("集中冷媒，深度休眠", actionType: EventOptionActionType.RestSingleHeal),
+            Option("打开全部舱位", partyHealPercent: 26),
+            Calibration("改造一件维生服", Stats((PropertyType.MaxLife, 8)))
         ),
     ];
+
+    public static GameEvent ForVisit(int visitIndex) {
+        // Rebuild the same deck from the saved visit index without storing mutable draw state.
+        int round = visitIndex / Catalog.Length;
+        int slot = visitIndex % Catalog.Length;
+        var deck = (GameEvent[])Catalog.Clone();
+        var rng = GameInfo.CreateRunRng(RunRngStream.Event, round, GameInfo.EventContentSalt);
+        rng.Shuffle(deck);
+        if (round > 0 && deck.Length > 2) {
+            var previous = (GameEvent[])Catalog.Clone();
+            GameInfo.CreateRunRng(RunRngStream.Event, round - 1, GameInfo.EventContentSalt).Shuffle(previous);
+            // Only swap the first two, so the previous round's last card is always reproducible.
+            if (deck[0] == previous[^1]) (deck[0], deck[1]) = (deck[1], deck[0]);
+        }
+        return deck[slot];
+    }
+
+    private static EventOption Calibration(string text, Dictionary<PropertyType, int> stats, int cost = 0, bool random = false) =>
+        Option(text, propertyChange: stats, randomChange: random,
+            propertyChangeElectricityCostMin: cost, propertyChangeElectricityCostMax: cost);
 
     public static GameEvent BuildStarterBonus()
     {
@@ -130,33 +119,31 @@ public partial class GameEvent
         };
     }
 
-    public static GameEvent BuildBossRelicChoice()
-    {
-        RelicID[] offers = RollBossRelicOffers();
+    public static GameEvent BuildBossRelicChoice() =>
+        BuildBossRelicChoice(GameInfo.CurrentLevel, GameInfo.Seed, GameInfo.HasRelic);
+
+    internal static GameEvent BuildBossRelicChoice(int targetLevel, int seed, Func<RelicID, bool> hasRelic) {
+        var rng = new Random(seed ^ (targetLevel * 7919) ^ BossRelicOfferSeedSalt);
+        var offers = Relic.GetBossRelicOfferPool(targetLevel)
+            .Where(id => !hasRelic(id))
+            .OrderBy(_ => rng.Next())
+            .Take(BossRelicOfferCount)
+            .ToArray();
         if (offers.Length == 0)
             return null;
 
         return new GameEvent
         {
             EventName = I18n.Tr("ui.boss_relic.title", "选择一件Boss遗物"),
-            Text = I18n.Tr(
-                "ui.boss_relic.story",
-                "第一区域的威胁已被清除，更深层的航道正在解锁。\n终端列出了三件可携带的高阶遗物，你只能保留其中一件。"
-            ),
-            IsBossRelicChoice = true,
+            Text = targetLevel == 2
+                ? I18n.Tr("ui.boss_relic.story_2", "通往失时星海的航道已开启。选择一件遗物带入第三区域。")
+                : I18n.Tr(
+                    "ui.boss_relic.story",
+                    "第一区域的威胁已被清除，更深层的航道正在解锁。\n终端列出了三件可携带的高阶遗物，你只能保留其中一件。"
+                ),
+            BossRewardRegion = targetLevel,
             Options = offers.Select(CreateBossRelicOption).ToArray(),
         };
-    }
-
-    private static RelicID[] RollBossRelicOffers()
-    {
-        var rng = new Random(GameInfo.Seed ^ (GameInfo.CurrentLevel * 7919) ^ BossRelicOfferSeedSalt);
-        return Relic
-            .GetBossRelicOfferPool()
-            .Where(id => !GameInfo.HasRelic(id))
-            .OrderBy(_ => rng.Next())
-            .Take(BossRelicOfferCount)
-            .ToArray();
     }
 
     private static EventOption CreateBossRelicOption(RelicID relicId)
@@ -231,6 +218,7 @@ public partial class GameEvent
                 ActionType = EventOptionActionType.RestSingleHeal,
                 Exit = true,
             },
+            Option(I18n.Tr("ui.rest.max_life", "体能训练"), actionType: EventOptionActionType.RestMaxLife),
         };
 
         return new GameEvent
@@ -290,6 +278,7 @@ public partial class GameEvent
         int propertyChangeElectricityCostMax = EventOption.AutoPropertyChangeElectricityCost,
         EventOptionActionType actionType = EventOptionActionType.None,
         RelicID? relicReward = null,
+        EventCoinRule coinRule = EventCoinRule.None,
         int talentPointAmount = 0
     )
     {
@@ -309,6 +298,7 @@ public partial class GameEvent
             PropertyChangeElectricityCostMax = propertyChangeElectricityCostMax,
             ActionType = actionType,
             RelicReward = relicReward,
+            CoinRule = coinRule,
             TalentPointAmount = talentPointAmount,
         };
     }
@@ -338,10 +328,20 @@ public enum EventOptionActionType
     RestHeal,
     RestSingleHeal,
     StarterBonus = 9, // Keep the existing value after removing the rest talent option.
+    PartyVitality,
+    PartyPower,
+    RestMaxLife,
 }
+
+public enum EventCoinRule { None, DistinctCards, DuplicateCards, BlackBox }
 
 public class EventOption
 {
+    public EventCoinRule CoinRule;
+    public const int PartyVitalityGain = 3;
+    public const int BeaconReward = 20;
+    private const int FleetReward = 170;
+    public static string BlackBoxOdds => $"各 50% 概率获得 {BeaconReward} 或 {FleetReward} 电力币";
     public const int AutoPropertyChangeElectricityCost = -1;
     private const int DefaultPropertyChangeElectricityCostMin = 10;
     private const int DefaultPropertyChangeElectricityCostMax = 30;
@@ -423,12 +423,21 @@ public class EventOption
     }
 
     public bool HasElectricityChange =>
-        ElectricityChange != 0 || ElectricityChangeMin != 0 || ElectricityChangeMax != 0;
+        CoinRule != EventCoinRule.None || ElectricityChange != 0 || ElectricityChangeMin != 0 || ElectricityChangeMax != 0;
 
     public bool HasElectricityRange => ElectricityChangeMin != 0 || ElectricityChangeMax != 0;
 
     public int RollElectricityChange(Random rng)
     {
+        switch (CoinRule) {
+            case EventCoinRule.DistinctCards:
+                return Math.Clamp(GameInfo.BuildSelectableDeckCardEntries().Count * 6, 30, 120);
+            case EventCoinRule.DuplicateCards:
+                int extras = GameInfo.BuildSelectableDeckCardEntries().Sum(entry => entry.Count - 1);
+                return Math.Min(130, 30 + extras * 10);
+            case EventCoinRule.BlackBox:
+                return (rng ?? Random.Shared).Next(2) == 0 ? BeaconReward : FleetReward;
+        }
         if (!HasElectricityRange)
             return ElectricityChange;
 

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EnemyTuningResource" format=3]
+
+[ext_resource type="Script" path="res://character/EnemyCharacter/EnemyTuningResource.cs" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+EnemyKey = "ObsessionElite"
+Values = Dictionary[String, int]({
+"BasePowerContribution": 0,
+"BaseSurvivabilityContribution": 0,
+"DisasterStacks": 8,
+"MaxLife": 290,
+"Power": 0,
+"Survivability": 0
+})

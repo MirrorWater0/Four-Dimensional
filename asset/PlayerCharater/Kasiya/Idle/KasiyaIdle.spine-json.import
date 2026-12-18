@@ -1,0 +1,14 @@
+[remap]
+
+importer="spine.json"
+type="SpineSkeletonFileResource"
+uid="uid://nd58mdbvj6pj"
+path="res://.godot/imported/KasiyaIdle.spine-json-268029a6833ee0d4be9877bf37f5bb9c.spjson"
+
+[deps]
+
+source_file="res://asset/PlayerCharater/Kasiya/Idle/KasiyaIdle.spine-json"
+dest_files=["res://.godot/imported/KasiyaIdle.spine-json-268029a6833ee0d4be9877bf37f5bb9c.spjson"]
+
+[params]
+

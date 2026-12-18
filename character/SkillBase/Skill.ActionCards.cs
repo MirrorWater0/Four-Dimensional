@@ -6,6 +6,54 @@ using System.Threading.Tasks;
 using Godot;
 
 public partial class Skill {
+    protected SkillStep LockHighestBlockStep() => new LockHighestBlockSkillStep();
+
+    private sealed class LockHighestBlockSkillStep : SkillStep {
+        private static string Description => I18n.Tr("skill.step.lock_highest_block", "封锁目标格挡值最高的安装卡。");
+
+        public override Task Execute(Skill skill) {
+            if (skill.GetAttackTarget() is PlayerCharacter target && GodotObject.IsInstanceValid(target)
+                && target.State == Character.CharacterState.Normal && target.BattleNode is Battle battle) {
+                Skill best = null;
+                int highest = 0;
+                foreach (var entry in battle.GetInstalledActionCards(target)) {
+                    int block = entry.Skill.PreviewInstalledBlock(entry);
+                    if (block <= highest) continue;
+                    highest = block;
+                    best = entry.Skill;
+                }
+                if (best != null)
+                    battle.AddBattleCardKeyword(best, BattleCardKeyword.Lockdown);
+            }
+            return Task.CompletedTask;
+        }
+
+        public override IEnumerable<string> Describe(Skill skill) {
+            yield return Description;
+        }
+
+        public override IEnumerable<PreviewEffectEntry> PreviewEffects(Skill skill, PreviewDamageContext context) {
+            if (skill.GetAttackTarget() is PlayerCharacter target)
+                yield return context.ForIntention
+                    ? PreviewEffectEntry.IntentMarker(PreviewEffectKind.Disrupt, target, skill.OwnerCharater)
+                    : PreviewEffectEntry.Message(target, Description, skill.OwnerCharater);
+        }
+    }
+
+    private int PreviewInstalledBlock(Battle.InstalledActionCard entry) {
+        var previousFriendly = _manualFriendlyTarget;
+        var previousEnergy = _actionPaidEnergy;
+        try {
+            _actionPaidEnergy = entry.PaidEnergy;
+            PrepareAutomaticFriendlyTarget(entry.FriendlyTarget);
+            return BuildPreviewEffectEntriesRaw().Where(effect => effect.Kind == PreviewEffectKind.Block && effect.Value > 0)
+                .Sum(effect => effect.Value);
+        } finally {
+            _manualFriendlyTarget = previousFriendly;
+            _actionPaidEnergy = previousEnergy;
+        }
+    }
+
     protected SkillStep UninstallAttackTargetActionCardsStep() => new UninstallAttackTargetActionCardsSkillStep();
 
     private sealed class UninstallAttackTargetActionCardsSkillStep : SkillStep {

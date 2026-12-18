@@ -5,17 +5,15 @@ public static class BossRelicChoice
 {
     private const string NodeName = "BossRelicEvent";
 
-    public static bool ShouldShowPendingChoice()
-    {
-        if (GameInfo.RunFinished || GameInfo.CurrentLevel != 1)
-            return false;
+    public static bool ShouldShowPendingChoice() =>
+        !GameInfo.RunFinished && GameInfo.PendingBossRelicChoice
+        && GameInfo.CurrentLevel is > 0 and < GameInfo.RunRegionCount;
 
-        if (GameInfo.PendingBossRelicChoice)
-            return true;
-
-        // Migration for saves made after entering region 2 before this flag existed.
-        return HasCompletedRegionOneBoss() && !HasOwnedBossRelic();
-    }
+    // Only infer the choice for saves that predate the pending flag.
+    public static bool HasUnclaimedLegacyChoice() =>
+        !GameInfo.RunFinished && GameInfo.CurrentLevel == 1
+        && GameInfo.HasCompletedRegionBoss(0)
+        && !Relic.GetBossRelicOfferPool(1).Any(GameInfo.HasRelic);
 
     public static EventInterface Show(Node caller)
     {
@@ -48,20 +46,5 @@ public static class BossRelicChoice
         eventInterface.ThisEvent = gameEvent;
         siteUi.AddChild(eventInterface);
         return eventInterface;
-    }
-
-    private static bool HasOwnedBossRelic()
-    {
-        if (GameInfo.Relics == null || GameInfo.Relics.Count == 0)
-            return false;
-
-        return Relic.GetBossRelicOfferPool().Any(GameInfo.HasRelic);
-    }
-
-    private static bool HasCompletedRegionOneBoss()
-    {
-        return GameInfo.CompletedLevelNodeRecords?.Values.Any(record =>
-                record != null && record.MapLevel == 0 && record.NodeType == LevelNode.LevelType.Boss
-            ) == true;
     }
 }

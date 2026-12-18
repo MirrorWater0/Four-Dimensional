@@ -3,6 +3,7 @@ using Godot;
 public partial class Character
 {
     private DamageImmuneShieldVfx _damageImmuneShield;
+    internal DamageImmuneShieldVfx DamageImmuneShield => _damageImmuneShield;
 
     private void RefreshDamageImmuneShield()
     {

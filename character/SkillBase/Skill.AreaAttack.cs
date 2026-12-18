@@ -30,6 +30,7 @@ public partial class Skill {
         await PlayAttackWindupAsync();
         if (!CanResolveAreaAttack())
             return;
+        int vigor = AttackBuff.TakeVigor(OwnerCharater);
         var prepared = new bool[targetSnapshot.Length];
         var targetDamage = new int[targetSnapshot.Length];
         Battle battle = OwnerCharater?.BattleNode;
@@ -65,7 +66,7 @@ public partial class Skill {
                         if (!CanResolveAreaAttack() || !IsLiveAreaAttackTarget(target))
                             continue;
                         targetDamage[targetIndex] = Math.Clamp(AttackBuff.ApplyOutgoingDamageModifiers(
-                            OwnerCharater, Math.Clamp(damage, 0, 9999), target, consumeStacks: true), 0, 9999);
+                            OwnerCharater, Math.Clamp(damage + vigor, 0, 9999), target, consumeStacks: true), 0, 9999);
                         prepared[targetIndex] = true;
                     }
                     await target.GetHurt(targetDamage[targetIndex], OwnerCharater,

@@ -20,6 +20,7 @@ public static class UserSettings
     private const string BattleShakeLevelKey = "BattleShakeLevel";
     private const string LastSelectedDifficultyKey = "LastSelectedDifficulty";
     private const string MasterVolumePercentKey = "MasterVolumePercent";
+    private const string MusicVolumePercentKey = "MusicVolumePercent";
     private const string SfxVolumePercentKey = "SfxVolumePercent";
     private const string LocaleKey = "Locale";
     private const string WindowWidthKey = "WindowWidth";
@@ -64,6 +65,7 @@ public static class UserSettings
     public static int BattleShakeLevel { get; private set; } = BattleShakeLevelStandard;
     public static int LastSelectedDifficulty { get; private set; } = 5;
     public static int MasterVolumePercent { get; private set; } = 100;
+    public static int MusicVolumePercent { get; private set; } = 100;
     public static int SfxVolumePercent { get; private set; } = 100;
     public static string Locale { get; private set; } = "zh_CN";
     public static int WindowWidth { get; private set; }
@@ -142,6 +144,9 @@ public static class UserSettings
             );
             MasterVolumePercent = NormalizeVolumePercent(
                 config.GetValue(SectionName, MasterVolumePercentKey, MasterVolumePercent).AsInt32()
+            );
+            MusicVolumePercent = NormalizeVolumePercent(
+                config.GetValue(SectionName, MusicVolumePercentKey, MusicVolumePercent).AsInt32()
             );
             SfxVolumePercent = NormalizeVolumePercent(
                 config.GetValue(SectionName, SfxVolumePercentKey, SfxVolumePercent).AsInt32()
@@ -276,6 +281,14 @@ public static class UserSettings
     {
         EnsureLoaded();
         MasterVolumePercent = NormalizeVolumePercent(value);
+        Save();
+        AudioManager.RefreshSettings();
+    }
+
+    public static void SetMusicVolumePercent(int value)
+    {
+        EnsureLoaded();
+        MusicVolumePercent = NormalizeVolumePercent(value);
         Save();
         AudioManager.RefreshSettings();
     }
@@ -460,6 +473,7 @@ public static class UserSettings
         config.SetValue(SectionName, nameof(ReplayPileSelectionDelay), ReplayPileSelectionDelay);
         config.SetValue(SectionName, LastSelectedDifficultyKey, LastSelectedDifficulty);
         config.SetValue(SectionName, MasterVolumePercentKey, MasterVolumePercent);
+        config.SetValue(SectionName, MusicVolumePercentKey, MusicVolumePercent);
         config.SetValue(SectionName, SfxVolumePercentKey, SfxVolumePercent);
         config.SetValue(SectionName, LocaleKey, Locale);
         config.SetValue(SectionName, WindowWidthKey, WindowWidth);

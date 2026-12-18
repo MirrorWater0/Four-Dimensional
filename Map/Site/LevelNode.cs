@@ -238,9 +238,12 @@ public partial class LevelNode : ColorRect
 
         if (isBoss)
         {
-            if (GameInfo.CurrentLevel <= 0 && levelProgress != null)
+            if (GameInfo.HasNextRegion)
             {
-                levelProgress.AdvanceToNextRegion();
+                if (levelProgress != null)
+                    levelProgress.AdvanceToNextRegion();
+                else
+                    SaveSystem.SaveRunCheckpoint(background: false);
                 return;
             }
 
@@ -511,8 +514,7 @@ public partial class LevelNode : ColorRect
     public void GotoEvent()
     {
         GameInfo.BeginLevelNodeTracking(this);
-        var rng = GameInfo.CreateRunRng(this, GameInfo.EventContentSalt);
-        OpenEventInterface(GameEvent.Catalog[rng.Next(0, GameEvent.Catalog.Length)]);
+        OpenEventInterface(GameEvent.ForVisit(GameInfo.GetNodeContentQueueIndex(this)));
     }
 
     private void OpenEventInterface(GameEvent gameEvent)
@@ -649,10 +651,11 @@ public partial class LevelNode : ColorRect
 
     private EnemyRegedit PickBossForThisNode()
     {
-        EnemyRegedit[] bossCatalog =
-            GameInfo.CurrentLevel > 0
-                ? [new DeathRegedit()]
-                : [new WarRegedit(), new HavocRegedit()];
+        EnemyRegedit[] bossCatalog = GameInfo.CurrentLevel switch {
+            >= 2 => [new EternityRegedit()],
+            1 => [new DeathRegedit()],
+            _ => [new WarRegedit(), new HavocRegedit()],
+        };
         var rng = GameInfo.CreateRunRng(this);
         EnemyRegedit boss = bossCatalog[rng.Next(bossCatalog.Length)];
         return boss.GetRegedit();
@@ -660,7 +663,7 @@ public partial class LevelNode : ColorRect
 
     private static EnemyRegedit[] BuildBossCatalog()
     {
-        return [new WarRegedit(), new HavocRegedit(), new DeathRegedit()];
+        return [new WarRegedit(), new HavocRegedit(), new DeathRegedit(), new EternityRegedit()];
     }
 
     private static HashSet<string> GetDefeatedBossNames()

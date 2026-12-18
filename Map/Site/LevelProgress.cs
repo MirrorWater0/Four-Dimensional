@@ -7,6 +7,7 @@ using Godot;
 public partial class LevelProgress : Control
 {
     public const float RestHealPercent = 0.4f;
+    public const int RestMaxLifeGain = 8;
     public const float RestSingleHealPercent = 0.7f;
 
     [ExportGroup("Node Colors")]
@@ -72,9 +73,13 @@ public partial class LevelProgress : Control
         AddChild(_nodeContainer);
 
         _siteUiLayer = GetTree().Root.GetNodeOrNull<CanvasLayer>("Map/SiteUI");
-        EnsureRegionAdvancedFromCompletedBoss();
+        bool recoverTransition = GameInfo.NeedsRegionTransitionRecovery();
+        if (recoverTransition)
+            CommitRegionAdvance();
         GenerateMap();
         RefreshNodeInteractivity();
+        if (recoverTransition)
+            SaveSystem.SaveRunCheckpoint(background: false);
     }
 
     public override void _Process(double delta)
@@ -289,16 +294,14 @@ public partial class LevelProgress : Control
 
     public async void AdvanceToNextRegion()
     {
-        if (_advancingRegion) return;
+        if (_advancingRegion || GameInfo.RunFinished || !GameInfo.HasNextRegion) return;
         _advancingRegion = true;
         RefreshNodeInteractivity();
         var transition = SceneTransitionLayer.Ensure(this);
         if (transition != null)
             await transition.FadeToBlackAsync(0.36f);
 
-        bool showBossRelicChoice = CommitRegionAdvance();
-        _advancingRegion = false;
-
+        CommitRegionAdvance();
         GenerateMap();
         RefreshNodeInteractivity();
 
@@ -317,62 +320,27 @@ public partial class LevelProgress : Control
         if (transition != null)
             await transition.FadeFromBlackAsync(0.36f);
 
-        if (showBossRelicChoice)
+        if (BossRelicChoice.ShouldShowPendingChoice())
             BossRelicChoice.Show(this);
+        _advancingRegion = false;
+        RefreshNodeInteractivity();
     }
 
-    private void EnsureRegionAdvancedFromCompletedBoss()
+    private void CommitRegionAdvance()
     {
-        if (!GameInfo.NeedsRegionTransitionRecovery())
-            return;
-
-        bool showBossRelicChoice = PrepareRegionMapState(
-            targetLevel: 1,
-            offerBossRelicChoice: BossRelicChoice.ShouldShowPendingChoice()
-        );
-        SaveSystem.SaveRunCheckpoint(background: false);
-
-        _map ??= GetParent() as Map;
-        _map?.PlayerResourceState?.RefreshPartyLifeResource();
-        _map?.ForceUpdateRegionLabel();
-
-        if (showBossRelicChoice)
-            CallDeferred(nameof(ShowPendingBossRelicChoiceIfNeeded));
-    }
-
-    private bool CommitRegionAdvance()
-    {
-        int nextLevel = Math.Max(0, GameInfo.CurrentLevel) + 1;
-        return PrepareRegionMapState(nextLevel, offerBossRelicChoice: nextLevel == 1);
-    }
-
-    private bool PrepareRegionMapState(int targetLevel, bool offerBossRelicChoice)
-    {
-        GameInfo.CurrentLevel = Math.Max(0, targetLevel);
-        GameInfo.ApplyDifficultyRegionEntryLife(targetLevel);
+        GameInfo.CurrentLevel++;
+        GameInfo.ApplyDifficultyRegionEntryLife(GameInfo.CurrentLevel);
         GameInfo.ResetNormalBattleVisitState();
         GameInfo.ResetEliteBattleVisitState();
-        if (offerBossRelicChoice)
-            GameInfo.PendingBossRelicChoice = true;
+        GameInfo.ResetWorldLineState();
+        GameInfo.ResetRunRngState();
         GameInfo.FirstLevelState.Clear();
         GameInfo.NodeRelicQueueStarts.Clear();
         GameInfo.NodeRelicQueueSlots.Clear();
-        ResetMapInteractionLocks();
-        return offerBossRelicChoice;
-    }
-
-    private void ResetMapInteractionLocks()
-    {
+        GameInfo.PendingBossRelicChoice = Relic.GetBossRelicOfferPool(GameInfo.CurrentLevel)
+            .Any(id => !GameInfo.HasRelic(id));
         _manualLock = false;
         _manualLockSawBlockingUi = false;
         _interactionBlocked = false;
-    }
-
-    private void ShowPendingBossRelicChoiceIfNeeded()
-    {
-        if (!BossRelicChoice.ShouldShowPendingChoice())
-            return;
-
-        BossRelicChoice.Show(this);
     }
 }

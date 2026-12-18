@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 public partial class Battle
 {
@@ -13,6 +14,18 @@ public partial class Battle
             return;
 
         InvalidatePlayerTeamSkillTooltips();
+        if (keyword == BattleCardKeyword.Lockdown)
+            foreach (var (owner, cards) in _installedActionCards)
+                if (cards.Any(entry => entry.Skill.BattleCardInstanceId == instanceId))
+                    ActionCardsChanged?.Invoke(owner);
+    }
+
+    internal void ExpireCardLockdowns() {
+        if (_battleCardKeywords.RemoveWhere(pair => pair.Keyword == BattleCardKeyword.Lockdown) == 0)
+            return;
+        InvalidatePlayerTeamSkillTooltips();
+        foreach (var owner in _installedActionCards.Keys)
+            ActionCardsChanged?.Invoke(owner);
     }
 
     public void AddBattleCardKeyword(Skill skill, BattleCardKeyword keyword)

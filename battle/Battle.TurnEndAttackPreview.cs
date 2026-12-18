@@ -18,6 +18,8 @@ public partial class Battle
         public int IncomingDamage;
         public int RemainingBlock;
         public int RemainingImmunity;
+        public int AdditionalAttackHits;
+        public bool CancelsIntention;
         public bool Approximate;
         public bool Truncated;
         public string Qualifier => Truncated ? "（部分预览）" : Approximate ? "（估算）" : "";
@@ -93,7 +95,7 @@ public partial class Battle
             && (skill.ExhaustExecutionLimit <= 0 || ExecutionCount(skill) < skill.ExhaustExecutionLimit);
         public void PreviewAction(InstalledActionCard entry, bool isAdditionalTrigger = false) {
             var skill = entry.Skill;
-            if (!ContinuePlan(skill.OwnerCharater) || !IsAvailable(skill) || _activeCards.Contains(skill)
+            if (skill.IsLockedDown || !ContinuePlan(skill.OwnerCharater) || !IsAvailable(skill) || _activeCards.Contains(skill)
                 || (isAdditionalTrigger && !_additionallyTriggeredCards.Add(skill)))
                 return;
             _activeCards.Add(skill);
@@ -158,7 +160,7 @@ public partial class Battle
             if (entry != null)
                 PreviewAdditionalActions(new[] { entry });
         }
-        private void PreviewAdditionalActions(IEnumerable<InstalledActionCard> cards) {
+        public void PreviewAdditionalActions(IEnumerable<InstalledActionCard> cards) {
             if (_additionalActionDepth++ == 0)
                 _additionallyTriggeredCards.Clear();
             try {
@@ -176,6 +178,7 @@ public partial class Battle
             IEnumerable<Character> targets = _characters.Where(target => target.IsPlayer != owner.IsPlayer && IsAlive(target));
             targets = behind ? targets.OrderByDescending(target => target.PositionIndex) : targets.OrderBy(target => target.PositionIndex);
             var all = targets.ToArray();
+            if (owner.IgnoresTargetRestrictions) return all;
             if (invisible) {
                 var visible = all.Where(target => _states[target].Get(Buff.BuffName.Invisible) <= 0).ToArray();
                 if (visible.Length > 0) all = visible;
@@ -261,7 +264,7 @@ public partial class Battle
                         if (!state.HurtOrder.Contains(name)) state.HurtOrder.Add(name);
                     }
                     else if (name is not (Buff.BuffName.Stun or Buff.BuffName.Weaken or Buff.BuffName.Frail or Buff.BuffName.Broken or Buff.BuffName.Divinity
-                        or Buff.BuffName.Invisible or Buff.BuffName.Shadow or Buff.BuffName.ExtraPower or Buff.BuffName.RebirthI
+                        or Buff.BuffName.Invisible or Buff.BuffName.Shadow or Buff.BuffName.ExtraPower or Buff.BuffName.RebirthI or Buff.BuffName.Explosion
                         or Buff.BuffName.Beacon or Buff.BuffName.WeakeningField or Buff.BuffName.Disaster
                         or Buff.BuffName.Pursuit) && !TalentTree.IsTalentBuff(name)) MarkApproximate();
                     break;
@@ -341,6 +344,42 @@ public partial class Battle
                 state.Buffs[Buff.BuffName.RebirthI]--;
                 state.Life = Math.Clamp(target.BattleMaxLife / 2, 0, 999);
             }
+            // Apply threshold reactions to the shadow state before the next hit.
+            if (attack && target is Chronomoth && Chronomoth.PassivePowerGain > 0) {
+                foreach (var ally in _characters)
+                    if (ally.IsPlayer == target.IsPlayer)
+                        GainPower(ally, Chronomoth.PassivePowerGain);
+            }
+            if (loss > 0 && target is StarEater star && star.WillCollapse(state.Life)
+                && !GetTotal(target).CancelsIntention) {
+                GetTotal(target).CancelsIntention = true;
+                if (StarEater.CollapseVulnerable > 0)
+                    Apply(Skill.PreviewEffectEntry.Buff(target, Buff.BuffName.Vulnerable, StarEater.CollapseVulnerable, target));
+            }
+            if (loss > 0 && state.Life > 0 && target is BellLeviathan whale
+                && !GetTotal(target).CancelsIntention && whale.WillInterrupt(GetTotal(target).Damage)) {
+                GetTotal(target).CancelsIntention = true;
+                GainPower(target, BellLeviathan.PassivePowerGain);
+            }
+            if (loss > 0 && state.Life <= 0 && state.Get(Buff.BuffName.Explosion) > 0) {
+                int blast = state.Get(Buff.BuffName.Explosion);
+                state.Buffs[Buff.BuffName.Explosion] = 0;
+                foreach (var opponent in _characters)
+                    if (opponent.IsPlayer != target.IsPlayer && IsAlive(opponent))
+                        ApplyDamage(opponent, blast, target, attack: false, record: !opponent.IsPlayer);
+            }
+            if (loss > 0 && state.Life <= 0 && target is PhaseRay)
+                foreach (var ray in _characters.OfType<PhaseRay>())
+                    if (IsAlive(ray)) GetTotal(ray).AdditionalAttackHits += PhaseRay.HitsPerRayDeath;
+            if (loss > 0 && state.Life <= 0 && target is LanternMedusa) {
+                var players = _characters.Where(c => c.IsPlayer && IsAlive(c));
+                foreach (var player in players)
+                    GainBlock(player, LanternMedusa.DeathBlock);
+                int frailStacks = LanternMedusa.DeathFrailStacks;
+                if (frailStacks > 0)
+                    foreach (var player in players)
+                        Apply(Skill.PreviewEffectEntry.Buff(player, Buff.BuffName.Frail, frailStacks, target));
+            }
             if (state.Life <= 0)
                 foreach (var summon in target.Summons)
                     if (_states.TryGetValue(summon, out var summonState)) summonState.Life = 0;
@@ -384,9 +423,10 @@ public partial class Battle
             // A target may have immunity without a damage or block entry of its own.
             foreach (var (target, state) in _states) {
                 int remaining = state.Get(Buff.BuffName.DamageImmune);
-                if (target.IsPlayer && remaining > 0) GetTotal(target).RemainingImmunity = remaining;
+                if (remaining > 0) GetTotal(target).RemainingImmunity = remaining;
             }
             foreach (var total in _totals.Values) {
+                if (!total.Target.IsPlayer && !IsAlive(total.Target)) total.CancelsIntention = true;
                 total.RemainingBlock = _states[total.Target].Block;
                 total.Approximate = _approximate;
                 total.Truncated = _work >= 4096;
@@ -400,13 +440,14 @@ public partial class Battle
 
     private TurnEndAttackPreview[] BuildActionOutcomePreview() {
         var simulation = new ActionPreviewSimulation(this);
-        foreach (var player in GetPlayerPhaseActionOrder()) {
-            foreach (var entry in GetActionCardExecutionOrder(player)) {
-                if (!simulation.ContinuePlan(player)) break;
-                if (!EnemiesList.Any(simulation.IsAlive) || !PlayersList.Any(simulation.IsAlive))
-                    return simulation.Result();
+        foreach (var (player, entry, extra) in TurnEndActionCards()) {
+            if (!simulation.ContinuePlan(player)) continue;
+            if (!EnemiesList.Any(simulation.IsAlive) || !PlayersList.Any(simulation.IsAlive))
+                return simulation.Result();
+            if (extra)
+                simulation.PreviewAdditionalActions([entry]);
+            else
                 simulation.PreviewAction(entry);
-            }
         }
         simulation.PreviewPlayerTurnEnd();
         return simulation.Result();

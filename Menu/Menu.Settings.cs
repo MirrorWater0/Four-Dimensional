@@ -21,8 +21,6 @@ public partial class Menu {
         foreach (Node item in SettingsPanel.GetNode("SettingsColumns/LeftColumn").GetChildren()) {
             if (item is CheckBox check) BindSwitch(check);
         }
-        BindVolume(MasterVolumeSlider);
-        BindVolume(SfxVolumeSlider);
     }
 
     // Keep the native controls in charge of input, focus and saved values.

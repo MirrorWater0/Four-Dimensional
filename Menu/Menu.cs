@@ -68,12 +68,18 @@ public partial class Menu : Control
         field ??= GetSettingsPanelNode<Label>("BattleShakeLabel");
     private Label MasterVolumeLabel =>
         field ??= GetSettingsPanelNode<Label>("MasterVolumeLabel");
+    private Label MusicVolumeLabel =>
+        field ??= GetSettingsPanelNode<Label>("MusicVolumeLabel");
     private Label SfxVolumeLabel =>
         field ??= GetSettingsPanelNode<Label>("SfxVolumeLabel");
     private HSlider MasterVolumeSlider =>
         field ??= GetSettingsPanelNode<HSlider>("MasterVolumeSlider");
     private Label MasterVolumeValueLabel =>
         field ??= GetSettingsPanelNode<Label>("MasterVolumeValueLabel");
+    private HSlider MusicVolumeSlider =>
+        field ??= GetSettingsPanelNode<HSlider>("MusicVolumeSlider");
+    private Label MusicVolumeValueLabel =>
+        field ??= GetSettingsPanelNode<Label>("MusicVolumeValueLabel");
     private HSlider SfxVolumeSlider =>
         field ??= GetSettingsPanelNode<HSlider>("SfxVolumeSlider");
     private Label SfxVolumeValueLabel =>
@@ -160,12 +166,9 @@ public partial class Menu : Control
         ConfigureResolutionOptionButton();
         if (ResolutionOptionButton != null)
             ResolutionOptionButton.ItemSelected += OnResolutionSelected;
-        ConfigureVolumeSlider(MasterVolumeSlider);
-        if (MasterVolumeSlider != null)
-            MasterVolumeSlider.ValueChanged += OnMasterVolumeChanged;
-        ConfigureVolumeSlider(SfxVolumeSlider);
-        if (SfxVolumeSlider != null)
-            SfxVolumeSlider.ValueChanged += OnSfxVolumeChanged;
+        ConfigureVolumeSlider(MasterVolumeSlider, MasterVolumeValueLabel, UserSettings.SetMasterVolumePercent);
+        ConfigureVolumeSlider(MusicVolumeSlider, MusicVolumeValueLabel, UserSettings.SetMusicVolumePercent);
+        ConfigureVolumeSlider(SfxVolumeSlider, SfxVolumeValueLabel, UserSettings.SetSfxVolumePercent);
 
         if (SettingsBackButton != null)
             SettingsBackButton.Pressed += ShowMainPanel;
@@ -488,13 +491,6 @@ public partial class Menu : Control
         RefreshSettingsPanel();
     }
 
-    private void OnMasterVolumeChanged(double value)
-    {
-        int volume = UserSettings.NormalizeVolumePercent(Mathf.RoundToInt((float)value));
-        UserSettings.SetMasterVolumePercent(volume);
-        SetVolumeLabel(MasterVolumeValueLabel, volume);
-    }
-
     private void OnResolutionSelected(long index)
     {
         if (ResolutionOptionButton == null)
@@ -516,13 +512,6 @@ public partial class Menu : Control
         }
 
         UserSettings.ApplyWindowSettings(GetWindow());
-    }
-
-    private void OnSfxVolumeChanged(double value)
-    {
-        int volume = UserSettings.NormalizeVolumePercent(Mathf.RoundToInt((float)value));
-        UserSettings.SetSfxVolumePercent(volume);
-        SetVolumeLabel(SfxVolumeValueLabel, volume);
     }
 
     private void ShowSettingsPanel()
@@ -618,6 +607,7 @@ public partial class Menu : Control
         SelectBattleShakeOption(UserSettings.BattleShakeLevel);
         SelectLanguageOption(UserSettings.Locale);
         SetVolumeSliderValue(MasterVolumeSlider, MasterVolumeValueLabel, UserSettings.MasterVolumePercent);
+        SetVolumeSliderValue(MusicVolumeSlider, MusicVolumeValueLabel, UserSettings.MusicVolumePercent);
         SetVolumeSliderValue(SfxVolumeSlider, SfxVolumeValueLabel, UserSettings.SfxVolumePercent);
     }
 
@@ -649,8 +639,7 @@ public partial class Menu : Control
         RebuildResolutionOptionButton();
     }
 
-    private static void ConfigureVolumeSlider(HSlider slider)
-    {
+    private static void ConfigureVolumeSlider(HSlider slider, Label label, Action<int> setVolume) {
         if (slider == null)
             return;
 
@@ -658,6 +647,12 @@ public partial class Menu : Control
         slider.MaxValue = 100;
         slider.Step = 1;
         slider.Rounded = true;
+        BindVolume(slider);
+        slider.ValueChanged += value => {
+            int volume = UserSettings.NormalizeVolumePercent(Mathf.RoundToInt((float)value));
+            setVolume(volume);
+            SetVolumeLabel(label, volume);
+        };
     }
 
     private void SelectTextSizeOption(int level)
@@ -875,6 +870,8 @@ public partial class Menu : Control
             BattleShakeLabel.Text = I18n.Tr("ui.settings.battle_shake", "战斗震动");
         if (MasterVolumeLabel != null)
             MasterVolumeLabel.Text = I18n.Tr("ui.settings.master_volume", "主音量");
+        if (MusicVolumeLabel != null)
+            MusicVolumeLabel.Text = I18n.Tr("ui.settings.music_volume", "背景音乐音量");
         if (SfxVolumeLabel != null)
             SfxVolumeLabel.Text = I18n.Tr("ui.settings.sfx_volume", "音效音量");
         if (SettingsBackButton != null)

@@ -73,7 +73,7 @@ public partial class CharacterControl
                 // Passives may generate cards before the turn's draw batch is ready.
                 // Keep them hidden until their final hand positions are known; hand
                 // selection effects still need their cards to enter immediately.
-                if (BattleNode?.IsPreparingPlayerTeamHand == true && !_isDiscardSelectionActive)
+                if (HoldTurnStartDraws)
                     continue;
 
                 Vector2 entryTargetPosition = _handLayoutTargetPositionValid[i]
@@ -1075,6 +1075,9 @@ public partial class CharacterControl
         return indexes;
     }
 
+    private bool HoldTurnStartDraws =>
+        BattleNode?.IsPreparingPlayerTeamHand == true && !_isDiscardSelectionActive;
+
     private int FillVisibleHandSlotIndexes(int[] buffer, bool excludeLiftedCard = false)
     {
         Skill[] hand = GetActiveHandSkills();
@@ -1082,11 +1085,13 @@ public partial class CharacterControl
             return 0;
 
         int max = Math.Min(hand.Length, _cards.Length);
-        bool hideShuffleDraws = HasShuffleDelayedDraws();
+        // A batch drawn before a reshuffle is still hidden. Don't reserve its space
+        // until the same frame that the entry animations can actually start.
+        bool hidePendingDraws = HoldTurnStartDraws || HasShuffleDelayedDraws();
         int count = 0;
         for (int i = 0; i < max; i++)
         {
-            if (hideShuffleDraws && _hiddenPendingDrawEntrySlotIndexes.Contains(i))
+            if (hidePendingDraws && _hiddenPendingDrawEntrySlotIndexes.Contains(i))
                 continue;
             if (excludeLiftedCard && IsCardDetachedFromHandLayout(i))
                 continue;

@@ -15,7 +15,9 @@ public static partial class GameInfo
     public static int ElectricityCoin;
     public static int TransitionEnergy;
     public static int TransitionEnergyMax;
+    public const int RunRegionCount = 3;
     public static int CurrentLevel;
+    public static bool HasNextRegion => CurrentLevel < RunRegionCount - 1;
     public static long SessionPlaySeconds;
     public static long RunStartedAtUtcTicks;
     public static bool RunFinished;
@@ -1037,6 +1039,7 @@ public static class GlobalFunction
         AddKeywordVariants(entries, "keyword.colorless", "无色", "#b8bcc6");
         AddKeywordVariants(entries, "keyword.retain", "保留", "#ffd98f");
         AddKeywordVariants(entries, "keyword.voidness", "虚无", "#b9a6ff");
+        AddKeywordVariants(entries, "keyword.lockdown", "封锁", "#ff887e");
         AddKeywordVariants(
             entries,
             "keyword.rebirth",

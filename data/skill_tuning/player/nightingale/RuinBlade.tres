@@ -7,7 +7,7 @@ script = ExtResource("1_script")
 SkillKey = "RuinBlade"
 DisplayName = "破灭之刃"
 Values = Dictionary[String, int]({
-"BaseDamage": 7,
+"BaseDamage": 9,
 "EnemyEnergyCost": 0,
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 0,

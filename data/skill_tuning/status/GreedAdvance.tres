@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardTuningResource" format=3]
+
+[ext_resource type="Script" path="res://character/SkillBase/CardTuningResource.cs" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+SkillKey = "GreedAdvance"
+DisplayName = "预支"
+Values = Dictionary[String, int]({
+"DebtStacks": 1,
+"DrawCount": 2,
+"EnemyEnergyCost": 0,
+"EnergyCost": 0,
+"EnergyGain": 1,
+"ExhaustAfterExecutions": 1,
+"TurnEndPower": 3
+})

@@ -188,12 +188,12 @@ position = Vector2(500, 1100)
 [node name="SpineSprite" type="SpineSprite" parent="CharacterViewports/KasiyaViewport/World" unique_id=7688635]
 skeleton_data_res = ExtResource("9_kasiya_spine")
 normal_material = SubResource("KasiyaSpineMaterial")
-preview_skin = "Default"
-preview_animation = "animation"
+preview_skin = "default"
+preview_animation = "idle"
 preview_frame = false
 preview_time = 0.0
-position = Vector2(50, -400)
-scale = Vector2(0.4, 0.4)
+position = Vector2(45, -171)
+scale = Vector2(0.36, 0.36)
 script = ExtResource("12_spine_script")
 
 [node name="MariyaViewport" type="SubViewport" parent="CharacterViewports" unique_id=91439675]

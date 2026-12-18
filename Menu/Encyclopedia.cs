@@ -21,7 +21,7 @@ public partial class Encyclopedia : Control
     private const float EncyclopediaSkillCardHoverScale = 1.055f;
     private static readonly Vector2 EncyclopediaSkillCardDisplaySize = new(240f, 370f);
     private static readonly Vector2 EncyclopediaSkillCardHoverPadding = new(12f, 14f);
-    private static readonly Vector2 EncyclopediaRelicButtonSize = new(230f, 74f);
+    private static readonly Vector2 FlatEntryButtonSize = new(230f, 74f);
 
     private static readonly Dictionary<EncyclopediaModule, string> ModuleIconPaths = new()
     {
@@ -89,6 +89,23 @@ public partial class Encyclopedia : Control
         Rarity,
     }
 
+    private enum RelicSource
+    {
+        All,
+        Standard,
+        Boss,
+        Starter,
+    }
+
+    private enum RelicEffect
+    {
+        All,
+        Offense,
+        Defense,
+        Economy,
+        Utility,
+    }
+
     private sealed class EncyclopediaEntry
     {
         public string Title { get; init; }
@@ -99,6 +116,8 @@ public partial class Encyclopedia : Control
         public PlayerCharacterKey? CharacterKey { get; init; }
         public SkillID? SkillId { get; init; }
         public RelicID? RelicId { get; init; }
+        public RelicSource Source { get; init; }
+        public RelicEffect Effect { get; init; }
         public ItemID? ItemId { get; init; }
         public Buff.BuffName? BuffName { get; init; }
         public string EnemyKey { get; init; }
@@ -124,10 +143,10 @@ public partial class Encyclopedia : Control
 
     private const ulong BuildBudgetUsec = 4000;
     private readonly Dictionary<EncyclopediaModule, List<EncyclopediaEntry>> _entries = new();
-    private readonly Dictionary<PlayerCharacterKey, List<EncyclopediaEntry>> _skillEntries = new();
+    private readonly Dictionary<CardGroup, List<EncyclopediaEntry>> _skillEntries = new();
     private readonly Dictionary<EncyclopediaModule, Button> _moduleButtons = new();
     private readonly Dictionary<Button, EncyclopediaEntry> _buttonEntries = new();
-    private readonly Dictionary<PlayerCharacterKey, Button> _characterFilterButtons = new();
+    private readonly Dictionary<CardGroup, Button> _characterFilterButtons = new();
     private readonly Dictionary<SkillTypeFilter, Button> _skillTypeFilterButtons = new();
     private readonly Dictionary<Skill.SkillRarity, Button> _skillRarityFilterButtons = new();
     private readonly Dictionary<SkillCostFilter, Button> _skillCostFilterButtons = new();
@@ -150,6 +169,11 @@ public partial class Encyclopedia : Control
     private Label _moduleTitle;
     private Label _countLabel;
     private HBoxContainer _characterFilterRow;
+    private SettingsDropdown _relicSourceOption;
+    private SettingsDropdown _relicEffectOption;
+    private bool _relicGridReady;
+    private RelicSource _relicSource = RelicSource.All;
+    private RelicEffect _relicEffect = RelicEffect.All;
     private RichTextLabel _detailLabel;
     private Control _detailPanel;
     private Control _skillGridPanel;
@@ -160,9 +184,17 @@ public partial class Encyclopedia : Control
     private SettingsDropdown _skillSortOption;
     private Button _allSkillRarityFilterButton;
     private CenterContainer _detailIconHost;
+    private Label _relicDetailTitle;
+    private Label _relicDetailFolio;
+    private HBoxContainer _relicDetailCategory;
+    private TextureRect _relicDetailCategoryIcon;
+    private Label _relicDetailCategoryLabel;
+    private VBoxContainer _relicEffectHeader;
+    private Label _relicEffectHeading;
+    private Label _relicSourceDescription;
 
     private EncyclopediaModule _currentModule = EncyclopediaModule.Home;
-    private PlayerCharacterKey _selectedSkillCharacter = PlayerCharacterKey.Echo;
+    private CardGroup _selectedSkillCharacter = new(PlayerCharacterKey.Echo);
     private SkillTypeFilter _selectedSkillTypeFilter = SkillTypeFilter.All;
     private Skill.SkillRarity? _selectedSkillRarityFilter;
     private SkillCostFilter _selectedSkillCostFilter = SkillCostFilter.All;
@@ -299,6 +331,7 @@ public partial class Encyclopedia : Control
         ConfigureScrollFeel(_filterScroll);
         ConfigureScrollFeel(_gridScroll);
 
+        BindRelicUi();
         _searchBox.TextChanged += _ => RefreshResults();
         ApplySearchTheme(_searchBox);
         _detailLabel.AddThemeColorOverride(
@@ -338,22 +371,64 @@ public partial class Encyclopedia : Control
         BuildModuleNavigationButtons();
 
         _characterFilterButtons.Clear();
-        RegisterCharacterButton(
-            PlayerCharacterKey.Echo,
-            "ScreenMargin/Root/Body/Content/CharacterFilterRow/EchoButton"
+        const string row = "ScreenMargin/Root/Body/Content/CharacterFilterRow/";
+        foreach (var character in Enum.GetValues<PlayerCharacterKey>())
+            RegisterCharacterButton(new CardGroup(character), $"{row}{character}Button");
+        RegisterCharacterButton(CardGroup.Colorless, row + "ColorlessButton");
+        RegisterCharacterButton(CardGroup.Other, row + "OtherButton");
+    }
+
+    private void BindRelicUi()
+    {
+        _relicSourceOption = _searchRow.GetNode<SettingsDropdown>("RelicSource");
+        _relicEffectOption = _searchRow.GetNode<SettingsDropdown>("RelicEffectOption");
+        ApplyButtonTheme(_relicSourceOption);
+        ApplyButtonTheme(_relicEffectOption);
+        AddRelicSourceOption(I18n.Tr("ui.encyclopedia.relic.filter.all", "全部来源"), RelicSource.All);
+        AddRelicSourceOption(I18n.Tr("ui.encyclopedia.relic.filter.standard", "常规遗物"), RelicSource.Standard);
+        AddRelicSourceOption(I18n.Tr("ui.encyclopedia.relic.filter.boss", "首领遗物"), RelicSource.Boss);
+        AddRelicSourceOption(I18n.Tr("ui.encyclopedia.relic.filter.starter", "开局遗物"), RelicSource.Starter);
+        AddRelicEffectOption(I18n.Tr("ui.encyclopedia.relic.effect.all", "全部效果"), RelicEffect.All);
+        AddRelicEffectOption(I18n.Tr("ui.encyclopedia.relic.effect.offense", "输出与削弱"), RelicEffect.Offense);
+        AddRelicEffectOption(I18n.Tr("ui.encyclopedia.relic.effect.defense", "防护与回复"), RelicEffect.Defense);
+        AddRelicEffectOption(I18n.Tr("ui.encyclopedia.relic.effect.economy", "能量与资源"), RelicEffect.Economy);
+        AddRelicEffectOption(I18n.Tr("ui.encyclopedia.relic.effect.utility", "功能与特殊"), RelicEffect.Utility);
+        _relicSourceOption.ItemSelected += index => {
+            _relicSource = (RelicSource)_relicSourceOption.GetItemId((int)index);
+            FilterRelics();
+        };
+        _relicEffectOption.ItemSelected += index => {
+            _relicEffect = (RelicEffect)_relicEffectOption.GetItemId((int)index);
+            FilterRelics();
+        };
+
+        _relicDetailFolio = GetNode<Label>(
+            "ScreenMargin/Root/Body/Content/Split/DetailPanel/DetailMargin/DetailRoot/DetailHeading/Folio"
         );
-        RegisterCharacterButton(
-            PlayerCharacterKey.Kasiya,
-            "ScreenMargin/Root/Body/Content/CharacterFilterRow/KasiyaButton"
+        _relicDetailTitle = GetNode<Label>(
+            "ScreenMargin/Root/Body/Content/Split/DetailPanel/DetailMargin/DetailRoot/RelicTitle"
         );
-        RegisterCharacterButton(
-            PlayerCharacterKey.Mariya,
-            "ScreenMargin/Root/Body/Content/CharacterFilterRow/MariyaButton"
+        _relicDetailCategory = GetNode<HBoxContainer>(
+            "ScreenMargin/Root/Body/Content/Split/DetailPanel/DetailMargin/DetailRoot/RelicCategory"
         );
-        RegisterCharacterButton(
-            PlayerCharacterKey.Nightingale,
-            "ScreenMargin/Root/Body/Content/CharacterFilterRow/NightingaleButton"
+        _relicDetailCategoryIcon = _relicDetailCategory.GetNode<TextureRect>("Icon");
+        _relicDetailCategoryLabel = _relicDetailCategory.GetNode<Label>("Label");
+        _relicEffectHeader = GetNode<VBoxContainer>(
+            "ScreenMargin/Root/Body/Content/Split/DetailPanel/DetailMargin/DetailRoot/EffectHeader"
         );
+        _relicEffectHeading = _relicEffectHeader.GetNode<Label>("Heading");
+        _relicSourceDescription = _detailPanel.GetNode<Label>("DetailMargin/DetailRoot/SourceDescription");
+        SetRelicDetailChrome(false);
+    }
+
+    private void AddRelicSourceOption(string text, RelicSource source)
+    {
+        _relicSourceOption.AddItem(text, (int)source, (int)source);
+    }
+
+    private void AddRelicEffectOption(string text, RelicEffect effect)
+    {
+        _relicEffectOption.AddItem(text, (int)effect, (int)effect);
     }
 
     private void PrepareInterfaceEnterState()
@@ -483,11 +558,11 @@ public partial class Encyclopedia : Control
         control.Modulate = modulate;
     }
 
-    private void RegisterCharacterButton(PlayerCharacterKey character, string nodePath)
+    private void RegisterCharacterButton(CardGroup character, string nodePath)
     {
         var button = GetNode<Button>(nodePath);
         ApplyTabTheme(button, GetModuleAccent(EncyclopediaModule.Skills));
-        button.Text = GetPlayerCharacterDisplayName(character);
+        button.Text = character.DisplayName;
         button.Pressed += () => SelectSkillCharacter(character);
         _characterFilterButtons[character] = button;
     }
@@ -1015,14 +1090,29 @@ public partial class Encyclopedia : Control
     }
 
     // The covers and the detail pages must use the same IDs, including shared basic cards.
-    private static readonly Lazy<Dictionary<PlayerCharacterKey, SkillID[]>> SkillIdsByCharacter = new(() => {
+    private readonly record struct CardGroup(PlayerCharacterKey? Character, bool IsColorless = false) {
+        public static readonly CardGroup Colorless = new(null, true);
+        public static readonly CardGroup Other = new(null);
+
+        public string DisplayName => Character is PlayerCharacterKey key
+            ? GetPlayerCharacterDisplayName(key)
+            : IsColorless ? I18n.Tr("keyword.colorless", "无色") : I18n.Tr("ui.encyclopedia.card_group.other", "其他");
+    }
+
+    private static readonly Lazy<Dictionary<CardGroup, SkillID[]>> SkillIdsByCharacter = new(() => {
         var shared = Enum.GetValues<SkillID>()
             .Where(GameInfo.IsBasicSkill)
             .Where(id => Skill.IsSkillRegistered(id) && !Skill.TryGetPlayerCharacterKey(id, out _))
             .ToArray();
-        return Enum.GetValues<PlayerCharacterKey>().ToDictionary(
-            character => character,
+        var groups = Enum.GetValues<PlayerCharacterKey>().ToDictionary(
+            character => new CardGroup(character),
             character => Skill.GetPlayerSkillPool(character).Concat(shared).Distinct().ToArray());
+        groups[CardGroup.Colorless] = Skill.GetColorlessSkillPool();
+        groups[CardGroup.Other] = Enum.GetValues<SkillID>()
+            .Where(id => id == SkillID.GreedAdvance || id.ToString().EndsWith("Status", StringComparison.Ordinal))
+            .Where(id => Skill.IsSkillRegistered(id))
+            .ToArray();
+        return groups;
     });
 
     private static IEnumerable<Buff.BuffName> CatalogBuffs => Enum.GetValues<Buff.BuffName>()
@@ -1066,8 +1156,209 @@ public partial class Encyclopedia : Control
             .ToList();
     }
 
-    private IEnumerable<EncyclopediaEntry> BuildSkillEntries(PlayerCharacterKey character) {
-        string characterName = GetPlayerCharacterDisplayName(character);
+    private List<EncyclopediaEntry> BuildRelicEntries()
+    {
+        var bossRelics = Relic.GetBossRelicOfferPool(1)
+            .Concat(Relic.GetBossRelicOfferPool(2))
+            .ToHashSet();
+        var standardRelics = Relic.GetStandardOfferPool().ToHashSet();
+        var starterRelics = Relic.GetStarterBonusRelicPool().ToHashSet();
+
+        return CatalogRelics
+            .Select(id =>
+            {
+                Relic relic = Relic.Create(id);
+                RelicSource source = starterRelics.Contains(id)
+                    ? RelicSource.Starter
+                    : bossRelics.Contains(id)
+                        ? RelicSource.Boss
+                        : standardRelics.Contains(id) ? RelicSource.Standard : RelicSource.All;
+                RelicEffect effect = GetRelicEffect(id);
+                string sourceText = GetRelicSourceLabel(source, id);
+                string effectText = GetRelicEffectLabel(effect);
+                string subtitle = $"{sourceText}  ·  {effectText}";
+                string detail = GlobalFunction.ColorizeNumbers(relic.RelicDescription);
+                return CreateEntry(
+                    relic.RelicName,
+                    subtitle,
+                    detail,
+                    $"{id} {sourceText} {effectText}",
+                    group: sourceText,
+                    relicId: id,
+                    source: source,
+                    effect: effect
+                );
+            })
+            .OrderBy(entry => entry.Source == RelicSource.Boss ? 1 : 0)
+            .ThenBy(entry => entry.Title)
+            .ToList();
+    }
+
+    private static RelicEffect GetRelicEffect(RelicID id) => id switch
+    {
+        RelicID.Blessing or RelicID.BattleBanner or RelicID.ArmorBreaker or RelicID.WeakeningEye
+            or RelicID.KingsSword or RelicID.PulseController => RelicEffect.Offense,
+        RelicID.GuardBadge or RelicID.VitalityCapsule or RelicID.HealingBeacon
+            or RelicID.MatrixShield or RelicID.Refractometer or RelicID.Purifier
+            or RelicID.KnightHelmet or RelicID.MirrorReflection => RelicEffect.Defense,
+        RelicID.CompressionCore or RelicID.MembershipCard or RelicID.EnergyTank
+            or RelicID.EnergyStorageTank or RelicID.FusionCore or RelicID.SpiralAccelerator
+            or RelicID.MechanicalEnergyConverter or RelicID.EternalGlass
+            or RelicID.Backpack or RelicID.IonizedVoice or RelicID.PhilosophersStone
+            or RelicID.FieldEquation => RelicEffect.Economy,
+        _ => RelicEffect.Utility,
+    };
+
+    private static string GetRelicSourceLabel(RelicSource source, RelicID id) => source switch
+    {
+        RelicSource.Standard => I18n.Tr("ui.encyclopedia.relic.filter.standard", "常规遗物"),
+        RelicSource.Starter => I18n.Tr("ui.encyclopedia.relic.filter.starter", "开局遗物"),
+        RelicSource.Boss => Relic.GetBossRelicOfferPool(2).Contains(id)
+            ? I18n.Tr("ui.encyclopedia.relic.source.boss_two", "首领遗物 · 区域二")
+            : I18n.Tr("ui.encyclopedia.relic.source.boss_one", "首领遗物 · 区域一"),
+        _ => I18n.Tr("ui.encyclopedia.relic.subtitle", "遗物"),
+    };
+
+    private static string GetRelicEffectLabel(RelicEffect effect) => effect switch
+    {
+        RelicEffect.Offense => I18n.Tr("ui.encyclopedia.relic.effect.offense", "输出与削弱"),
+        RelicEffect.Defense => I18n.Tr("ui.encyclopedia.relic.effect.defense", "防护与回复"),
+        RelicEffect.Economy => I18n.Tr("ui.encyclopedia.relic.effect.economy", "能量与资源"),
+        RelicEffect.Utility => I18n.Tr("ui.encyclopedia.relic.effect.utility", "功能与特殊"),
+        _ => I18n.Tr("ui.encyclopedia.relic.effect.all", "全部效果"),
+    };
+
+    private static void ConfigureRelicTile(Button button, EncyclopediaEntry entry) {
+        Color gold = GetModuleAccent(EncyclopediaModule.Relics);
+        button.AddThemeStyleboxOverride("normal", RuleStyle(new Color("10171de0"), new Color("a7bdc736")));
+        button.AddThemeStyleboxOverride("hover", new StyleBoxFlat {
+            BgColor = new Color("3a3329eb"), BorderColor = gold, BorderWidthLeft = 2,
+        });
+        button.AddThemeStyleboxOverride("pressed", new StyleBoxFlat {
+            BgColor = new Color("50412cef"), BorderColor = gold, BorderWidthLeft = 4,
+        });
+        button.AddThemeStyleboxOverride("hover_pressed", new StyleBoxFlat {
+            BgColor = new Color("635034f5"), BorderColor = new Color("ffe1a8"), BorderWidthLeft = 4,
+        });
+        button.AddThemeStyleboxOverride("focus", RuleStyle(Colors.Transparent, gold, 2));
+
+        const float iconSize = 64f;
+        var icon = new TextureRect {
+            Name = "RelicIcon",
+            MouseFilter = MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            Size = Vector2.One * iconSize,
+            PivotOffset = Vector2.One * (iconSize / 2),
+        };
+        icon.Texture = Relic.CreateIconTexture(icon, entry.RelicId.Value, 128);
+        button.AddChild(icon);
+        icon.SetAnchorsPreset(LayoutPreset.CenterLeft);
+        icon.Position = new Vector2(10, (button.Size.Y - iconSize) / 2);
+
+        var captions = new VBoxContainer {
+            MouseFilter = MouseFilterEnum.Ignore,
+            Alignment = BoxContainer.AlignmentMode.Center,
+        };
+        button.AddChild(captions);
+        captions.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        captions.OffsetLeft = 82;
+        captions.OffsetRight = -10;
+        captions.AddThemeConstantOverride("separation", 5);
+        void AddCaption(string text, int size, Color color) {
+            var label = new Label {
+                Text = text, MouseFilter = MouseFilterEnum.Ignore,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                ClipText = true,
+            };
+            label.AddThemeFontSizeOverride("font_size", size);
+            label.AddThemeColorOverride("font_color", color);
+            captions.AddChild(label);
+        }
+        AddCaption(entry.Title, 19, new Color("f3eee4"));
+        AddCaption(GetRelicEffectLabel(entry.Effect), 15, new Color("b1bdc4"));
+
+        Tween hoverTween = null;
+        void AnimateIcon(bool hovered) {
+            if (hoverTween?.IsValid() == true)
+                hoverTween.Kill();
+            hoverTween = icon.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            hoverTween.TweenProperty(icon, "scale", Vector2.One * (hovered ? 1.12f : 1f), 0.15f);
+        }
+        button.MouseEntered += () => AnimateIcon(true);
+        button.MouseExited += () => AnimateIcon(false);
+    }
+
+    private void FilterRelics()
+    {
+        if (!_relicGridReady || _currentModule != EncyclopediaModule.Relics)
+            return;
+
+        string query = NormalizeSearch(_searchBox.Text);
+        var filtered = new List<EncyclopediaEntry>();
+        foreach (var pair in _buttonEntries)
+        {
+            EncyclopediaEntry entry = pair.Value;
+            bool matches = (string.IsNullOrWhiteSpace(query) || entry.SearchText.Contains(query))
+                && (_relicSource == RelicSource.All || entry.Source == _relicSource)
+                && (_relicEffect == RelicEffect.All || entry.Effect == _relicEffect);
+            pair.Key.Visible = matches;
+            if (matches)
+                filtered.Add(entry);
+        }
+
+        var source = _entries.TryGetValue(EncyclopediaModule.Relics, out var all)
+            ? all
+            : filtered;
+        _countLabel.Text = $"{filtered.Count} / {source.Count}";
+        _emptyLabel.Visible = filtered.Count == 0;
+        _detailPanel.Visible = filtered.Count > 0;
+        var selected = filtered.FirstOrDefault(entry => entry == _selectedEntry) ?? filtered.FirstOrDefault();
+        SelectEntry(selected, syncTuning: false);
+    }
+
+    private void SetRelicLayout(bool visible)
+    {
+        if (_relicSourceOption == null || _relicEffectOption == null)
+            return;
+        _relicSourceOption.Visible = visible;
+        _relicEffectOption.Visible = visible;
+        SetRelicDetailChrome(visible);
+    }
+
+    private void SetRelicDetailChrome(bool visible)
+    {
+        if (_relicDetailTitle == null)
+            return;
+        _relicDetailTitle.Visible = visible;
+        _relicDetailFolio.Visible = visible;
+        _relicDetailCategory.Visible = visible;
+        _relicEffectHeader.Visible = visible;
+        _relicSourceDescription.Visible = visible;
+        _detailLabel.Visible = true;
+        if (!visible)
+            _detailIconHost.Visible = false;
+    }
+
+    private void UpdateRelicDetail(EncyclopediaEntry entry)
+    {
+        if (entry?.RelicId is not RelicID id)
+            return;
+        SetRelicDetailChrome(true);
+        _relicDetailTitle.Text = entry.Title;
+        _relicDetailFolio.Text = $"RELIC  /  {((int)id + 1):D2}";
+        _relicDetailCategoryLabel.Text = GetRelicEffectLabel(entry.Effect);
+        _relicDetailCategoryIcon.Texture = GetModuleIcon(EncyclopediaModule.Relics);
+        _relicEffectHeading.Text = I18n.Tr("ui.encyclopedia.relic.effect_heading", "效果");
+        _relicSourceDescription.Text = I18n.Format(
+            "ui.encyclopedia.relic.origin",
+            "来源：{source}",
+            ("source", GetRelicSourceLabel(entry.Source, id))
+        );
+    }
+
+    private IEnumerable<EncyclopediaEntry> BuildSkillEntries(CardGroup character) {
+        string characterName = character.DisplayName;
         foreach (SkillID skillId in SkillIdsByCharacter.Value[character]) {
             Skill skill = GetPreviewSkill(skillId);
             if (skill == null)
@@ -1114,7 +1405,7 @@ public partial class Encyclopedia : Control
                 detail,
                 $"{skillId} {rarityText} {costText}",
                 characterName,
-                character,
+                character.Character,
                 skillId,
                 typeFilter,
                 rarity,
@@ -1123,29 +1414,6 @@ public partial class Encyclopedia : Control
                 isStatusCard
             );
         }
-    }
-
-    private List<EncyclopediaEntry> BuildRelicEntries()
-    {
-        return CatalogRelics
-            .Select(id =>
-            {
-                Relic relic = Relic.Create(id);
-                string subtitle = I18n.Tr("ui.encyclopedia.relic.subtitle", "遗物");
-                string detail =
-                    $"[font_size=28]{EscapeBbcode(relic.RelicName)}[/font_size]\n"
-                    + $"[color=#e6c48e]{EscapeBbcode(subtitle)}  ·  {id}[/color]\n\n"
-                    + GlobalFunction.ColorizeNumbers(relic.RelicDescription);
-                return CreateEntry(
-                    relic.RelicName,
-                    subtitle,
-                    detail,
-                    id.ToString(),
-                    relicId: id
-                );
-            })
-            .OrderBy(entry => entry.Title)
-            .ToList();
     }
 
     private List<EncyclopediaEntry> BuildItemEntries()
@@ -1241,6 +1509,8 @@ public partial class Encyclopedia : Control
                     role += I18n.Tr("ui.encyclopedia.enemy.random_pool_tag", " · 随机池");
                 if (regedit.IntentionCycle?.Any(step => step.SkillId == id) == true)
                     role += I18n.Tr("ui.encyclopedia.enemy.fixed_cycle_tag", " · 固定流程");
+                if (regedit.ConditionalSkillIDs.Contains(id))
+                    role += I18n.Tr("ui.encyclopedia.enemy.conditional_tag", " · 被动替换");
                 if (insertions.Any(insertion => insertion.SkillId == id))
                     role += I18n.Tr("ui.encyclopedia.enemy.insertion_tag", " · 临时插入");
                 lines.Add($"[b]{EscapeBbcode(skill.SkillName)}[/b] · {EscapeBbcode(type)}{role}");
@@ -1293,8 +1563,14 @@ public partial class Encyclopedia : Control
             return;
 
         _skillSortOption.ClosePopup();
+        _relicSourceOption?.ClosePopup();
+        _relicEffectOption?.ClosePopup();
         _currentModule = module;
         _selectedEntry = null;
+        _relicSource = RelicSource.All;
+        _relicEffect = RelicEffect.All;
+        _relicSourceOption.Select((int)_relicSource);
+        _relicEffectOption.Select((int)_relicEffect);
         _searchBox.Text = string.Empty;
         RefreshCharacterFilter();
         RefreshFilterStates();
@@ -1302,7 +1578,7 @@ public partial class Encyclopedia : Control
         RefreshResults();
     }
 
-    private void SelectSkillCharacter(PlayerCharacterKey character)
+    private void SelectSkillCharacter(CardGroup character)
     {
         if (_selectedSkillCharacter == character)
             return;
@@ -1380,6 +1656,10 @@ public partial class Encyclopedia : Control
     {
         if (_isClosing || !IsInsideTree())
             return;
+        if (_currentModule == EncyclopediaModule.Relics && _relicGridReady) {
+            FilterRelics();
+            return;
+        }
         int refreshVersion = ++_resultRefreshVersion;
         if (ShouldAnimateSkillCardSwitch())
             await ClearSkillCardResultsAnimatedAsync(refreshVersion);
@@ -1401,6 +1681,16 @@ public partial class Encyclopedia : Control
         if (source == null || !IsRefreshCurrent(refreshVersion))
             return;
 
+        // Keep the live model viewports while filtering within the relic page.
+        if (_currentModule == EncyclopediaModule.Relics) {
+            await AddFlatResultsAsync(source, refreshVersion);
+            if (IsRefreshCurrent(refreshVersion)) {
+                _relicGridReady = true;
+                FilterRelics();
+            }
+            return;
+        }
+
         string query = NormalizeSearch(_searchBox.Text);
         var filtered = source
             .Where(entry => string.IsNullOrWhiteSpace(query) || entry.SearchText.Contains(query))
@@ -1414,7 +1704,7 @@ public partial class Encyclopedia : Control
 
         _countLabel.Text = $"{filtered.Count} / {source.Count}";
         _emptyLabel.Visible = filtered.Count == 0;
-        if (_currentModule is EncyclopediaModule.Relics or EncyclopediaModule.Buffs)
+        if (_currentModule == EncyclopediaModule.Buffs)
             _detailPanel.Visible = filtered.Count > 0;
 
         if (_currentModule == EncyclopediaModule.Skills)
@@ -1441,7 +1731,7 @@ public partial class Encyclopedia : Control
         foreach (var pair in _characterFilterButtons)
         {
             bool selected = pair.Key == _selectedSkillCharacter;
-            pair.Value.Text = GetPlayerCharacterDisplayName(pair.Key);
+            pair.Value.Text = pair.Key.DisplayName;
             pair.Value.Disabled = selected;
             pair.Value.Modulate = Colors.White;
         }
@@ -1455,7 +1745,8 @@ public partial class Encyclopedia : Control
         _rail.Visible = skills;
         _tuningPanel.Visible = skills;
         _enemyPanel.Visible = _currentModule == EncyclopediaModule.Enemies;
-        _detailPanel.Visible = _currentModule is EncyclopediaModule.Relics or EncyclopediaModule.Buffs;
+        _detailPanel.Visible = _currentModule is EncyclopediaModule.Buffs or EncyclopediaModule.Relics;
+        SetRelicLayout(_currentModule == EncyclopediaModule.Relics);
         foreach (var (module, button) in _moduleButtons) {
             button.Visible = !home;
             button.Disabled = module == _currentModule;
@@ -1467,11 +1758,12 @@ public partial class Encyclopedia : Control
         Color accent = GetModuleAccent(_currentModule);
         _searchRow.GetNode<ColorRect>("Accent").Color = accent;
         _detailPanel.GetNode<ColorRect>("DetailMargin/DetailRoot/DetailHeading/Accent").Color = accent;
-        _skillGrid.Columns = _currentModule == EncyclopediaModule.Enemies ? 2 : 3;
-        _skillGrid.AddThemeConstantOverride("h_separation", skills ? 20 : 14);
-        _skillGrid.AddThemeConstantOverride("v_separation", skills ? 20 : 12);
+        bool relics = _currentModule == EncyclopediaModule.Relics;
+        _skillGrid.Columns = relics ? 5 : _currentModule == EncyclopediaModule.Enemies ? 2 : 3;
+        _skillGrid.AddThemeConstantOverride("h_separation", skills ? 20 : relics ? 12 : 14);
+        _skillGrid.AddThemeConstantOverride("v_separation", skills ? 20 : relics ? 10 : 12);
         _searchBox.PlaceholderText = _currentModule switch {
-            EncyclopediaModule.Relics => I18n.Tr("ui.encyclopedia.search.relics", "搜索遗物名称或效果"),
+            EncyclopediaModule.Relics => I18n.Tr("ui.encyclopedia.search.relics", "搜索名称、效果或来源"),
             EncyclopediaModule.Buffs => I18n.Tr("ui.encyclopedia.search.buffs", "搜索Buff名称或效果"),
             EncyclopediaModule.Enemies => I18n.Tr("ui.encyclopedia.search.enemies", "搜索敌人名称、被动或技能"),
             _ => I18n.Tr("ui.encyclopedia.search.skills", "搜索卡牌名称、类型或描述"),
@@ -1613,9 +1905,10 @@ public partial class Encyclopedia : Control
                 deadline = Time.GetTicksUsec() + BuildBudgetUsec;
             }
 
+            bool relic = entry.RelicId.HasValue;
             Button button = CreateButton(
-                entry.BuffName.HasValue ? string.Empty : $"{entry.Title}\n{entry.Subtitle}",
-                EncyclopediaRelicButtonSize
+                relic || entry.BuffName.HasValue ? string.Empty : $"{entry.Title}\n{entry.Subtitle}",
+                relic ? new Vector2(0, 92) : FlatEntryButtonSize
             );
             button.Alignment = HorizontalAlignment.Left;
             button.ToggleMode = true;
@@ -1626,11 +1919,12 @@ public partial class Encyclopedia : Control
             button.AddThemeFontSizeOverride("font_size", 18);
             button.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 
-            if (entry.RelicId.HasValue || entry.ItemId.HasValue)
+            if (relic) {
+                ConfigureRelicTile(button, entry);
+            }
+            else if (entry.ItemId is ItemID item)
             {
-                Texture2D texture = entry.ItemId is ItemID item
-                    ? ItemModel.CreateTexture(button, item, 96)
-                    : Relic.CreateIconTexture(button, entry.RelicId.Value);
+                Texture2D texture = ItemModel.CreateTexture(button, item, 96);
                 if (texture != null)
                 {
                     button.Icon = texture;
@@ -1917,15 +2211,19 @@ public partial class Encyclopedia : Control
 
     private void SelectEntry(EncyclopediaEntry entry, bool syncTuning = true)
     {
+        bool sameRelic = entry?.RelicId != null && entry == _selectedEntry;
         _selectedEntry = entry;
         if (syncTuning && entry?.SkillId is SkillID id)
             SelectTuningCard(SkillTuning.ResolveKey(id));
         if (_currentModule == EncyclopediaModule.Enemies)
             SelectEnemyEntry(entry);
-        _detailLabel.Text = entry?.Detail ?? string.Empty;
-        UpdateDetailIcon(entry);
-
-        _detailLabel.ScrollToLine(0);
+        if (!sameRelic) {
+            _detailLabel.Text = entry?.Detail ?? string.Empty;
+            UpdateDetailIcon(entry);
+            if (entry?.RelicId != null)
+                UpdateRelicDetail(entry);
+            _detailLabel.ScrollToLine(0);
+        }
         foreach (var (button, item) in _buttonEntries)
             button.SetPressedNoSignal(item == entry);
     }
@@ -1949,10 +2247,10 @@ public partial class Encyclopedia : Control
             };
             Texture2D texture = entry.ItemId is ItemID item
                 ? ItemModel.CreateTexture(icon, item, 320)
-                : Relic.CreateIconTexture(icon, entry.RelicId.Value, 192);
+                : Relic.CreateIconTexture(icon, entry.RelicId.Value, 384);
             if (texture != null)
             {
-                icon.CustomMinimumSize = new Vector2(164, 164);
+                icon.CustomMinimumSize = Vector2.One * (entry.RelicId.HasValue ? 246 : 164);
                 icon.Texture = texture;
                 iconContent = icon;
             }
@@ -1982,6 +2280,7 @@ public partial class Encyclopedia : Control
             child.QueueFree();
 
         _buttonEntries.Clear();
+        _relicGridReady = false;
         _skillCardFrames.Clear();
     }
 
@@ -2243,7 +2542,9 @@ public partial class Encyclopedia : Control
         RelicID? relicId = null,
         Buff.BuffName? buffName = null,
         string enemyKey = null,
-        ItemID? itemId = null
+        ItemID? itemId = null,
+        RelicSource source = RelicSource.All,
+        RelicEffect effect = RelicEffect.All
     )
     {
         string search = NormalizeSearch(
@@ -2259,6 +2560,8 @@ public partial class Encyclopedia : Control
             CharacterKey = characterKey,
             SkillId = skillId,
             RelicId = relicId,
+            Source = source,
+            Effect = effect,
             ItemId = itemId,
             BuffName = buffName,
             EnemyKey = enemyKey,

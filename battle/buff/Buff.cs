@@ -171,6 +171,26 @@ public partial class Buff
             new Godot.Color(0.42f, 0.96f, 1f, 1f),
             8f
         ),
+        [BuffName.Midnight] = new(
+            "res://asset/svg/BuffIcon/Midnight.svg",
+            new Godot.Color(1f, 0.83f, 0.42f, 1f),
+            8f
+        ),
+        [BuffName.Explosion] = new(
+            "res://asset/svg/BuffIcon/Explosion.svg",
+            new Godot.Color(1f, 0.32f, 0.16f, 1f),
+            8f
+        ),
+        [BuffName.Vigor] = new(
+            "res://asset/svg/BuffIcon/Vigor.svg",
+            new Godot.Color(1f, 0.48f, 0.19f, 1f),
+            8f
+        ),
+        [BuffName.Debt] = new(
+            "res://asset/svg/BuffIcon/Debt.svg",
+            new Godot.Color(1f, 0.78f, 0.28f, 1f),
+            8f
+        ),
         [BuffName.Foresight] = new(
             "res://asset/svg/BuffIcon/Kenney/cards_seek_top.svg",
             new Godot.Color(0.78f, 0.62f, 1f, 1f),
@@ -261,6 +281,10 @@ public partial class Buff
             BuffName.CursePower => "每次攻击时，每层给予目标1层虚弱。",
             BuffName.WeakeningField => "己方回合结束时，敌方每有1层虚弱，每层虚弱立场使己方全阵获得{block}点格挡。",
             BuffName.ExhaustShield => "每当有一张卡牌被消耗时，每层使己方全阵获得1点格挡。",
+            BuffName.Debt => SpecialBuff.DebtDescription,
+            BuffName.Midnight => Eternity.MidnightDescription,
+            BuffName.Explosion => "死亡后，对敌方全阵造成等同于层数的伤害。",
+            BuffName.Vigor => "下次攻击每层使每段伤害增加1点，随后移除全部层数。",
             BuffName.Foresight => "每生成一张卡牌，己方全阵每层获得1点格挡。",
         BuffName.Recycling => "每当有一张有归属的牌被消耗时，每层从该牌所属角色的完整非基础牌池中随机生成1张卡牌加入手牌。无归属的牌不触发。",
             BuffName.NoDraw => "无法抽牌；回合结束时减少1层。",
@@ -610,6 +634,9 @@ public partial class Buff
         [Description("回响")]
         Echo,
 
+        [Description("欠款")]
+        Debt,
+
         [Description("咒力")]
         CursePower,
 
@@ -682,12 +709,29 @@ public partial class Buff
 
         [Description("破绽精通")]
         VulnerabilityMastery,
+
+        [Description("活力")]
+        Vigor,
+
+        [Description("爆炸")]
+        Explosion,
+
+        [Description("子夜")]
+        Midnight,
     }
 
     public Character Owner;
     public BuffName ThisBuffName;
     public Nature BuffNature;
-    public int Stack;
+    public int Stack {
+        get;
+        set {
+            int previous = field;
+            field = value;
+            if (ThisBuffName == BuffName.Debt && previous > 0 && value < previous)
+                SpecialBuff.CollectDebt(Owner, previous - Math.Max(0, value));
+        }
+    }
     public ColorRect BuffIcon;
 
     public Buff(Character owner, BuffName name, int stack)
@@ -727,6 +771,9 @@ public partial class Buff
             BuffName.Divinity => Nature.positive,
             BuffName.Echo => Nature.positive,
             BuffName.CursePower => Nature.positive,
+            BuffName.Vigor => Nature.positive,
+            BuffName.Midnight => Nature.positive,
+            BuffName.Explosion => Nature.positive,
             BuffName.WeakeningField => Nature.positive,
             BuffName.Shadow => Nature.positive,
             BuffName.Demon => Nature.positive,
@@ -1287,6 +1334,26 @@ public class DyingBuff : Buff
     public DyingBuff(Character owner, BuffName name, int stack)
         : base(owner, name, stack) { }
 
+    internal async Task ExplodeOnDeathAsync() {
+        if (ThisBuffName != BuffName.Explosion || Stack <= 0 || Owner.State != Character.CharacterState.Dying
+            || Owner.BattleNode is not Battle battle) return;
+
+        int damage = Stack;
+        Stack = 0;
+        TryRemoveIfEmpty(Owner.DyingBuffs, showVanishHint: false);
+        using var effect = Owner.BeginEffectSource(GetBuffDisplayName(ThisBuffName));
+        var targets = battle.GetOrderedTeamCharacters(!Owner.IsPlayer, includeSummons: true, dyingFilter: true);
+        battle.BeginDeferredDyingResolution();
+        try {
+            foreach (var target in targets) {
+                if (GodotObject.IsInstanceValid(target) && target.State == Character.CharacterState.Normal)
+                    await target.GetHurt(damage, Owner, Character.DamageKind.Other);
+            }
+        } finally {
+            await battle.EndDeferredDyingResolutionAsync();
+        }
+    }
+
     public Task Trigger()
     {
         if (Owner == null || !GodotObject.IsInstanceValid(Owner))
@@ -1326,7 +1393,7 @@ public class DyingBuff : Buff
         if (TryStackExisting(target?.DyingBuffs, name, stack, target, source))
             return;
 
-        if (name != BuffName.RebirthI || target?.DyingBuffs == null)
+        if (name is not (BuffName.RebirthI or BuffName.Explosion) || target?.DyingBuffs == null)
             return;
 
         var buff = new DyingBuff(target, name, stack) { BuffIcon = CreateBuffIcon(name) };
@@ -1473,8 +1540,8 @@ public partial class StartActionBuff : Buff
     public StartActionBuff(Character owner, BuffName name, int stack)
         : base(owner, name, stack) { }
 
-    internal static int TurnStartBlockLoss(Character target) {
-        int block = Math.Max(0, target.Block);
+    internal static int TurnStartBlockLoss(Character target, int? projectedBlock = null) {
+        int block = Math.Max(0, projectedBlock ?? target.Block);
         if (block == 0)
             return 0;
 
@@ -1594,6 +1661,21 @@ public partial class StartActionBuff : Buff
 
 public partial class AttackBuff : Buff
 {
+    // Snapshot once per attack so all targets and hits share the same bonus.
+    internal static int TakeVigor(Character owner, PreviewState preview = null) {
+        var vigor = owner?.AttackBuffs?.FirstOrDefault(b => b?.ThisBuffName == BuffName.Vigor && b.Stack > 0);
+        if (vigor == null) return 0;
+        int bonus = preview?.GetStack(vigor) ?? vigor.Stack;
+        if (preview != null) {
+            preview.SetStack(vigor, 0);
+        } else {
+            vigor.FlashTrigger();
+            vigor.Stack = 0;
+            vigor.TryRemoveIfEmpty(owner.AttackBuffs);
+        }
+        return bonus;
+    }
+
     internal const float WeakenMultiplier = 0.8f;
     private const float DivinityMultiplier = 2f;
 
@@ -1776,7 +1858,7 @@ public partial class AttackBuff : Buff
 
         if (
             target?.AttackBuffs == null
-            || (name != BuffName.Weaken && name != BuffName.Shadow && name != BuffName.CursePower)
+            || (name != BuffName.Weaken && name != BuffName.Shadow && name != BuffName.CursePower && name != BuffName.Vigor)
         )
             return;
 
@@ -2110,6 +2192,40 @@ public partial class EndActionBuff : Buff
 
 public partial class SpecialBuff : Buff
 {
+    private const int CoinsPerDebt = 20;
+    internal static string DebtDescription => $"每移除1层欠款，玩家失去{CoinsPerDebt}电力币。";
+
+    // Zero is an active phase of the clock, so the icon survives a reset.
+    internal static SpecialBuff AttachMidnight(Eternity boss) {
+        var clock = boss.SpecialBuffs.FirstOrDefault(buff => buff.ThisBuffName == BuffName.Midnight);
+        if (clock != null) return clock;
+        clock = new SpecialBuff(boss, BuffName.Midnight, 0) { BuffIcon = CreateBuffIcon(BuffName.Midnight) };
+        boss.SpecialBuffs.Add(clock);
+        clock.UpdateStackLabel();
+        boss.StateIconContainer.AddChild(clock.BuffIcon);
+        boss.MarkBuffSeen(BuffName.Midnight);
+        return clock;
+    }
+
+    internal void SetMidnightTicks(int ticks) {
+        if (ThisBuffName != BuffName.Midnight || Stack == ticks) return;
+        Stack = ticks;
+        UpdateStackLabel();
+        TweenLabel();
+    }
+
+    internal void RemoveDebt() {
+        if (ThisBuffName != BuffName.Debt || Stack <= 0) return;
+        Stack = 0;
+        TryRemoveIfEmpty(Owner.SpecialBuffs);
+    }
+
+    internal static void CollectDebt(Character owner, int removedStacks) {
+        var resources = owner?.BattleNode?.MapNode?.PlayerResourceState;
+        if (resources == null || resources.ElectricityCoin <= 0) return;
+        resources.ElectricityCoin = Math.Max(0, resources.ElectricityCoin - removedStacks * CoinsPerDebt);
+    }
+
     internal const int WeakeningFieldBlock = 1;
     public SpecialBuff(Character owner, BuffName name, int stack)
         : base(owner, name, stack) { }
@@ -2494,6 +2610,7 @@ public partial class SpecialBuff : Buff
             && name != BuffName.Foresight
             && name != BuffName.Recycling
             && name != BuffName.Search
+            && name != BuffName.Debt
             && !TalentTree.IsTalentBuff(name)
         )
             return;

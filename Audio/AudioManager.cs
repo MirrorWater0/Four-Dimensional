@@ -28,6 +28,7 @@ public partial class AudioManager : Node
         MagicAttack,
     }
 
+    private const string MusicBusName = "Music";
     private const string SfxBusName = "SFX";
     private const int MaxPlayerCount = 16;
     private const ulong DefaultCueCooldownMsec = 80;
@@ -74,7 +75,10 @@ public partial class AudioManager : Node
 
     public override void _Ready()
     {
-        EnsureSfxBus();
+        EnsureBus(SfxBusName);
+        EnsureBus(MusicBusName);
+        GetNode<AudioStreamPlayer>("MainMusic").Bus = MusicBusName;
+        GetNode<AudioStreamPlayer>("BattleMusic").Bus = MusicBusName;
         BindCuePlayers();
         RefreshSettings();
         BindExistingButtonSfx();
@@ -277,6 +281,7 @@ public partial class AudioManager : Node
     private void ApplyBusVolumes()
     {
         SetBusVolume("Master", UserSettings.MasterVolumePercent);
+        SetBusVolume(MusicBusName, UserSettings.MusicVolumePercent);
         SetBusVolume(SfxBusName, UserSettings.SfxVolumePercent);
     }
 
@@ -291,19 +296,14 @@ public partial class AudioManager : Node
         AudioServer.SetBusVolumeDb(busIndex, db);
     }
 
-    private static void EnsureSfxBus()
-    {
-        int existingIndex = AudioServer.GetBusIndex(SfxBusName);
-        if (existingIndex >= 0)
-        {
-            AudioServer.SetBusSend(existingIndex, "Master");
-            return;
+    private static void EnsureBus(string busName) {
+        int busIndex = AudioServer.GetBusIndex(busName);
+        if (busIndex < 0) {
+            busIndex = AudioServer.BusCount;
+            AudioServer.AddBus(busIndex);
+            AudioServer.SetBusName(busIndex, busName);
         }
-
-        int newIndex = AudioServer.BusCount;
-        AudioServer.AddBus(newIndex);
-        AudioServer.SetBusName(newIndex, SfxBusName);
-        AudioServer.SetBusSend(newIndex, "Master");
+        AudioServer.SetBusSend(busIndex, "Master");
     }
 
     private void PlayCue(AudioCue cue, Node source, float volumeDbOffset, float pitchScale)

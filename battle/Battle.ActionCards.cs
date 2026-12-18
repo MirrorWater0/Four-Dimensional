@@ -88,7 +88,7 @@ public partial class Battle {
 
     internal bool CanInstallActionCard(Skill skill) {
         if (skill?.IsActionCard != true || skill.OwnerCharater is not PlayerCharacter owner
-            || owner.State == Character.CharacterState.Dying || IsActionCardInstalled(skill))
+            || owner.State == Character.CharacterState.Dying || skill.IsLockedDown || IsActionCardInstalled(skill))
             return false;
         return true;
     }
@@ -195,20 +195,37 @@ public partial class Battle {
         });
     }
 
+    // Use the same schedule for preview and execution. Slot zero is the leftmost card,
+    // resolved last in the normal right-to-left pass. Extra triggers never extend this schedule.
+    private IEnumerable<(PlayerCharacter Owner, InstalledActionCard Entry, bool Extra)> TurnEndActionCards() {
+        bool repeatLeft = ElapsedTurnCount % 2 == 1 && HasRunRelic(RelicID.InfiniteEngine);
+        foreach (var owner in GetPlayerPhaseActionOrder()) {
+            var cards = GetActionCardExecutionOrder(owner);
+            foreach (var card in cards)
+                yield return (owner, card, false);
+            if (repeatLeft && cards.Length > 0)
+                yield return (owner, cards[^1], true);
+        }
+    }
+
     internal async Task ResolveInstalledActionCardsAsync(CancellationToken token) {
         if (IsResolvingActionCards)
             return;
         // Freeze the whole round's work so generated/carried cards cannot recursively extend the queue.
-        var queue = GetPlayerPhaseActionOrder().SelectMany(owner => GetActionCardExecutionOrder(owner)
-            .Select(entry => (Owner: owner, Entry: entry))).ToArray();
+        var queue = TurnEndActionCards().ToArray();
         IsResolvingActionCards = true;
         try {
             foreach (var item in queue) {
                 if (!CanContinue(token) || HasBattleEnded())
                     break;
-                if (!IsCharacterAlive(item.Owner) || !IsActionCardInstalled(item.Entry.Skill))
+                if (!IsCharacterAlive(item.Owner) || item.Entry.Skill.IsLockedDown || !IsActionCardInstalled(item.Entry.Skill))
                     continue;
-                await TriggerInstalledActionCardAsync(item.Owner, item.Entry, isAdditionalTrigger: false);
+                if (item.Extra) {
+                    Relic.ShowRelicTriggerPopup(item.Owner, RelicID.InfiniteEngine);
+                    await TriggerAdditionalActionCardsAsync(item.Owner, [item.Entry]);
+                } else {
+                    await TriggerInstalledActionCardAsync(item.Owner, item.Entry, isAdditionalTrigger: false);
+                }
                 if (!CanContinue(token) || HasBattleEnded())
                     break;
                 if (ActionCardTriggerDelay > 0 && !await DelayOrCancel((int)(ActionCardTriggerDelay * 1000), token))
@@ -247,7 +264,7 @@ public partial class Battle {
 
     private async Task TriggerInstalledActionCardAsync(PlayerCharacter owner, InstalledActionCard entry, bool isAdditionalTrigger) {
         // Extra installed-card triggers cannot re-enter a card already on the call stack.
-        if (!IsActionCardInstalled(entry.Skill) || _activeActionCards.Contains(entry.Skill)
+        if (entry.Skill.IsLockedDown || !IsActionCardInstalled(entry.Skill) || _activeActionCards.Contains(entry.Skill)
             || (isAdditionalTrigger && !_additionallyTriggeredCards.Add(entry.Skill)))
             return;
         _activeActionCards.Add(entry.Skill);

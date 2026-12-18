@@ -1,0 +1,16 @@
+[remap]
+
+importer="spine.atlas"
+type="SpineAtlasResource"
+uid="uid://c13kec34om7gt"
+path="res://.godot/imported/EchoIdle.atlas-220c6828f206f69cffae84cef8e59f07.spatlas"
+
+[deps]
+
+source_file="res://asset/PlayerCharater/Echo/Idle/EchoIdle.atlas"
+dest_files=["res://.godot/imported/EchoIdle.atlas-220c6828f206f69cffae84cef8e59f07.spatlas"]
+
+[params]
+
+normal_map_prefix="n"
+specular_map_prefix="s"

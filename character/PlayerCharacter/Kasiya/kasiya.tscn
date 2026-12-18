@@ -109,9 +109,10 @@ shader_parameter/wall_glow = 0.42
 script = ExtResource("2_q5rnf")
 Portrait = ExtResource("5_7guyf")
 Sprite = NodePath("SpineSprite")
-StageFootOffset = Vector2(0, 30)
+StageFootOffset = Vector2(0, -66)
 
 [node name="Sprite" parent="." index="6" unique_id=968479023]
+visible = false
 material = SubResource("ShaderMaterial_0k6kc")
 position = Vector2(-48.571434, 27.142853)
 texture = ExtResource("5_7guyf")
@@ -119,12 +120,12 @@ texture = ExtResource("5_7guyf")
 [node name="SpineSprite" parent="." index="7" unique_id=313145576]
 skeleton_data_res = ExtResource("6_q00pj")
 normal_material = SubResource("ShaderMaterial_7guyf")
-preview_skin = "Default"
-preview_animation = "animation"
+preview_skin = "default"
+preview_animation = "idle"
 preview_frame = false
 preview_time = 0.0
-visible = false
-scale = Vector2(0.16, 0.16)
+position = Vector2(10, 154)
+scale = Vector2(0.15, 0.15)
 script = ExtResource("6_hk3p4")
 
 [node name="Special" parent="Intention" parent_id_path=PackedInt32Array(1751708892) index="1" unique_id=1589759617]

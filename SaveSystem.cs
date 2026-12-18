@@ -195,6 +195,8 @@ public static partial class SaveSystem
         }
         GameInfo.NormalizePlayerCharacters();
         GameInfo.NormalizeRelics();
+        if (!config.HasSectionKey("Data", nameof(GameInfo.PendingBossRelicChoice)))
+            GameInfo.PendingBossRelicChoice = BossRelicChoice.HasUnclaimedLegacyChoice();
         GameInfo.EnsureRelicQueueCapacity();
         GameInfo.EnsureNormalEncounterQueue();
         GameInfo.EnsureEliteEncounterQueue();

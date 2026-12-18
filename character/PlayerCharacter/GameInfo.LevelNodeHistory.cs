@@ -881,19 +881,14 @@ public static partial class GameInfo
         record.Notes.Insert(0, $"敌人生命上限：本节点 +{added:0.#}% · 本区累计 +{total:0.#}%");
     }
 
-    public static bool IsRegionTwoUnlocked()
-    {
-        if (CurrentLevel > 0)
-            return true;
+    public static bool HasCompletedRegionBoss(int level) =>
+        CompletedLevelNodeRecords?.Values.Any(record =>
+            record != null && record.MapLevel == level && record.NodeType == LevelNode.LevelType.Boss
+        ) == true;
 
-        return CompletedLevelNodeRecords?.Values.Any(record => record?.NodeType == LevelNode.LevelType.Boss) == true;
-    }
-
-    /// <summary>
-    /// Boss 已通关但 CurrentLevel 仍停留在区域 1，说明进层过程中存档未写入。
-    /// </summary>
+    // Only a boss in the saved region can indicate an interrupted transition.
     public static bool NeedsRegionTransitionRecovery() =>
-        CurrentLevel <= 0 && IsRegionTwoUnlocked();
+        !RunFinished && HasNextRegion && HasCompletedRegionBoss(CurrentLevel);
 
     public static string GetLevelNodeCompletionSummary(Vector2I coordinate)
     {

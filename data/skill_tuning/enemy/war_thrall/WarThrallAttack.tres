@@ -13,5 +13,5 @@ Values = Dictionary[String, int]({
 "ExhaustAfterExecutions": 0,
 "HitCount": 1,
 "Multiplier": 1,
-"SelfPowerGain": 1
+"SelfPowerGain": 2
 })

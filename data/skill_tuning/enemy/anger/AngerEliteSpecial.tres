@@ -7,7 +7,7 @@ script = ExtResource("1_script")
 SkillKey = "AngerEliteSpecial"
 DisplayName = "狂怒弧刃"
 Values = Dictionary[String, int]({
-"BaseDamage": 9,
+"BaseDamage": 7,
 "EnemyEnergyCost": 1,
 "EnergyCost": 1,
 "ExhaustAfterExecutions": 0,

@@ -30,6 +30,14 @@ public static class EnemyTuningParameters {
         ["ActionTriggerCount"] = "被动触发间隔（行动次数）",
         ["TriggerThornStacks"] = "被动获得荆棘层数",
         ["StartRebirthStacks"] = "开场重生层数",
+        ["InterruptLifeLoss"] = "首次打断长鸣所需生命损失",
+        ["InterruptThresholdGain"] = "每次打断后增加的阈值",
+        ["DeathBlock"] = "死亡时给予玩家格挡",
+        ["DeathFrailStacks"] = "死亡时给予玩家全阵的脆弱层数",
+        ["HitsPerRayDeath"] = "同类死亡时增加的攻击段数",
+        ["ClockLimit"] = "触发零点所需能量",
+        ["MidnightDamage"] = "零点全体伤害",
+        ["CollapseVulnerable"] = "崩解时自身易伤层数",
     };
 
     public static string GetLabel(string key) => Labels.GetValueOrDefault(key, key);
@@ -42,7 +50,7 @@ public static class EnemyTuningParameters {
         _ => 5,
     };
     public static int GetMinimum(string key) => key switch {
-        "MaxLife" or "PassiveTriggerInterval" or "ActionTriggerCount" => 1,
+        "MaxLife" or "ClockLimit" or "PassiveTriggerInterval" or "ActionTriggerCount" or "InterruptLifeLoss" => 1,
         "Power" or "Survivability" or "BasePowerContribution" or "BaseSurvivabilityContribution" => int.MinValue,
         _ => 0,
     };

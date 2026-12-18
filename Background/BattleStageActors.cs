@@ -30,6 +30,7 @@ public partial class BattleStageActors : Node3D {
         public void InvalidateCanvasRoute() => CanvasRouted = false;
         public Node2D Body;
         public Node2D AlternateBody;
+        public DamageImmuneShieldVfx Shield;
         public CharacterShadow FlatShadow;
         public bool FlatShadowWasVisible;
         public SubViewport Capture;
@@ -265,8 +266,13 @@ public partial class BattleStageActors : Node3D {
         if (!view.CanvasRouted) {
             BindBody(view.Body, view.CaptureParent);
             BindBody(view.AlternateBody, view.CaptureParent);
-            view.CanvasRouted = true;
         }
+        // Immunity can start mid-battle. Both shield halves need the body's canvas for Z sorting.
+        if (!view.CanvasRouted || view.Shield != character.DamageImmuneShield) {
+            view.Shield = character.DamageImmuneShield;
+            BindBody(view.Shield, view.CaptureParent);
+        }
+        view.CanvasRouted = true;
         float opacity = inheritedTint.A * Mathf.Max(BodyAlpha(view.Body), BodyAlpha(view.AlternateBody));
         bool visible = opacity > 0.005f;
         if (view.LastVisible != visible) {
@@ -382,6 +388,7 @@ public partial class BattleStageActors : Node3D {
         view.CanvasRouted = false;
         RestoreBody(view.Body);
         RestoreBody(view.AlternateBody);
+        RestoreBody(view.Shield);
         if (view.FlatShadowWasVisible && IsInstanceValid(view.FlatShadow))
             view.FlatShadow.Show();
     }

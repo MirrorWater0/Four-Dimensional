@@ -22,6 +22,8 @@ public abstract partial class EnemyRegedit
     public int PositionIndex;
     // Random steps select exclusively from this pool.
     public SkillID[] SkillIDs = Array.Empty<SkillID>();
+    // Passive replacements belong in the catalog, not in the random pool.
+    public SkillID[] ConditionalSkillIDs = Array.Empty<SkillID>();
     public EnemyIntentionStep[] IntentionCycle = [EnemyIntentionStep.Random];
     // One-off intentions use 1-based enemy turns and pause the regular cycle.
     public (SkillID SkillId, int Turn)[] IntentionCycleInsertions =
@@ -41,6 +43,7 @@ public abstract partial class EnemyRegedit
         .Concat((IntentionCycle ?? Array.Empty<EnemyIntentionStep>())
             .Where(step => !step.IsRandom).Select(step => step.SkillId.Value))
         .Concat(GetIntentionCycleInsertions().Select(insertion => insertion.SkillId))
+        .Concat(ConditionalSkillIDs)
         .Distinct().ToArray();
     public string TuningKey => GetType().Name[..^"Regedit".Length];
     private float[] _statMultipliers = Array.Empty<float>();

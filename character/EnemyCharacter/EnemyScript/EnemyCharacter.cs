@@ -29,7 +29,7 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
     public Control IntentionControl => IntentionContorl;
     public Control IntentionContorl => field ??= GetNode<Control>("Intention");
     private EnemyIntentQueue EffectQueue => field ??= IntentionContorl.GetNode<EnemyIntentQueue>("Float/EffectQueue");
-    private Label TargetSummary => field ??= IntentionContorl.GetNode<Label>("Float/TargetSummary");
+    private RichTextLabel TargetSummary => field ??= IntentionContorl.GetNode<RichTextLabel>("Float/TargetSummary");
     public ColorRect StunIntention => field ??= GetNode<ColorRect>("Intention/Float/Stun");
     private ProgressBar _lifebar;
     public Battle Battle => field ??= GetNode("/root/Battle") as Battle;
@@ -146,7 +146,7 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
             _intentionCycle = Registry.IntentionCycle ?? Array.Empty<EnemyIntentionStep>();
             _intentionCycleStep = Registry.RandomizeIntentionCycleStart && _intentionCycle.Length > 1
                 ? (BattleNode?.GetEnemyIntentionRandom(this) ?? Random.Shared).Next(_intentionCycle.Length)
-                : 0;
+                : InitialIntentionCycleStep;
             _intentionCycleInsertions = Registry.GetIntentionCycleInsertions();
             _intentionTurn = 1;
             _nextIntentionInsertion = 0;
@@ -346,11 +346,23 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
             if (!step.IsRandom)
             {
                 // Fixed steps follow their configured order.
-                return RollFixedIntentionIndex(step.SkillId.Value);
+                return RollFixedIntentionIndex(ResolveCycleSkill(step.SkillId.Value));
             }
         }
 
         return RollRandomIntentionIndex();
+    }
+
+    protected virtual int InitialIntentionCycleStep => 0;
+    protected virtual SkillID ResolveCycleSkill(SkillID scheduled) => scheduled;
+    internal virtual Character[] PreferredIntentionTargets(Character[] candidates) => candidates;
+    internal virtual void OnAllyAttack(Character target, bool area) { }
+
+    // Replace an action without consuming a second cycle step or rolling a new intention.
+    protected void ReplaceIntention(SkillID skillId) {
+        IntentionIndex = RollFixedIntentionIndex(skillId);
+        RefreshIntentionDisplayForCurrentState();
+        BattleNode?.NotifyHandPreviewContextChanged();
     }
 
     private int RollFixedIntentionIndex(SkillID skillId)
@@ -414,6 +426,18 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
             skill?.ClearPreviewableRandomHostileTargets();
             skill?.ClearLockedExecutionTargets();
         }
+    }
+
+    protected SkillID? NextCycleSkillId => _intentionCycle.Length == 0 ? null
+        : _intentionCycle[(_intentionCycleStep + 1) % _intentionCycle.Length].SkillId;
+
+    // A mid-turn skip consumes a cycle step, not a turn or an action.
+    protected void SkipCurrentCycleIntention() {
+        AdvanceIntentionCycleStep();
+        IntentionIndex = RollIntentionIndex();
+        DisplayIntention();
+        BattleNode?.NotifyHandPreviewContextChanged();
+        BattleNode?.RefreshEnemyIntentionPreviews();
     }
 
     private void AdvanceIntentionCycleStep()
@@ -803,7 +827,7 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         return pooledPanel;
     }
 
-    private string BuildIntentionDamageTargetSummary(Skill.PreviewEffectEntry[] damage)
+    protected virtual string BuildIntentionDamageTargetSummary(Skill.PreviewEffectEntry[] damage)
     {
         var uniqueTargets = damage.Select(e => e.Target).Distinct().ToArray();
         int targetCount = uniqueTargets.Length;
@@ -854,7 +878,14 @@ public partial class EnemyCharacter : Character, IIntentionPreviewSource
         if (target == null || !GodotObject.IsInstanceValid(target))
             return string.Empty;
 
-        return string.IsNullOrWhiteSpace(target.CharacterName) ? target.Name : target.CharacterName;
+        string name = string.IsNullOrWhiteSpace(target.CharacterName) ? target.Name : target.CharacterName;
+        name = name.Replace("[", "[lb]");
+        string key = (target as PlayerCharacter)?.CharacterKey;
+        if (CharacterPlateColors.TryGetColor(key, out Color color)
+            || CharacterPlateColors.TryGetColor(name, out color))
+            return $"[color=#{color.ToHtml(false)}]{name}[/color]";
+
+        return name;
     }
 
     private CanvasLayer EnsureTipLayer()

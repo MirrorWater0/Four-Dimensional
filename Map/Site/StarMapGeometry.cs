@@ -7,7 +7,6 @@ internal static class StarMapGeometry {
     private const float Half = .5f, Long = Phi * Half, Short = Inv * Half;
     internal const int VertexCount = 30;
     internal const int PlayableDegree = 3;
-    internal const int OpeningSlot = 9;
 
     // The 24 signed cyclic permutations are encounters. The six poles form an
     // inscribed octahedron: three antipodal pairs with perpendicular axes.
@@ -21,7 +20,7 @@ internal static class StarMapGeometry {
         new(Long, Short, -Half),
         new(-Half, -Long, Short),
         new(-Half, Long, -Short),
-        new(-Short, Half, Long), // Opening battle
+        new(-Short, Half, Long),
         new(-Short, -Half, -Long),
         new(Short, -Half, -Long),
         new(-Half, Long, Short),

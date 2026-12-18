@@ -148,7 +148,7 @@ public partial class Skill
     private async Task ExecuteEffectAsync()
     {
         if (OwnerCharater == null || !GodotObject.IsInstanceValid(OwnerCharater)
-            || OwnerCharater.BattleNode?.ShouldAbortSkillResolution() == true)
+            || IsLockedDown || OwnerCharater.BattleNode?.ShouldAbortSkillResolution() == true)
             return;
         using var _ = OwnerCharater?.BattleNode?.PushEffectSource(OwnerCharater, SkillName, this);
         bool effectExecuted = false;
@@ -180,6 +180,8 @@ public partial class Skill
                 return;
 
             effectExecuted = true;
+            if (OwnerCharater is PlayerCharacter && actionBattle?.IsResolvingPlayerTeamActionPhase == true)
+                actionBattle.CharacterControl?.NotifyManualCardPaid(this, _paidEnergyForCurrentEffect);
             RecordSkillUse();
             if (actionBattle != null) {
                 await actionBattle.TriggerShadowOnCardPlayedAsync(this);
@@ -301,6 +303,8 @@ public partial class Skill
     protected bool HasBattleVoidnessFeature() =>
         HasBattleCardKeyword(BattleCardKeyword.Voidness);
 
+    internal bool IsLockedDown => HasBattleCardKeyword(BattleCardKeyword.Lockdown);
+
     internal bool HasBattleCardKeyword(BattleCardKeyword keyword) =>
         OwnerCharater?.BattleNode?.HasBattleCardKeyword(this, keyword) == true;
 
@@ -406,6 +410,7 @@ public partial class Skill
         hash.Add(OwnerEnergy);
         hash.Add(power);
         hash.Add(survivability);
+        hash.Add(owner?.Block ?? 0);
         hash.Add(Description, StringComparer.Ordinal);
         hash.Add(owner?.BattleNode?.HandPreviewContextRevision ?? 0);
         if (PreviewDependsOnEnemyTargets && owner?.BattleNode is Battle battle)
@@ -524,7 +529,7 @@ public partial class Skill
         if (actor == null || !GodotObject.IsInstanceValid(actor) || actor.State == Character.CharacterState.Dying)
             return false;
 
-        if (!CanBePlayed)
+        if (!CanBePlayed || IsLockedDown)
             return false;
 
         if (UsesXEnergyCost)
@@ -732,6 +737,11 @@ public partial class Skill
         if (owner?.BattleNode == null)
             return Array.Empty<Character>();
 
+        if (owner.IgnoresTargetRestrictions) {
+            applyTaunt = false;
+            respectInvisible = false;
+        }
+
         IEnumerable<Character> source = owner
             .BattleNode.GetOrderedTeamCharacters(
                 !owner.IsPlayer,
@@ -765,6 +775,11 @@ public partial class Skill
     {
         if (OwnerCharater?.BattleNode == null)
             return Array.Empty<Character>();
+
+        if (OwnerCharater.IgnoresTargetRestrictions) {
+            applyTaunt = false;
+            respectInvisible = false;
+        }
 
         if (_actionPreview != null)
             return _actionPreview.HostileTargets(OwnerCharater, false, applyTaunt, respectInvisible);
@@ -1153,7 +1168,7 @@ public partial class Skill
             modifiedDamage = Math.Clamp(
                 AttackBuff.ApplyOutgoingDamageModifiers(
                     OwnerCharater,
-                    damage,
+                    damage + AttackBuff.TakeVigor(OwnerCharater),
                     target,
                     consumeStacks: true
                 ),

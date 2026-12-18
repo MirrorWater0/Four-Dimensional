@@ -32,9 +32,11 @@ public static class EliteBattleEncounter
     }
 
     private static EnemyRegedit[] GetCatalog(int regionIndex) =>
-        regionIndex > 0
-            ? [new FearEliteRegedit(), new EnvyEliteRegedit()]
-            : [new ArroganceRegedit(), new AngerEliteRegedit()];
+        regionIndex switch {
+            >= 2 => [new GreedEliteRegedit(), new ObsessionEliteRegedit()],
+            1 => [new FearEliteRegedit(), new EnvyEliteRegedit()],
+            _ => [new ArroganceRegedit(), new AngerEliteRegedit()],
+        };
 
     private static void ShuffleInPlace<T>(IList<T> values, Random rng)
     {
