@@ -32,7 +32,9 @@ public partial class EventInterface {
             button.Position = new Vector2(0, (OptionsContainer.Size.Y - button.Size.Y) * .5f + (i - (count - 1) * .5f) * 170f);
             button.GetNode<Label>("Body/Index").Text = (i + 1).ToString("D2");
             var text = button.GetNode<RichTextLabel>("Body/Effect");
-            text.Text = DescribeChoice(option, button.Disabled);
+            text.Text = i == _fallbackLeaveOptionIndex
+                ? I18n.Tr("ui.event.no_available_choices", "当前没有可执行的选项。离开不会完成该节点。")
+                : DescribeChoice(option, button.Disabled);
             if (IsEmptyCache) {
                 button.Disabled = false;
                 button.Text = I18n.Tr("ui.event.leave", "离开");
@@ -117,7 +119,7 @@ public partial class EventInterface {
             hover = button.CreateTween().SetParallel().SetTrans(Tween.TransitionType.Quart).SetEase(Tween.EaseType.Out);
             hover.TweenProperty(button.GetNode<Control>("Wash"), "modulate:a", active ? 1f : 0f, .19f);
             hover.TweenProperty(button.GetNode<Control>("Body"), "position:x", active ? 10f : 0f, .2f);
-            if (active && !IsEmptyCache && ThisEvent.Options[index].ActionType == EventOptionActionType.GainRelic) ShowOptionTip(index);
+            if (active && !IsEmptyCache && index != _fallbackLeaveOptionIndex && ThisEvent.Options[index].ActionType == EventOptionActionType.GainRelic) ShowOptionTip(index);
             else HideOptionTip();
         }
         button.MouseEntered += Update;
