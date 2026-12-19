@@ -63,6 +63,7 @@ public partial class EventInterface : Control
     private EventCardSelectOverlay _cardSelectOverlay;
     private Random _resourceRandom;
     private List<string> _pendingStarterBonusTalentCharacterNames;
+    private int _fallbackLeaveOptionIndex = -1;
 
     private readonly struct AppliedResourceChanges(int partyHealPercent, int electricityChange, int propertyChangeElectricityCost = 0)
     {
@@ -125,6 +126,7 @@ public partial class EventInterface : Control
     {
         ThisEvent = gameEvent;
         _optionSelectionLocked = false;
+        _fallbackLeaveOptionIndex = -1;
         if (ThisEvent == null)
             return;
 
@@ -141,12 +143,14 @@ public partial class EventInterface : Control
         var options = ThisEvent.Options ?? Array.Empty<EventOption>();
         RollOptionResourceRewards(options);
         _optionTipTexts = new string[options.Length];
+        bool hasUsableOption = false;
         for (int i = 0; i < OptionButtons.Count; i++)
         {
             var button = OptionButtons[i];
             bool exists = i < options.Length;
             button.Visible = exists;
             bool canUse = exists && CanUseOption(options[i]);
+            hasUsableOption |= canUse;
             button.Disabled = _optionSelectionLocked || !exists || !canUse;
             if (exists)
             {
@@ -163,6 +167,20 @@ public partial class EventInterface : Control
                     _relicLifeCostPercent
                 );
             }
+        }
+
+        if (!IsChoiceShowcaseEvent && !IsEmptyCache && options.Length > 0 && !hasUsableOption && OptionButtons.Count > 0)
+        {
+            _fallbackLeaveOptionIndex = 0;
+            var leaveButton = OptionButtons[_fallbackLeaveOptionIndex];
+            leaveButton.Visible = true;
+            leaveButton.Disabled = _optionSelectionLocked;
+            leaveButton.Text = I18n.Tr("ui.event.leave", "离开");
+            if (_optionTipTexts.Length > 0)
+                _optionTipTexts[0] = I18n.Tr(
+                    "ui.event.no_available_choices",
+                    "当前没有可执行的选项。离开不会完成该节点。"
+                );
         }
 
         SyncChoiceShowcaseMode();
@@ -202,6 +220,8 @@ public partial class EventInterface : Control
                 continue;
 
             bool canUse = i < options.Length && CanUseOption(options[i]);
+            if (i == _fallbackLeaveOptionIndex)
+                canUse = true;
             button.Disabled = !canUse;
         }
         if (IsChoiceShowcaseEvent)
@@ -224,6 +244,12 @@ public partial class EventInterface : Control
             return;
 
         HideOptionTip();
+        if (optionIndex == _fallbackLeaveOptionIndex)
+        {
+            await PlayCloseAnimationAsync(false);
+            return;
+        }
+
         if (IsEmptyCache)
         {
             await PlayCloseAnimationAsync(true);
