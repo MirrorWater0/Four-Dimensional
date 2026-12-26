@@ -276,8 +276,6 @@ public partial class SpaceStationShop : Control
         if (existing != null)
         {
             existing.WhichNode = whichNode ?? existing.WhichNode;
-            if (existing._isHidden || !existing.Visible)
-                existing.ReopenFromHidden();
             return existing;
         }
 
