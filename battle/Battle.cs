@@ -623,9 +623,9 @@ public partial class Battle : Node2D
         Atmosphere?.SetMaxSaturation(_backgroundSaturation);
     }
 
-    public Task WhenPresentationReadyAsync()
+    public Task<bool> WhenPresentationReadyAsync()
     {
-        return _presentationReadyTcs?.Task ?? Task.CompletedTask;
+        return _presentationReadyTcs?.Task ?? Task.FromResult(true);
     }
 
     private void MarkPresentationReady(bool success)

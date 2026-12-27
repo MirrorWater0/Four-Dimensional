@@ -456,11 +456,13 @@ public partial class LevelNode : ColorRect
         var layer = new CanvasLayer { Layer = 4 };
         GetTree().Root.AddChild(layer);
 
+        var levelProgress = GetParent()?.GetParent<LevelProgress>();
         var battle = BattleScene?.Instantiate<Battle>();
         if (battle == null)
         {
             layer.QueueFree();
-            GetParent()?.GetParent<LevelProgress>()?.UnlockAllNodes();
+            levelProgress?.AbandonVisit(this);
+            levelProgress?.UnlockAllNodes();
             if (GodotObject.IsInstanceValid(map)) map.FinishBattleEntry();
             if (transitionLayer != null && GodotObject.IsInstanceValid(transitionLayer))
                 await transitionLayer.FadeFromBlackAsync(0.24f);
@@ -470,12 +472,13 @@ public partial class LevelNode : ColorRect
         battle.CurrentLevelNode = this;
         battle.BattleRandomNum = battleRandomNum;
         layer.AddChild(battle);
-        await battle.WhenPresentationReadyAsync();
+        bool presentationReady = await battle.WhenPresentationReadyAsync();
         GC.KeepAlive(entryScenes); // The live instances now own their art, not the map record.
-        if (!GodotObject.IsInstanceValid(battle))
+        if (!presentationReady || !GodotObject.IsInstanceValid(battle))
         {
             layer.QueueFree();
-            GetParent()?.GetParent<LevelProgress>()?.UnlockAllNodes();
+            levelProgress?.AbandonVisit(this);
+            levelProgress?.UnlockAllNodes();
             if (GodotObject.IsInstanceValid(map)) map.FinishBattleEntry();
             if (transitionLayer != null && GodotObject.IsInstanceValid(transitionLayer))
                 await transitionLayer.FadeFromBlackAsync(0.24f);
